@@ -1,0 +1,135 @@
+# AGENTS.md
+
+Instructions for AI coding agents (Claude Code, GitHub Copilot, Codex, Cursor, …) and humans working
+on this repository. This file is the single source of truth; `CLAUDE.md` only imports it.
+
+## Project
+
+**Bagger** is an arcade 3D excavator ("Bagger") simulation game that runs in any modern browser.
+It is written in C# and compiled to **WebAssembly** with the .NET 11 SDK. **No Blazor.** The page is
+plain HTML + a few small ES modules that boot the .NET runtime and call into C# via
+`[JSImport]`/`[JSExport]`. Rendering uses **WebGL2**.
+
+The game is built iteratively. Requirements live in **GitHub issues**; each issue is implemented on
+its own branch and delivered as a pull request that the maintainer reviews and merges. Do not invent
+gameplay that no issue asks for.
+
+## Tech stack
+
+| Concern            | Choice                                                                    |
+|--------------------|---------------------------------------------------------------------------|
+| Language / runtime | C# (latest), .NET 11 (`global.json` pins SDK 11.0.100, `latestFeature`)   |
+| Browser host       | `Microsoft.NET.Sdk.WebAssembly` (standalone WASM app, `wasm-tools` workload) |
+| Rendering          | WebGL2 via thin JS module (`wwwroot/webgl.js`) behind `IGraphicsDevice`   |
+| Unit tests         | MSTest (`MSTest.Sdk`, Microsoft.Testing.Platform)                         |
+| Browser tests      | Microsoft.Playwright (.NET) + MSTest, headless Chromium                   |
+| Coverage           | Microsoft.Testing.Extensions.CodeCoverage + `eng/check-coverage.cs` gate  |
+| CI                 | GitHub Actions (`.github/workflows/ci.yml`)                               |
+| Packages           | Central package management (`Directory.Packages.props`)                   |
+
+## Repository layout
+
+```
+src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or Web APIs.
+  Timing/                FixedTimestep, GameTime
+  Input/                 InputBuffer, InputState (keys = KeyboardEvent.code strings)
+  Graphics/              IGraphicsDevice (rendering abstraction; grow it as needed)
+  Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests
+  GameLoop.cs, IGame.cs  Host-independent loop driving an IGame; PlaceholderGame until gameplay exists
+src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS)
+tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
+tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
+eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`)
+.claude/skills/          Project-specific agent skills (see "Skills" below)
+```
+
+## Architecture rules
+
+1. **Bagger.Core stays host-independent.** Everything that can be unit-tested lives here. It must
+   not reference `System.Runtime.InteropServices.JavaScript`, browser APIs or Web SDKs.
+2. **Bagger.Web stays thin.** It only translates between the browser and Core (`GameHost`,
+   `Interop/*`). JS modules in `wwwroot/` are low-level primitives; no game logic in JavaScript.
+3. **Deterministic simulation.** `IGame.Update` runs at a fixed 60 Hz step via `FixedTimestep`.
+   No wall-clock time, `DateTime.Now`, or unseeded randomness inside the simulation; pass seeds in.
+   Rendering may interpolate with `alpha`.
+4. **Rendering goes through `IGraphicsDevice`.** Extend the interface (and its WebGL2 implementation
+   and the unit-test fake) instead of calling JS from game code.
+5. **Interop is a hot path.** Minimize JS↔.NET calls per frame; batch data (spans/arrays) rather than
+   calling once per object. See the `wasm-interop` skill.
+6. **Trimming-safe code.** The app is published trimmed. Avoid reflection-based serialization; use
+   System.Text.Json source generation (see `EngineSnapshotJson`).
+7. **Test hook.** `window.bagger.getState()` returns `EngineSnapshot` as JSON. Extend the snapshot
+   when new state must be observable from browser tests; keep it read-only.
+
+## Commands
+
+Run from the repository root. One-time setup: install the .NET 11 SDK, then
+`dotnet workload install wasm-tools`.
+
+```bash
+dotnet build                                   # builds everything, publishes the app for E2E
+dotnet test                                    # all tests (unit + browser)
+dotnet test --project tests/Bagger.Core.Tests  # unit tests only (fast)
+dotnet test --project tests/Bagger.E2E         # browser tests only
+dotnet run --project src/Bagger.Web            # play locally at http://localhost:5080
+dotnet format --verify-no-changes              # style check (CI-equivalent formatting)
+```
+
+Coverage (the same gate CI enforces: ≥95 % line, ≥90 % branch on Bagger.Core):
+
+```bash
+dotnet test --project tests/Bagger.Core.Tests --coverage --coverage-output-format cobertura \
+  --coverage-output coverage.cobertura.xml --coverage-settings "$PWD/codecoverage.settings.xml" \
+  --results-directory "$PWD/TestResults/unit"
+dotnet run eng/check-coverage.cs -- TestResults/unit/coverage.cobertura.xml
+```
+
+Browser tests need Chromium. Locally/CI: `pwsh tests/Bagger.E2E/bin/Debug/net11.0/playwright.ps1 install chromium`.
+Where Playwright's download is blocked but a Chromium exists (e.g. Claude Code cloud containers),
+set `BAGGER_E2E_CHROMIUM_PATH` (cloud: `/opt/pw-browsers/chromium`).
+
+## Definition of done (every change)
+
+- [ ] Implements the linked issue's acceptance criteria — nothing more, nothing less.
+- [ ] **All new/changed code is covered by automated tests.**
+  - Logic in Bagger.Core → unit tests (MSTest). Keep the coverage gate green.
+  - Anything visible or interactive in the browser (interop, rendering, input, UI) → at least one
+    E2E test in `tests/Bagger.E2E` that drives the real app in headless Chromium.
+- [ ] `dotnet build` has zero warnings (warnings are errors) and `dotnet test` passes.
+- [ ] `dotnet format --verify-no-changes` passes.
+- [ ] Docs updated when behavior, commands or architecture change (this file, README, skills).
+- [ ] PR opened with the template filled in and `Closes #<issue>`.
+
+## Coding conventions
+
+- Follow `.editorconfig`. File-scoped namespaces, `_camelCase` private fields, nullable enabled.
+- Public APIs get XML doc comments (`///`). Comments explain *why*, not *what*.
+- Prefer small immutable types (`record`, `readonly record struct`) and pure functions in Core.
+- Use `System.Numerics` (`Vector3`, `Matrix4x4`, `Quaternion`) for math. Coordinate system:
+  right-handed, Y-up, 1 unit = 1 meter (see the `webgl-rendering` skill).
+- Tests: `Method_Scenario_Expectation` names, Arrange/Act/Assert, one behavior per test, no sleeps in
+  E2E tests (poll state with `WaitForStateAsync`).
+- JavaScript: ES modules, no frameworks, no bundler, no npm dependencies unless an issue asks.
+- New NuGet packages: add the version to `Directory.Packages.props`; justify the dependency in the PR.
+
+## Workflow (issue → branch → PR)
+
+1. Read the issue completely, including comments. Ask in the issue/PR if requirements are unclear
+   instead of guessing.
+2. Work on a dedicated branch per issue: `issue-<number>-<short-slug>` (if the environment assigns a
+   branch name, e.g. `claude/...`, use that one).
+3. Commit in small, logical steps with imperative messages (`Add fixed-timestep loop`), referencing
+   the issue (`Refs #12`).
+4. Run the full Definition of Done locally before pushing.
+5. Open a PR to `main` using `.github/pull_request_template.md`. Never merge yourself; the maintainer
+   reviews and merges. Address review comments with new commits (no force-push after review starts).
+
+## Skills
+
+Agent skills (agentskills.io format) used in this repo:
+
+- **Project skills** in `.claude/skills/`:
+  `issue-to-pr`, `write-issue`, `wasm-interop`, `webgl-rendering`, `e2e-browser-tests`.
+- **Official .NET skills** from [dotnet/skills](https://github.com/dotnet/skills), enabled for Claude
+  Code via `.claude/settings.json` (plugins `dotnet`, `dotnet-test`, `dotnet11`). Other agents can
+  install the same plugins from that marketplace.

@@ -1,0 +1,8 @@
+<Project Sdk="MSTest.Sdk">
+
+  <!-- Fast, browser-free unit tests for Bagger.Core. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bagger.Core\Bagger.Core.csproj" />
+  </ItemGroup>
+
+</Project>

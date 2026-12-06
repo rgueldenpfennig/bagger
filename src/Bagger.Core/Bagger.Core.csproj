@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Pure game logic. Must not reference any browser, Blazor or JS interop APIs. -->
+  <PropertyGroup>
+    <RootNamespace>Bagger.Core</RootNamespace>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bagger.Core.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,78 @@
+---
+name: wasm-interop
+description: >
+  How C# talks to the browser in bagger (standalone .NET WebAssembly, no Blazor) using [JSImport] and
+  [JSExport]. USE FOR: adding a JS function callable from C#, exposing C# to JS, marshaling types
+  (numbers, strings, arrays, spans, delegates, JSObject), per-frame interop performance, trimming/AOT
+  concerns, the boot sequence in main.js, debugging interop errors.
+  DO NOT USE FOR: Blazor IJSRuntime (not used here), WebGL specifics (see webgl-rendering).
+---
+
+# .NET WebAssembly ↔ JavaScript interop
+
+## Boot sequence (`src/Bagger.Web/wwwroot/main.js`)
+
+1. `webgl.attach(canvas)` creates the WebGL2 context.
+2. `dotnet.create()` loads the runtime; `setModuleImports('bagger/webgl', webgl)` registers the JS
+   module that C# `[JSImport]`s refer to by module name.
+3. `getAssemblyExports(mainAssemblyName)` returns the `[JSExport]`s, e.g.
+   `exports.Bagger.Web.GameHost.OnFrame(ts)` (namespace path + class + method).
+4. `runMain()` runs `Program.cs`, then `GameHost.Start()`; `requestAnimationFrame` drives `OnFrame`.
+5. `document.body.dataset.ready = 'true'` signals to tests that the game runs.
+
+## Calling JS from C# ([JSImport])
+
+1. Export the function from a module in `wwwroot/` (or add it to `webgl.js`).
+2. Register a new module in `main.js` **before** `runMain()`: `setModuleImports('bagger/<name>', module)`.
+3. Declare the binding in `src/Bagger.Web/Interop/`:
+
+```csharp
+[SupportedOSPlatform("browser")]
+internal static partial class WebGlInterop
+{
+    [JSImport("clear", "bagger/webgl")]
+    internal static partial void Clear(double r, double g, double b, double a);
+}
+```
+
+## Calling C# from JS ([JSExport])
+
+Add a `[JSExport]` static method to a `static partial class` (see `GameHost`). Keep it a one-line
+forwarder into `Bagger.Core`: logic there is unit-testable, logic here is only E2E-testable.
+
+## Marshaling cheat sheet
+
+| C#                                        | JS                     | Notes                                       |
+|-------------------------------------------|------------------------|---------------------------------------------|
+| `int`, `double`, `float`, `bool`          | number / boolean       | cheapest                                    |
+| `long`                                    | number                 | needs `[JSMarshalAs<JSType.Number>]`        |
+| `string`                                  | string                 | copies; avoid per object per frame          |
+| `byte[]`, `int[]`, `double[]`             | array (copy)           | `[JSMarshalAs<JSType.Array<...>>]`          |
+| `Span<byte/int/double>`, `ArraySegment<T>`| `MemoryView` (no copy) | valid only during the call; JS must copy it (`view.slice()` / `view.set(...)`) |
+| `JSObject`                                | any JS object          | dispose when done                           |
+| `Action<...>`, `Func<...>`                | function               | `[JSMarshalAs<JSType.Function<...>>]`       |
+| `Task` / `Task<T>`                        | Promise                | `[JSMarshalAs<JSType.Promise<...>>]`        |
+
+## Performance rules (frame budget: 16.6 ms)
+
+- Every interop call has fixed overhead. **Batch**: build a per-frame command/vertex/instance buffer
+  in C# (a `Span<float>` over a pooled array) and pass it in **one** call; JS copies it into a
+  typed array or GL buffer.
+- Don't allocate per frame in hot paths (no LINQ, no closures; reuse buffers).
+- Prefer numeric handles (int ids) for GPU resources over passing `JSObject`s every frame.
+- Measure before optimizing (`performance.now()` in JS, `Stopwatch` in C#). Consider AOT
+  (`<RunAOTCompilation>true</RunAOTCompilation>`, needs the `wasm-tools` workload) only with evidence.
+
+## Trimming / AOT
+
+- The app is published trimmed. Avoid reflection; use JSON source generators
+  (`JsonSerializerContext`), as `EngineSnapshotJson` does.
+- `[JSExport]` members are rooted automatically; anything reached only through reflection is not.
+- The E2E tests run against the **published** output, so trimming bugs show up there.
+
+## Gotchas
+
+- WASM runs single-threaded here: never block (`.Result`, `.Wait()`); it deadlocks the page.
+- `[JSImport]` modules must be registered before the first call.
+- Exceptions thrown in C# surface as JS errors (`ManagedError`) and fail E2E tests via `PageErrors`.
+- `AllowUnsafeBlocks` must stay enabled in `Bagger.Web.csproj` for the interop source generators.

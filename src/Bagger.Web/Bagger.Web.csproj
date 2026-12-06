@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!--
+    Standalone .NET WebAssembly app (no Blazor). The page (wwwroot/index.html + main.js) boots the
+    .NET runtime and talks to C# through [JSImport]/[JSExport].
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Required by the [JSImport]/[JSExport] source generators. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Bagger.Core\Bagger.Core.csproj" />
+  </ItemGroup>
+
+</Project>
