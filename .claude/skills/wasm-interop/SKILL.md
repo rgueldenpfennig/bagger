@@ -48,10 +48,18 @@ forwarder into `Bagger.Core`: logic there is unit-testable, logic here is only E
 | `long`                                    | number                 | needs `[JSMarshalAs<JSType.Number>]`        |
 | `string`                                  | string                 | copies; avoid per object per frame          |
 | `byte[]`, `int[]`, `double[]`             | array (copy)           | `[JSMarshalAs<JSType.Array<...>>]`          |
-| `Span<byte/int/double>`, `ArraySegment<T>`| `MemoryView` (no copy) | valid only during the call; JS must copy it (`view.slice()` / `view.set(...)`) |
+| `Span<byte/int/double>`, `ArraySegment<T>`| `MemoryView` (no copy) | valid only during the call; JS must copy it (`view.slice()` / `view.copyTo(typedArray)`). No `Span<float>` and no `ReadOnlySpan<T>` |
 | `JSObject`                                | any JS object          | dispose when done                           |
 | `Action<...>`, `Func<...>`                | function               | `[JSMarshalAs<JSType.Function<...>>]`       |
 | `Task` / `Task<T>`                        | Promise                | `[JSMarshalAs<JSType.Promise<...>>]`        |
+
+### Float data (vertices, matrices)
+
+`Span<float>` cannot be marshaled. Reinterpret the floats as their raw bits with
+`MemoryMarshal.Cast<float, int>(span)` and pass a `Span<int>`; in JS copy the view into an
+`Int32Array` that shares its `ArrayBuffer` with a `Float32Array` (`view.copyTo(bits)`, then read
+`floats`). GL buffers only see bytes, so `gl.bufferData(target, view.slice(), usage)` works directly.
+See `WebGlGraphicsDevice` and `webgl.js`.
 
 ## Performance rules (frame budget: 16.6 ms)
 
