@@ -4,8 +4,13 @@ namespace Bagger.Core.Graphics;
 
 /// <summary>
 /// The 3D rendering backend as seen by game code. Implemented with WebGL2 in Bagger.Web and with
-/// fakes in unit tests. Extend this interface (meshes, shaders, cameras, ...) as the game needs it.
+/// fakes in unit tests. Extend this interface as the game needs it.
 /// </summary>
+/// <remarks>
+/// A frame is drawn as <see cref="Clear"/>, <see cref="BeginFrame"/>, then one or more
+/// <see cref="DrawInstances"/> calls. Mesh handles stay valid until <see cref="DeleteMesh"/>, also
+/// across a graphics context loss (the backend recreates the GPU resources itself).
+/// </remarks>
 public interface IGraphicsDevice
 {
     /// <summary>Current drawing-buffer width in device pixels.</summary>
@@ -14,6 +19,21 @@ public interface IGraphicsDevice
     /// <summary>Current drawing-buffer height in device pixels.</summary>
     int Height { get; }
 
+    /// <summary>Draw calls and triangles of the most recent frame (reset by <see cref="BeginFrame"/>).</summary>
+    RenderStats LastFrameStats { get; }
+
     /// <summary>Clears color and depth buffers. <paramref name="color"/> components are RGBA in 0..1.</summary>
     void Clear(Vector4 color);
+
+    /// <summary>Uploads <paramref name="mesh"/> to the GPU and returns a handle for drawing it.</summary>
+    int CreateMesh(Mesh mesh);
+
+    /// <summary>Releases the GPU resources of a mesh. Unknown handles are ignored.</summary>
+    void DeleteMesh(int handle);
+
+    /// <summary>Starts a frame: sets the camera matrices and lighting used by subsequent draws.</summary>
+    void BeginFrame(in Matrix4x4 view, in Matrix4x4 projection, in SceneLighting lighting);
+
+    /// <summary>Draws every instance of <paramref name="batch"/> (sent to the backend in one call).</summary>
+    void DrawInstances(InstanceBatch batch);
 }

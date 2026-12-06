@@ -26,25 +26,14 @@ public sealed class StartupTests : BrowserTest
     }
 
     [TestMethod]
-    public async Task Canvas_UsesWebGl2AndIsClearedEveryFrame()
+    public async Task Canvas_UsesWebGl2AndIsClearedToSkyColorEveryFrame()
     {
         await OpenGameAsync();
 
-        // Runs inside the next animation frame, after the game has rendered it.
-        var pixel = await Page.EvaluateAsync<int[]>("""
-            () => new Promise(resolve => requestAnimationFrame(() => {
-              const gl = document.querySelector('[data-testid=game-canvas]').getContext('webgl2');
-              const px = new Uint8Array(4);
-              gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-              resolve(Array.from(px));
-            }))
-            """);
+        // The top edge of the view is above the horizon, so only the clear color is visible there.
+        var pixels = await ReadPixelsAsync((0.5, 0.02));
 
-        // PlaceholderGame.ClearColor = (0.11, 0.17, 0.33, 1.0)
-        int[] expected = [28, 43, 84, 255];
-        for (var i = 0; i < expected.Length; i++)
-        {
-            Assert.IsLessThanOrEqualTo(2, Math.Abs(expected[i] - pixel[i]), $"Channel {i}: expected ~{expected[i]}, got {pixel[i]}.");
-        }
+        // ReferenceScene.SkyColor = (0.53, 0.71, 0.88, 1.0)
+        AssertColor([135, 181, 224, 255], pixels[0], tolerance: 2, "Sky");
     }
 }

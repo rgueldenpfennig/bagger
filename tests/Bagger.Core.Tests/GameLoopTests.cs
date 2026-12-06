@@ -116,4 +116,16 @@ public sealed class GameLoopTests
         Assert.AreEqual(1080, snapshot.Height);
         CollectionAssert.AreEqual(new[] { "ArrowLeft", "KeyW" }, snapshot.HeldKeys.ToArray());
     }
+
+    [TestMethod]
+    public void Snapshot_ReportsLastFrameRenderStats()
+    {
+        var (loop, _, graphics) = CreateLoop();
+        graphics.LastFrameStats = new Graphics.RenderStats(DrawCalls: 2, Triangles: 8204);
+
+        var snapshot = loop.Snapshot();
+
+        Assert.AreEqual(2, snapshot.DrawCalls);
+        Assert.AreEqual(8204, snapshot.Triangles);
+    }
 }

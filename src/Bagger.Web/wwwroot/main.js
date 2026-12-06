@@ -24,6 +24,9 @@ const host = exports.Bagger.Web.GameHost;
 await runMain();
 host.Start();
 
+// After a WebGL context loss + restore, C# re-uploads every mesh it owns.
+webgl.setContextRestoredHandler(() => host.OnContextRestored());
+
 // Keyboard → C#. Keys are identified by KeyboardEvent.code (keyboard-layout independent).
 window.addEventListener('keydown', (e) => host.OnKey(e.code, true));
 window.addEventListener('keyup', (e) => host.OnKey(e.code, false));
