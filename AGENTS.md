@@ -14,6 +14,13 @@ The game is built iteratively. Requirements live in **GitHub issues**; each issu
 its own branch and delivered as a pull request that the maintainer reviews and merges. Do not invent
 gameplay that no issue asks for.
 
+Planning metadata on GitHub:
+- **Dependencies** use GitHub's native *blocked by* relationship between issues (shown in the issue
+  sidebar). They are the source of truth for ordering; issue bodies may mention them in prose too.
+- **Milestones** group issues into phases (`Phase 1: Drivable excavator`, `Phase 2: Digging`, …).
+- The maintainer's GitHub Project board tracks status. Agents cannot edit it; it updates
+  automatically when PRs with `Closes #<N>` are merged.
+
 ## Tech stack
 
 | Concern            | Choice                                                                    |
@@ -116,12 +123,16 @@ set `BAGGER_E2E_CHROMIUM_PATH` (cloud: `/opt/pw-browsers/chromium`).
 
 1. Read the issue completely, including comments. Ask in the issue/PR if requirements are unclear
    instead of guessing.
-2. Work on a dedicated branch per issue: `issue-<number>-<short-slug>` (if the environment assigns a
+2. **Check dependencies** before writing code:
+   `gh api repos/{owner}/{repo}/issues/<N>/dependencies/blocked_by --jq '.[] | "#\(.number) \(.state) \(.title)"'`.
+   If any blocker is still `open`, stop and tell the user which issues block it; start only if they
+   explicitly say to go ahead anyway (then build on the blocker's branch or PR, and say so in the PR).
+3. Work on a dedicated branch per issue: `issue-<number>-<short-slug>` (if the environment assigns a
    branch name, e.g. `claude/...`, use that one).
-3. Commit in small, logical steps with imperative messages (`Add fixed-timestep loop`), referencing
+4. Commit in small, logical steps with imperative messages (`Add fixed-timestep loop`), referencing
    the issue (`Refs #12`).
-4. Run the full Definition of Done locally before pushing.
-5. Open a PR to `main` using `.github/pull_request_template.md`. Never merge yourself; the maintainer
+5. Run the full Definition of Done locally before pushing.
+6. Open a PR to `main` using `.github/pull_request_template.md`. Never merge yourself; the maintainer
    reviews and merges. Address review comments with new commits (no force-push after review starts).
 
 ## Skills

@@ -31,5 +31,12 @@ PR** (roughly ≤ 1 day of work, ≤ ~500 changed lines excluding tests).
 - Name keyboard inputs by `KeyboardEvent.code` (`KeyW`, `ArrowLeft`, `Space`).
 - Respect the architecture in `AGENTS.md` (Core vs Web, determinism, `IGraphicsDevice`).
 - Labels: `feature`, `engine`, `rendering`, `gameplay`, `testing`, `tooling`, `bug`.
+- **Dependencies:** after creating an issue, record each prerequisite as a native *blocked by*
+  relationship (the API takes the blocker's numeric `id`, not its number):
+  `gh api -X POST repos/{owner}/{repo}/issues/<N>/dependencies/blocked_by -F issue_id=$(gh api repos/{owner}/{repo}/issues/<blocker> --jq .id)`.
+  Avoid cycles; mention the dependencies in the issue's Context section as well.
+- **Milestone:** assign the issue to the phase milestone it belongs to
+  (`gh api -X PATCH repos/{owner}/{repo}/issues/<N> -F milestone=<milestone number>`); list them with
+  `gh api repos/{owner}/{repo}/milestones`.
 - Show the draft to the user before creating it on GitHub, unless they asked you to file it
   directly. REST: `gh api repos/{owner}/{repo}/issues -f title=... -F body=@issue.md`.
