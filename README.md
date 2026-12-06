@@ -3,7 +3,8 @@
 An arcade 3D excavator simulation for the browser, written in C# and compiled to WebAssembly with
 .NET 11 (no Blazor). Rendering uses WebGL2.
 
-> **Status:** engine scaffolding only (game loop, input, WebGL2 canvas, test harness).
+> **Status:** engine foundation (game loop, input, test harness) and a lit, flat-shaded 3D test
+> scene (ground plane + reference cube) rendered with WebGL2.
 > Gameplay is defined and delivered issue by issue.
 
 ## Quick start

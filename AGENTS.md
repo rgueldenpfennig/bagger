@@ -40,9 +40,11 @@ Planning metadata on GitHub:
 src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or Web APIs.
   Timing/                FixedTimestep, GameTime
   Input/                 InputBuffer, InputState (keys = KeyboardEvent.code strings)
-  Graphics/              IGraphicsDevice (rendering abstraction; grow it as needed)
+  Graphics/              IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh, Camera, GlProjection,
+                         SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
   Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests
-  GameLoop.cs, IGame.cs  Host-independent loop driving an IGame; PlaceholderGame until gameplay exists
+  GameLoop.cs, IGame.cs  Host-independent loop driving an IGame
+  ReferenceScene.cs      Current IGame: ground plane + reference cube (until gameplay exists)
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS)
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
