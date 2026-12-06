@@ -14,12 +14,20 @@ namespace Bagger.Web;
 public static partial class GameHost
 {
     private static GameLoop? _loop;
+    private static WebGlGraphicsDevice? _graphics;
 
     private static GameLoop Loop =>
         _loop ?? throw new InvalidOperationException("GameHost.Start has not been called.");
 
+    private static WebGlGraphicsDevice Graphics =>
+        _graphics ?? throw new InvalidOperationException("GameHost.Start has not been called.");
+
     [JSExport]
-    public static void Start() => _loop = new GameLoop(new PlaceholderGame(), new WebGlGraphicsDevice());
+    public static void Start()
+    {
+        _graphics = new WebGlGraphicsDevice();
+        _loop = new GameLoop(new ReferenceScene(), _graphics);
+    }
 
     [JSExport]
     public static void OnFrame(double timestampMs) => Loop.OnFrame(timestampMs);
@@ -29,6 +37,10 @@ public static partial class GameHost
 
     [JSExport]
     public static void OnBlur() => Loop.OnBlur();
+
+    /// <summary>Called by webgl.js after <c>webglcontextrestored</c>: recreates all GPU meshes.</summary>
+    [JSExport]
+    public static void OnContextRestored() => Graphics.RestoreResources();
 
     [JSExport]
     public static string GetStateJson() => EngineSnapshotJson.Serialize(Loop.Snapshot());

@@ -7,13 +7,70 @@ namespace Bagger.Core.Tests;
 
 internal sealed class FakeGraphicsDevice(int width = 640, int height = 480) : IGraphicsDevice
 {
+    private readonly MeshRegistry _meshes = new();
+
     public int Width { get; set; } = width;
 
     public int Height { get; set; } = height;
 
+    public RenderStats LastFrameStats { get; set; }
+
+    /// <summary>Every call in order, e.g. "Clear", "CreateMesh", "BeginFrame", "DrawInstances".</summary>
+    public List<string> Calls { get; } = [];
+
     public List<Vector4> Clears { get; } = [];
 
-    public void Clear(Vector4 color) => Clears.Add(color);
+    public Dictionary<int, Mesh> Meshes { get; } = [];
+
+    public List<int> DeletedMeshes { get; } = [];
+
+    public List<(Matrix4x4 View, Matrix4x4 Projection, SceneLighting Lighting)> Frames { get; } = [];
+
+    public List<(int[] Meshes, Matrix4x4[] Models)> Draws { get; } = [];
+
+    public void Clear(Vector4 color)
+    {
+        Calls.Add(nameof(Clear));
+        Clears.Add(color);
+    }
+
+    public int CreateMesh(Mesh mesh)
+    {
+        Calls.Add(nameof(CreateMesh));
+        var handle = _meshes.Add(mesh);
+        Meshes.Add(handle, mesh);
+        return handle;
+    }
+
+    public void DeleteMesh(int handle)
+    {
+        Calls.Add(nameof(DeleteMesh));
+        if (_meshes.Remove(handle))
+        {
+            Meshes.Remove(handle);
+            DeletedMeshes.Add(handle);
+        }
+    }
+
+    public void BeginFrame(in Matrix4x4 view, in Matrix4x4 projection, in SceneLighting lighting)
+    {
+        Calls.Add(nameof(BeginFrame));
+        LastFrameStats = default;
+        Frames.Add((view, projection, lighting));
+    }
+
+    public void DrawInstances(InstanceBatch batch)
+    {
+        Calls.Add(nameof(DrawInstances));
+        LastFrameStats += _meshes.Measure(batch);
+        var models = new Matrix4x4[batch.Count];
+        for (var i = 0; i < models.Length; i++)
+        {
+            models[i] = batch.GetModelMatrix(i);
+        }
+
+        Draws.Add((batch.MeshHandles.ToArray(), models));
+    }
 }
 
 internal sealed class RecordingGame : IGame

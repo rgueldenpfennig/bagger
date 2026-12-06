@@ -70,6 +70,16 @@ public sealed class GameLoop
     public void OnBlur() => _input.Clear();
 
     /// <summary>Captures diagnostic state for tests and debugging.</summary>
-    public EngineSnapshot Snapshot() =>
-        new(Tick, Frame, _graphics.Width, _graphics.Height, [.. _input.Held.Order(StringComparer.Ordinal)]);
+    public EngineSnapshot Snapshot()
+    {
+        var stats = _graphics.LastFrameStats;
+        return new(
+            Tick,
+            Frame,
+            _graphics.Width,
+            _graphics.Height,
+            [.. _input.Held.Order(StringComparer.Ordinal)],
+            stats.DrawCalls,
+            stats.Triangles);
+    }
 }

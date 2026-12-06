@@ -4,6 +4,11 @@ using System.Runtime.Versioning;
 namespace Bagger.Web.Interop;
 
 /// <summary>[JSImport] bindings to wwwroot/webgl.js (registered as module "bagger/webgl" in main.js).</summary>
+/// <remarks>
+/// JS interop cannot marshal <c>Span&lt;float&gt;</c> (only byte, int and double spans), so float data
+/// travels as the raw IEEE-754 bits in a <c>Span&lt;int&gt;</c>; webgl.js reads the same bytes through a
+/// <c>Float32Array</c>. Spans are only valid during the call: JS copies them.
+/// </remarks>
 [SupportedOSPlatform("browser")]
 internal static partial class WebGlInterop
 {
@@ -17,4 +22,27 @@ internal static partial class WebGlInterop
 
     [JSImport("clear", Module)]
     internal static partial void Clear(double r, double g, double b, double a);
+
+    /// <param name="handle">C#-assigned mesh handle.</param>
+    /// <param name="vertexBits">Interleaved vertex floats as raw bits (see <c>Mesh.FloatsPerVertex</c>).</param>
+    /// <param name="indices">Triangle indices.</param>
+    [JSImport("createMesh", Module)]
+    internal static partial void CreateMesh(
+        int handle,
+        [JSMarshalAs<JSType.MemoryView>] Span<int> vertexBits,
+        [JSMarshalAs<JSType.MemoryView>] Span<int> indices);
+
+    [JSImport("deleteMesh", Module)]
+    internal static partial void DeleteMesh(int handle);
+
+    /// <param name="frameBits">View-projection matrix (16), light direction (3), light color (3), ambient (3) as raw float bits.</param>
+    [JSImport("beginFrame", Module)]
+    internal static partial void BeginFrame([JSMarshalAs<JSType.MemoryView>] Span<int> frameBits);
+
+    /// <param name="meshHandles">Mesh handle per instance.</param>
+    /// <param name="matrixBits">Model matrix per instance (16 floats) as raw float bits.</param>
+    [JSImport("drawInstances", Module)]
+    internal static partial void DrawInstances(
+        [JSMarshalAs<JSType.MemoryView>] Span<int> meshHandles,
+        [JSMarshalAs<JSType.MemoryView>] Span<int> matrixBits);
 }

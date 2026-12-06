@@ -9,15 +9,15 @@ public sealed class EngineSnapshotJsonTests
     [TestMethod]
     public void Serialize_UsesCamelCaseContract()
     {
-        var json = EngineSnapshotJson.Serialize(new EngineSnapshot(3, 4, 800, 600, ["KeyW"]));
+        var json = EngineSnapshotJson.Serialize(new EngineSnapshot(3, 4, 800, 600, ["KeyW"], 2, 8204));
 
-        Assert.AreEqual("""{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"]}""", json);
+        Assert.AreEqual("""{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"],"drawCalls":2,"triangles":8204}""", json);
     }
 
     [TestMethod]
     public void Deserialize_RoundTrips()
     {
-        var original = new EngineSnapshot(10, 12, 1024, 768, ["ArrowUp", "Space"]);
+        var original = new EngineSnapshot(10, 12, 1024, 768, ["ArrowUp", "Space"], 3, 99);
 
         var copy = EngineSnapshotJson.Deserialize(EngineSnapshotJson.Serialize(original));
 
@@ -26,6 +26,8 @@ public sealed class EngineSnapshotJsonTests
         Assert.AreEqual(original.Width, copy.Width);
         Assert.AreEqual(original.Height, copy.Height);
         CollectionAssert.AreEqual(original.HeldKeys.ToArray(), copy.HeldKeys.ToArray());
+        Assert.AreEqual(original.DrawCalls, copy.DrawCalls);
+        Assert.AreEqual(original.Triangles, copy.Triangles);
     }
 
     [TestMethod]

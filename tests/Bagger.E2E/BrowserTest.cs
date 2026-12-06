@@ -80,6 +80,43 @@ public abstract class BrowserTest
             ?? throw new InvalidOperationException("window.bagger.getState() returned null.");
     }
 
+    /// <summary>
+    /// Reads RGBA pixels of the canvas inside the next animation frame, after the game has rendered it.
+    /// Coordinates are fractions (0..1) of the drawing buffer, measured from the top-left corner.
+    /// </summary>
+    protected async Task<int[][]> ReadPixelsAsync(params (double X, double Y)[] points)
+    {
+        ArgumentNullException.ThrowIfNull(points);
+        double[][] coordinates = [.. points.Select(p => new[] { p.X, p.Y })];
+        return await Page.EvaluateAsync<int[][]>("""
+            points => new Promise(resolve => requestAnimationFrame(() => {
+              const gl = document.querySelector('[data-testid=game-canvas]').getContext('webgl2');
+              const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+              resolve(points.map(([fx, fy]) => {
+                const px = new Uint8Array(4);
+                const x = Math.min(w - 1, Math.floor(fx * w));
+                const y = Math.min(h - 1, Math.floor((1 - fy) * h)); // GL rows start at the bottom
+                gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+                return Array.from(px);
+              }));
+            }))
+            """, coordinates);
+    }
+
+    /// <summary>Asserts that each channel of <paramref name="actual"/> is within ± <paramref name="tolerance"/> of <paramref name="expected"/>.</summary>
+    protected static void AssertColor(int[] expected, int[] actual, int tolerance, string what)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        ArgumentNullException.ThrowIfNull(actual);
+        for (var i = 0; i < expected.Length; i++)
+        {
+            Assert.IsLessThanOrEqualTo(
+                tolerance,
+                Math.Abs(expected[i] - actual[i]),
+                $"{what}: expected ~[{string.Join(", ", expected)}], got [{string.Join(", ", actual)}].");
+        }
+    }
+
     /// <summary>Polls the engine state until <paramref name="predicate"/> holds (no fixed sleeps).</summary>
     protected async Task<EngineState> WaitForStateAsync(Func<EngineState, bool> predicate, int timeoutMs = 10_000)
     {
@@ -104,8 +141,15 @@ public abstract class BrowserTest
 }
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.EngineSnapshot as seen through the JS hook.</summary>
-public sealed record EngineState(long Tick, long Frame, int Width, int Height, IReadOnlyList<string> HeldKeys)
+public sealed record EngineState(
+    long Tick,
+    long Frame,
+    int Width,
+    int Height,
+    IReadOnlyList<string> HeldKeys,
+    int DrawCalls,
+    int Triangles)
 {
     public override string ToString() =>
-        $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}]";
+        $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles}";
 }

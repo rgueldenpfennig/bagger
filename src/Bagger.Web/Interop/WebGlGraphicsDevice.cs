@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Bagger.Core.Graphics;
 
@@ -8,9 +9,66 @@ namespace Bagger.Web.Interop;
 [SupportedOSPlatform("browser")]
 internal sealed class WebGlGraphicsDevice : IGraphicsDevice
 {
+    // View-projection (16) + light direction (3) + light color (3) + ambient (3).
+    private const int FrameFloats = 25;
+
+    private readonly MeshRegistry _meshes = new();
+    private readonly float[] _frame = new float[FrameFloats];
+
     public int Width => WebGlInterop.Width();
 
     public int Height => WebGlInterop.Height();
 
+    public RenderStats LastFrameStats { get; private set; }
+
     public void Clear(Vector4 color) => WebGlInterop.Clear(color.X, color.Y, color.Z, color.W);
+
+    public int CreateMesh(Mesh mesh)
+    {
+        var handle = _meshes.Add(mesh);
+        Upload(handle, mesh);
+        return handle;
+    }
+
+    public void DeleteMesh(int handle)
+    {
+        if (_meshes.Remove(handle))
+        {
+            WebGlInterop.DeleteMesh(handle);
+        }
+    }
+
+    public void BeginFrame(in Matrix4x4 view, in Matrix4x4 projection, in SceneLighting lighting)
+    {
+        LastFrameStats = default;
+        var frame = _frame.AsSpan();
+        MemoryMarshal.Write(MemoryMarshal.AsBytes(frame), view * projection);
+        lighting.LightDirection.CopyTo(frame[16..]);
+        lighting.LightColor.CopyTo(frame[19..]);
+        lighting.AmbientColor.CopyTo(frame[22..]);
+        WebGlInterop.BeginFrame(MemoryMarshal.Cast<float, int>(frame));
+    }
+
+    public void DrawInstances(InstanceBatch batch)
+    {
+        // Validates every handle before anything reaches JS.
+        LastFrameStats += _meshes.Measure(batch);
+        WebGlInterop.DrawInstances(AsWritable(batch.MeshHandles), AsWritable(MemoryMarshal.Cast<float, int>(batch.ModelMatrices)));
+    }
+
+    /// <summary>Re-uploads every live mesh after the WebGL context was restored (handles stay the same).</summary>
+    public void RestoreResources()
+    {
+        foreach (var (handle, mesh) in _meshes.Entries)
+        {
+            Upload(handle, mesh);
+        }
+    }
+
+    private static void Upload(int handle, Mesh mesh) =>
+        WebGlInterop.CreateMesh(handle, AsWritable(MemoryMarshal.Cast<float, int>(mesh.Vertices)), AsWritable(mesh.Indices));
+
+    // JS interop only marshals Span<T>, not ReadOnlySpan<T>. webgl.js only reads (copies) the data.
+    private static Span<int> AsWritable(ReadOnlySpan<int> span) =>
+        MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(span), span.Length);
 }

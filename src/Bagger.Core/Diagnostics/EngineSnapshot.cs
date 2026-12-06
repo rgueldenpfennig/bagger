@@ -6,4 +6,13 @@ namespace Bagger.Core.Diagnostics;
 /// <param name="Width">Drawing-buffer width in device pixels.</param>
 /// <param name="Height">Drawing-buffer height in device pixels.</param>
 /// <param name="HeldKeys">Keys currently held (<c>KeyboardEvent.code</c>), sorted ordinally.</param>
-public sealed record EngineSnapshot(long Tick, long Frame, int Width, int Height, IReadOnlyList<string> HeldKeys);
+/// <param name="DrawCalls">Draw calls issued in the last rendered frame.</param>
+/// <param name="Triangles">Triangles drawn in the last rendered frame.</param>
+public sealed record EngineSnapshot(
+    long Tick,
+    long Frame,
+    int Width,
+    int Height,
+    IReadOnlyList<string> HeldKeys,
+    int DrawCalls,
+    int Triangles);
