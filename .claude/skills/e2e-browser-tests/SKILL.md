@@ -1,0 +1,76 @@
+---
+name: e2e-browser-tests
+description: >
+  Write, run and debug the headless-browser integration tests in tests/Bagger.E2E (Microsoft.Playwright
+  for .NET + MSTest against the published WASM app). USE FOR: adding an E2E test, exposing new state
+  to tests via window.bagger, keyboard/mouse simulation, pixel checks, flaky or timing-out browser
+  tests, running E2E tests in CI or sandboxed containers.
+  DO NOT USE FOR: pure logic tests (write MSTest unit tests in Bagger.Core.Tests).
+---
+
+# Browser (E2E) tests
+
+## How it works
+
+- Building `tests/Bagger.E2E` publishes `src/Bagger.Web` (trimmed, like production) into
+  `bin/<Configuration>/net11.0/app/wwwroot`.
+- `E2EEnvironment` (`[AssemblyInitialize]`) serves that folder with an in-process Kestrel server on a
+  random port (`StaticAppServer`) and launches one headless Chromium.
+- Each test class derives from `BrowserTest`: a fresh browser context and page per test; console
+  errors, uncaught exceptions and HTTP ≥ 400 responses are collected in `PageErrors`; a screenshot is
+  attached to the test results on failure.
+
+## Writing a test
+
+```csharp
+[TestClass]
+public sealed class CameraTests : BrowserTest
+{
+    [TestMethod]
+    public async Task ArrowLeft_RotatesCamera()
+    {
+        await OpenGameAsync();                       // waits for body[data-ready='true']
+        var before = await GetStateAsync();
+
+        await Page.Keyboard.DownAsync("ArrowLeft");
+
+        await WaitForStateAsync(s => s.CameraYaw > before.CameraYaw);   // poll, never sleep
+        Assert.IsEmpty(PageErrors, string.Join('\n', PageErrors));
+    }
+}
+```
+
+Rules:
+- **No fixed sleeps.** Poll engine state with `WaitForStateAsync`, or use Playwright's auto-waiting
+  locators (`Page.GetByTestId(...)`).
+- Observe the game through `window.bagger.getState()` (`EngineSnapshot`). To expose new state:
+  add a property to `Bagger.Core.Diagnostics.EngineSnapshot`, fill it in `GameLoop.Snapshot()`,
+  unit-test the JSON contract in `EngineSnapshotJsonTests`, and mirror it in `EngineState`
+  (`tests/Bagger.E2E/BrowserTest.cs`).
+- Give HTML elements `data-testid` attributes and select them with `GetByTestId`.
+- Keys are `KeyboardEvent.code` values (`KeyW`, `ArrowLeft`, `Space`).
+- Tests run in parallel (method level); never share mutable state between tests.
+- Keep each test focused on one user-visible behavior; logic details belong in unit tests.
+
+## Running
+
+```bash
+dotnet test --project tests/Bagger.E2E                  # builds, publishes and runs
+dotnet test --project tests/Bagger.E2E --filter "FullyQualifiedName~InputTests"
+```
+
+Chromium:
+- Developer machines and CI: `pwsh tests/Bagger.E2E/bin/Debug/net11.0/playwright.ps1 install chromium`
+  (CI adds `--with-deps`).
+- Sandboxed containers with a preinstalled browser but no download access (Claude Code cloud):
+  `export BAGGER_E2E_CHROMIUM_PATH=/opt/pw-browsers/chromium`.
+
+## Debugging failures
+
+- Read the failure message first: `PageErrors` lists console errors and failed requests.
+- Screenshots: `TestResults/**/<TestName>.png`.
+- To watch a run locally, temporarily set `Headless = false` in `E2EEnvironment` (do not commit).
+- Boot timeout on `body[data-ready='true']`: usually a JS error during startup or an unregistered
+  `[JSImport]` module. Check `PageErrors` and `main.js`.
+- Trimming problems only show up here (published build): look for `MissingMethodException` or
+  JSON errors in `PageErrors`.

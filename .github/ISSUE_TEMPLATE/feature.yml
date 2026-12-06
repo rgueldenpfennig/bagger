@@ -1,0 +1,54 @@
+name: Feature / iteration
+description: A requirement that can be implemented and reviewed as one pull request.
+labels: [feature]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Each issue is implemented on its own branch and delivered as one PR.
+        Keep it small enough for a single review; split larger features into several issues.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be possible afterwards, from the player's or developer's point of view?
+      placeholder: As a player I can rotate the camera around the excavator with the arrow keys.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why now? Related issues, constraints, references.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable, testable outcomes. Prefer concrete numbers and Given/When/Then.
+      placeholder: |
+        - [ ] Given the game is running, when ArrowLeft is held for 1 s, then the camera yaw increases by 90° ± 1°.
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Test expectations
+      description: >
+        What must be covered by unit tests (Bagger.Core) and by browser/E2E tests (Bagger.E2E)?
+        Which state should E2E tests observe via window.bagger.getState()?
+      placeholder: |
+        - Unit: camera math (yaw clamping, matrix composition).
+        - E2E: holding ArrowLeft changes `cameraYaw` in the engine snapshot.
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What must NOT be done in this issue.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Design hints, open questions, sketches.

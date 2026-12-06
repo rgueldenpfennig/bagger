@@ -1,0 +1,68 @@
+---
+name: issue-to-pr
+description: >
+  End-to-end workflow for implementing a GitHub issue in the bagger repo and delivering it as a pull
+  request for review. USE FOR: "work on issue #N", "implement #N", "pick up the next issue", picking a
+  branch name, the pre-PR checklist, writing the PR description, responding to review comments.
+  DO NOT USE FOR: drafting new issues (use write-issue).
+---
+
+# Issue → branch → PR
+
+The maintainer reviews every PR before it is merged to `main`. Your job ends with a green, reviewable
+PR, never with a merge.
+
+## 1. Understand the issue
+
+```bash
+gh api repos/{owner}/{repo}/issues/<N>             # title, body, labels
+gh api repos/{owner}/{repo}/issues/<N>/comments    # clarifications
+```
+
+- Extract the **acceptance criteria** and **test expectations**; they define the scope.
+- If something essential is ambiguous, ask (comment on the issue or ask the user) before coding.
+  Small, reversible decisions: decide, and list them under "Decisions" in the PR.
+- Check the architecture rules in `AGENTS.md`; decide which layer each change belongs in
+  (Core = logic, Web = interop glue, wwwroot = JS primitives).
+
+## 2. Branch
+
+- Name: `issue-<N>-<short-kebab-slug>`, created from an up-to-date `main`.
+- If the environment assigns a branch (e.g. `claude/...` in Claude Code cloud sessions), use it.
+
+## 3. Implement test-first
+
+1. Write/extend unit tests in `tests/Bagger.Core.Tests` for new logic; watch them fail.
+2. Implement in `src/Bagger.Core`; make the tests pass.
+3. Wire browser-facing parts in `src/Bagger.Web` (see the `wasm-interop` and `webgl-rendering` skills).
+4. Add E2E coverage in `tests/Bagger.E2E` for anything observable in the browser
+   (see `e2e-browser-tests`). Extend `EngineSnapshot` if tests need new observable state.
+5. Commit in logical steps: imperative subject ≤ 72 chars, body explains why, `Refs #<N>`.
+
+## 4. Pre-PR checklist (run all, fix all)
+
+```bash
+dotnet build                                  # zero warnings (warnings are errors)
+dotnet format --verify-no-changes
+dotnet test --project tests/Bagger.Core.Tests --coverage --coverage-output-format cobertura \
+  --coverage-output coverage.cobertura.xml --coverage-settings "$PWD/codecoverage.settings.xml" \
+  --results-directory "$PWD/TestResults/unit"
+dotnet run eng/check-coverage.cs -- TestResults/unit/coverage.cobertura.xml
+dotnet test --project tests/Bagger.E2E
+```
+
+Also update any docs the change affects (`AGENTS.md`, `README.md`, skills).
+
+## 5. Open the PR
+
+- Base `main`, title in imperative mood, e.g. `Add orbit camera (#7)`.
+- Fill every section of `.github/pull_request_template.md`; include `Closes #<N>`.
+- If `gh pr` is unavailable, use the REST API:
+  `gh api repos/{owner}/{repo}/pulls -f title=... -f head=<branch> -f base=main -F body=@body.md`.
+- Report the PR link to the user. Do not merge, do not approve.
+
+## 6. Review feedback
+
+- Address each comment with a new commit; reply briefly with what changed.
+- Do not force-push once review has started. Do not resolve threads you did not address.
+- Re-run the full checklist before pushing.

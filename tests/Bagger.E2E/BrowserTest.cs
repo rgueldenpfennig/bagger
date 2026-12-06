@@ -1,0 +1,111 @@
+using System.Text.Json;
+using Microsoft.Playwright;
+
+namespace Bagger.E2E;
+
+/// <summary>
+/// Base class for browser tests: fresh context + page per test, collects console errors, saves a
+/// screenshot on failure, and offers helpers for the game's <c>window.bagger</c> test hook.
+/// </summary>
+public abstract class BrowserTest
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private IBrowserContext? _context;
+
+    public TestContext TestContext { get; set; } = null!;
+
+    protected IPage Page { get; private set; } = null!;
+
+    /// <summary>Console errors, uncaught exceptions and failed HTTP responses raised by the page.</summary>
+    protected List<string> PageErrors { get; } = [];
+
+    /// <summary>Viewport used for new pages; override to test other sizes.</summary>
+    protected virtual ViewportSize Viewport => new() { Width = 1280, Height = 720 };
+
+    [TestInitialize]
+    public async Task OpenPageAsync()
+    {
+        _context = await E2EEnvironment.Browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            BaseURL = E2EEnvironment.BaseUrl.ToString(),
+            ViewportSize = Viewport,
+        });
+        Page = await _context.NewPageAsync();
+        Page.Console += (_, message) =>
+        {
+            if (message.Type == "error")
+            {
+                PageErrors.Add($"console.error: {message.Text}");
+            }
+        };
+        Page.PageError += (_, error) => PageErrors.Add($"pageerror: {error}");
+        Page.Response += (_, response) =>
+        {
+            if (response.Status >= 400)
+            {
+                PageErrors.Add($"HTTP {response.Status}: {response.Url}");
+            }
+        };
+    }
+
+    [TestCleanup]
+    public async Task ClosePageAsync()
+    {
+        if (TestContext.CurrentTestOutcome != UnitTestOutcome.Passed && Page is not null)
+        {
+            var path = Path.Combine(TestContext.TestResultsDirectory ?? Path.GetTempPath(), $"{TestContext.TestName}.png");
+            await Page.ScreenshotAsync(new PageScreenshotOptions { Path = path });
+            TestContext.AddResultFile(path);
+        }
+
+        if (_context is not null)
+        {
+            await _context.DisposeAsync();
+        }
+    }
+
+    /// <summary>Opens the game and waits until the .NET runtime has started the game loop.</summary>
+    protected async Task OpenGameAsync()
+    {
+        await Page.GotoAsync("./");
+        await Page.Locator("body[data-ready='true']").WaitForAsync(new LocatorWaitForOptions { Timeout = 60_000 });
+    }
+
+    /// <summary>Reads the engine state via <c>window.bagger.getState()</c>.</summary>
+    protected async Task<EngineState> GetStateAsync()
+    {
+        var json = await Page.EvaluateAsync<string>("() => JSON.stringify(window.bagger.getState())");
+        return JsonSerializer.Deserialize<EngineState>(json, JsonOptions)
+            ?? throw new InvalidOperationException("window.bagger.getState() returned null.");
+    }
+
+    /// <summary>Polls the engine state until <paramref name="predicate"/> holds (no fixed sleeps).</summary>
+    protected async Task<EngineState> WaitForStateAsync(Func<EngineState, bool> predicate, int timeoutMs = 10_000)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (true)
+        {
+            var state = await GetStateAsync();
+            if (predicate(state))
+            {
+                return state;
+            }
+
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException($"Engine state condition not met within {timeoutMs} ms. Last state: {state}");
+            }
+
+            await Page.WaitForTimeoutAsync(50);
+        }
+    }
+}
+
+/// <summary>Mirror of Bagger.Core.Diagnostics.EngineSnapshot as seen through the JS hook.</summary>
+public sealed record EngineState(long Tick, long Frame, int Width, int Height, IReadOnlyList<string> HeldKeys)
+{
+    public override string ToString() =>
+        $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}]";
+}

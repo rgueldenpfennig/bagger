@@ -1,0 +1,23 @@
+<Project Sdk="MSTest.Sdk">
+
+  <!--
+    Headless-browser integration tests. Building this project also *publishes* Bagger.Web into
+    $(OutDir)app/ so the tests exercise the real, trimmed WebAssembly output.
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Playwright" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Build-order dependency only; the app is consumed as published static files. -->
+    <ProjectReference Include="..\..\src\Bagger.Web\Bagger.Web.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="PublishBaggerWeb" AfterTargets="Build">
+    <MSBuild Projects="..\..\src\Bagger.Web\Bagger.Web.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);PublishDir=$([System.IO.Path]::GetFullPath('$(OutDir)app'))/" />
+  </Target>
+
+</Project>

@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bagger.Core/Bagger.Core.csproj" />
+    <Project Path="src/Bagger.Web/Bagger.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bagger.Core.Tests/Bagger.Core.Tests.csproj" />
+    <Project Path="tests/Bagger.E2E/Bagger.E2E.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+  </Folder>
+</Solution>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Configuration>
+  <!--
+    Microsoft.Testing.Extensions.CodeCoverage settings (keep comments inside the root element, the
+    parser rejects top-level comments). Pass an absolute path:
+    dotnet test ... coverage-settings "$PWD/codecoverage.settings.xml"
+  -->
+  <CodeCoverage>
+    <ModulePaths>
+      <Include>
+        <ModulePath>.*Bagger\.Core\.dll$</ModulePath>
+      </Include>
+    </ModulePaths>
+    <Attributes>
+      <Exclude>
+        <!-- Source-generated code (e.g. System.Text.Json serializer contexts). -->
+        <Attribute>^System\.CodeDom\.Compiler\.GeneratedCodeAttribute$</Attribute>
+        <Attribute>^System\.Diagnostics\.CodeAnalysis\.ExcludeFromCodeCoverageAttribute$</Attribute>
+      </Exclude>
+    </Attributes>
+  </CodeCoverage>
+</Configuration>

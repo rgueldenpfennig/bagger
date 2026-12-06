@@ -1,0 +1,6 @@
+<Project>
+  <!-- Central package management: declare versions here, reference packages without Version in projects. -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Playwright" Version="1.65.2" />
+  </ItemGroup>
+</Project>
