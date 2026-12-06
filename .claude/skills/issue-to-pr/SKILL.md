@@ -17,7 +17,15 @@ PR, never with a merge.
 ```bash
 gh api repos/{owner}/{repo}/issues/<N>             # title, body, labels
 gh api repos/{owner}/{repo}/issues/<N>/comments    # clarifications
+gh api repos/{owner}/{repo}/issues/<N>/dependencies/blocked_by \
+  --jq '.[] | "#\(.number) \(.state) \(.title)"'  # blockers
 ```
+
+- **Blockers first.** If any *blocked by* issue is still `open`, do not start: tell the user which
+  issues block it and suggest working on the first unblocked one instead. Proceed only if the user
+  explicitly says to; then branch from the blocker's branch and note it in the PR.
+- "Pick up the next issue": choose the lowest-numbered open issue in the earliest open milestone
+  whose blockers are all closed (`gh api 'repos/{owner}/{repo}/issues?state=open&milestone=<n>'`).
 
 - Extract the **acceptance criteria** and **test expectations**; they define the scope.
 - If something essential is ambiguous, ask (comment on the issue or ask the user) before coding.
