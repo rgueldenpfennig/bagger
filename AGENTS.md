@@ -137,8 +137,16 @@ set `BAGGER_E2E_CHROMIUM_PATH` (cloud: `/opt/pw-browsers/chromium`).
    explicitly say to go ahead anyway (then build on the blocker's branch or PR, and say so in the PR).
 3. Work on a dedicated branch per issue: `issue-<number>-<short-slug>` (if the environment assigns a
    branch name, e.g. `claude/...`, use that one).
-4. Commit in small, logical steps with imperative messages (`Add fixed-timestep loop`), referencing
-   the issue (`Refs #12`).
+4. Commit in small, logical steps using **Conventional Commits**
+   (https://www.conventionalcommits.org):
+   `<type>(<optional scope>): <imperative summary>`, subject ≤ 72 chars, no trailing period.
+   - Types: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `build`, `ci`, `chore`, `style`.
+   - Scopes (optional): `core`, `web`, `render`, `input`, `soil`, `e2e`, `eng`, `agents`.
+   - Breaking changes: `!` after the type/scope and a `BREAKING CHANGE:` footer.
+   - Body explains *why*; footer references the issue (`Refs #12`).
+   - Example: `feat(render): add instanced mesh batch (#2)`.
+
+   PR titles follow the same Conventional Commits format, e.g. `feat(input): add gamepad support (#15)`.
 5. Run the full Definition of Done locally before pushing.
 6. Open a PR to `main` using `.github/pull_request_template.md`. Never merge yourself; the maintainer
    reviews and merges. Address review comments with new commits (no force-push after review starts).

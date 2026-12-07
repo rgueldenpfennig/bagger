@@ -45,7 +45,10 @@ gh api repos/{owner}/{repo}/issues/<N>/dependencies/blocked_by \
 3. Wire browser-facing parts in `src/Bagger.Web` (see the `wasm-interop` and `webgl-rendering` skills).
 4. Add E2E coverage in `tests/Bagger.E2E` for anything observable in the browser
    (see `e2e-browser-tests`). Extend `EngineSnapshot` if tests need new observable state.
-5. Commit in logical steps: imperative subject ≤ 72 chars, body explains why, `Refs #<N>`.
+5. Commit in logical steps using **Conventional Commits** (rules in `AGENTS.md`, Workflow step 4):
+   `<type>(<optional scope>): <imperative summary>`, ≤ 72 chars, no trailing period; body explains
+   why; footer `Refs #<N>`. Typical sequence for a feature: `feat(core): …`, `feat(web): …`,
+   `test(e2e): …`, `docs(agents): …`.
 
 ## 4. Pre-PR checklist (run all, fix all)
 
@@ -63,7 +66,9 @@ Also update any docs the change affects (`AGENTS.md`, `README.md`, skills).
 
 ## 5. Open the PR
 
-- Base `main`, title in imperative mood, e.g. `Add orbit camera (#7)`.
+- Base `main`, title in Conventional Commits format with the issue number, e.g.
+  `feat(render): add orbit camera (#7)`. A squash merge uses the PR title as the commit subject on
+  `main`, so it must follow the same rules.
 - Fill every section of `.github/pull_request_template.md`; include `Closes #<N>`.
 - If `gh pr` is unavailable, use the REST API:
   `gh api repos/{owner}/{repo}/pulls -f title=... -f head=<branch> -f base=main -F body=@body.md`.
