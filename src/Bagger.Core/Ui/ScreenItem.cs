@@ -11,6 +11,9 @@ public enum ScreenItemKind
 
     /// <summary>Read-only text such as an error message (<see cref="TextItem"/>).</summary>
     Text,
+
+    /// <summary>Unobtrusive read-only text such as the game's version (<see cref="NoteItem"/>).</summary>
+    Note,
 }
 
 /// <summary>An interactive entry on a <see cref="Screen"/>.</summary>
@@ -166,6 +169,20 @@ public sealed class TextItem(string id, string text) : ScreenItem(id, text, enab
 {
     /// <inheritdoc />
     public override ScreenItemKind Kind => ScreenItemKind.Text;
+
+    internal override bool Activate(int option) => false;
+}
+
+/// <summary>
+/// Unobtrusive read-only text on a screen, e.g. the game's version. Unlike a <see cref="TextItem"/> it is not
+/// announced when it appears; it is never focused or activated.
+/// </summary>
+/// <param name="id">Identifier, unique within its screen.</param>
+/// <param name="text">Text shown to the player.</param>
+public sealed class NoteItem(string id, string text) : ScreenItem(id, text, enabled: false)
+{
+    /// <inheritdoc />
+    public override ScreenItemKind Kind => ScreenItemKind.Note;
 
     internal override bool Activate(int option) => false;
 }

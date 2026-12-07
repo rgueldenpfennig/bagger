@@ -36,6 +36,16 @@ public sealed class ScreenJsonTests
     }
 
     [TestMethod]
+    public void Serialize_NoteItem_HasKindNote()
+    {
+        var model = new ScreenViewModel("main-menu", "Bagger", true, [new ScreenItemViewModel("version", ScreenItemKind.Note, "Version 0.1.0", false, [], -1)], null);
+
+        var json = ScreenJson.Serialize(model);
+
+        Assert.Contains("""{"id":"version","kind":"Note","label":"Version 0.1.0","enabled":false,"options":[],"selected":-1}""", json);
+    }
+
+    [TestMethod]
     public void Deserialize_RoundTrips()
     {
         var copy = ScreenJson.Deserialize(ScreenJson.Serialize(Model));

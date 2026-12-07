@@ -33,6 +33,9 @@ public static class TextKeys
     /// <summary>Main-menu button that starts free play.</summary>
     public const string FreePlay = "mainMenu.freePlay";
 
+    /// <summary>Main-menu note with the game's version; placeholder <c>{version}</c>.</summary>
+    public const string Version = "mainMenu.version";
+
     /// <summary>Title of the pause screen.</summary>
     public const string PauseTitle = "pause.title";
 
