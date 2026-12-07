@@ -50,7 +50,7 @@ canvas {
   flex-direction: column;
   gap: 0.75rem;
   box-sizing: border-box;
-  width: min(24rem, 100%);
+  width: min(32rem, 100%);
   max-height: 100%;
   overflow-y: auto;
   padding: clamp(0.75rem, 4vmin, 2rem);
@@ -120,6 +120,45 @@ canvas {
 
 .screen-options [aria-checked='true'] {
   background: #8a5a1c;
+}
+
+.screen-text {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: rgb(160 40 30 / 0.85);
+}
+
+/* In-game corner button (garage); touch-sized like the screen buttons. */
+.hud-button {
+  position: fixed;
+  top: 0.5rem;
+  right: 0.5rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  background: rgb(28 28 28 / 0.75);
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud-button:hover {
+  background: rgb(60 60 60 / 0.85);
+}
+
+.hud-button:focus-visible {
+  border-color: #f2a03d;
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.hud-button[hidden] {
+  display: none;
 }
 
 /* Debug frame-rate readout (F3); above the screen overlay and never in the way of clicks. */

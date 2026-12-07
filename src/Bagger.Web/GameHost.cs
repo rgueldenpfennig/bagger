@@ -43,7 +43,8 @@ public static partial class GameHost
 
         settings.Changed += store.Save;
         _graphics = new WebGlGraphicsDevice();
-        _shell = new GameShell(new ReferenceScene(), _graphics, settings: settings);
+        var scene = new GameScene();
+        _shell = new GameShell(scene, _graphics, settings: settings, scene: scene);
         Shell.Start();
         PushUi();
         return true;
@@ -81,6 +82,14 @@ public static partial class GameHost
         PushUi();
     }
 
+    /// <summary>Called by ui.js when the corner garage button is clicked or tapped.</summary>
+    [JSExport]
+    public static void OnGarageButton()
+    {
+        Shell.OpenGarage();
+        PushUi();
+    }
+
     /// <summary>Called by webgl.js after <c>webglcontextrestored</c>: recreates all GPU meshes.</summary>
     [JSExport]
     public static void OnContextRestored() => Graphics.RestoreResources();
@@ -94,7 +103,7 @@ public static partial class GameHost
     {
         if (Shell.TryTakePageUpdate(out var page))
         {
-            UiInterop.SetPage(page.Language, page.CanvasLabel);
+            UiInterop.SetPage(page.Language, page.CanvasLabel, page.GarageButtonLabel, page.ShowGarageButton);
         }
 
         if (Shell.TryTakeUiUpdate(out var json))
