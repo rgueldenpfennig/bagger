@@ -62,4 +62,58 @@ public static class TextKeys
 
     /// <summary>Frame-rate readout before the first measurement.</summary>
     public const string FrameRateUnknown = "debug.frameRateUnknown";
+
+    /// <summary>Corner button that opens the garage; names its key.</summary>
+    public const string GarageButton = "garage.button";
+
+    /// <summary>Title of the garage screen.</summary>
+    public const string GarageTitle = "garage.title";
+
+    /// <summary>Label of the undercarriage choice.</summary>
+    public const string GarageUndercarriage = "garage.undercarriage";
+
+    /// <summary>Label of the tool choice.</summary>
+    public const string GarageTool = "garage.tool";
+
+    /// <summary>A tool option; placeholders <c>{name}</c> and <c>{capacity}</c>.</summary>
+    public const string GarageToolOption = "garage.toolOption";
+
+    /// <summary>Garage button that respawns the excavator with the selection.</summary>
+    public const string GarageRespawn = "garage.respawn";
+
+    /// <summary>Garage error: a slot has no part; placeholder <c>{component}</c>.</summary>
+    public const string GarageErrorMissing = "garage.error.missing";
+
+    /// <summary>Garage error: the tool does not fit the quick coupler; placeholder <c>{tool}</c>.</summary>
+    public const string GarageErrorCoupler = "garage.error.coupler";
+
+    /// <summary>Garage error: a part is not in the catalog; placeholder <c>{part}</c>.</summary>
+    public const string GarageErrorUnknownPart = "garage.error.unknownPart";
+
+    /// <summary>Name of the undercarriage slot.</summary>
+    public const string PartUndercarriage = "part.undercarriage";
+
+    /// <summary>Crawler-track undercarriage.</summary>
+    public const string PartTracked = "part.undercarriage.tracked";
+
+    /// <summary>Wheeled undercarriage.</summary>
+    public const string PartWheeled = "part.undercarriage.wheeled";
+
+    /// <summary>Upper structure (house).</summary>
+    public const string PartUpperStructure = "part.upperStructure";
+
+    /// <summary>Boom.</summary>
+    public const string PartBoom = "part.boom";
+
+    /// <summary>Stick (arm, dipper).</summary>
+    public const string PartStick = "part.stick";
+
+    /// <summary>Name of the tool slot.</summary>
+    public const string PartTool = "part.tool";
+
+    /// <summary>Digging bucket with teeth.</summary>
+    public const string PartBucket = "part.tool.bucket";
+
+    /// <summary>Ditch-cleaning bucket.</summary>
+    public const string PartDitchBucket = "part.tool.ditchBucket";
 }
