@@ -8,6 +8,7 @@
   "common.back": "Zurück",
   "menu.settings": "Einstellungen",
   "mainMenu.freePlay": "Freies Spiel",
+  "mainMenu.version": "Version {version}",
   "pause.title": "Pause",
   "pause.resume": "Weiterspielen",
   "pause.mainMenu": "Hauptmenü",

@@ -1,3 +1,4 @@
+using Bagger.Core.Diagnostics;
 using Bagger.Core.Localization;
 using Bagger.Core.Settings;
 using Bagger.Core.States;
@@ -389,6 +390,38 @@ public sealed class GameShellTests
     }
 
     [TestMethod]
+    public void MainMenu_WithoutVersion_ShowsUnknownVersionNote()
+    {
+        var (shell, _) = CreateShell();
+
+        var note = shell.Screens.Top?.Items.Single(item => item.Id == GameShell.VersionItemId);
+
+        Assert.AreEqual(ScreenItemKind.Note, note?.Kind);
+        Assert.AreEqual("Version 0.0.0-dev", note?.Label);
+        Assert.AreEqual(BuildVersion.Unknown, shell.Snapshot().Version);
+    }
+
+    [TestMethod]
+    public void MainMenu_ShowsTheBuildVersionInTheChosenLanguage()
+    {
+        var shell = new GameShell(new RecordingGame(), new FakeGraphicsDevice(), settings: new PlayerSettings("de", UnitSystem.Metric), version: "0.2.0");
+        shell.Start();
+
+        var note = shell.Screens.Top?.Items.Single(item => item.Id == GameShell.VersionItemId);
+
+        Assert.AreEqual("Version 0.2.0", note?.Label);
+        Assert.AreEqual(GameShell.FreePlayItemId, shell.Screens.Top?.FocusedItem?.Id);
+    }
+
+    [TestMethod]
+    public void Snapshot_ReportsVersion()
+    {
+        var shell = new GameShell(new RecordingGame(), new FakeGraphicsDevice(), version: "0.3.0-dev+abc1234");
+
+        Assert.AreEqual("0.3.0-dev+abc1234", shell.Snapshot().Version);
+    }
+
+    [TestMethod]
     public void Snapshot_WhilePlaying_HasNoScreensOrFocus()
     {
         var (shell, _) = CreatePlayingShell();
@@ -516,7 +549,7 @@ public sealed class GameShellTests
         Assert.AreEqual("en", shell.Settings.Language);
         Assert.AreEqual(UnitSystem.Metric, shell.Settings.UnitSystem);
         Assert.AreEqual("en", shell.Locale.Language);
-        CollectionAssert.AreEqual(new[] { "Free play", "Settings" }, Labels(shell.Screens.Top));
+        CollectionAssert.AreEqual(new[] { "Free play", "Settings", "Version 0.0.0-dev" }, Labels(shell.Screens.Top));
     }
 
     [TestMethod]
@@ -525,7 +558,7 @@ public sealed class GameShellTests
         var (shell, _) = CreateShell(settings: new PlayerSettings("de", UnitSystem.Imperial));
 
         Assert.AreEqual("Bagger", shell.Screens.Top?.Title);
-        CollectionAssert.AreEqual(new[] { "Freies Spiel", "Einstellungen" }, Labels(shell.Screens.Top));
+        CollectionAssert.AreEqual(new[] { "Freies Spiel", "Einstellungen", "Version 0.0.0-dev" }, Labels(shell.Screens.Top));
         Assert.AreEqual(UnitSystem.Imperial, shell.Locale.UnitSystem);
     }
 
@@ -650,7 +683,7 @@ public sealed class GameShellTests
         shell.Settings.Language = "de";
 
         Assert.AreSame(custom, shell.Screens.Top);
-        CollectionAssert.AreEqual(new[] { "Freies Spiel", "Einstellungen" }, Labels(shell.Screens.Screens[0]));
+        CollectionAssert.AreEqual(new[] { "Freies Spiel", "Einstellungen", "Version 0.0.0-dev" }, Labels(shell.Screens.Screens[0]));
     }
 
     [TestMethod]

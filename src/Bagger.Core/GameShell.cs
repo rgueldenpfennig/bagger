@@ -30,6 +30,9 @@ public sealed class GameShell
     /// <summary>Screen id of the settings screen.</summary>
     public const string SettingsScreenId = "settings";
 
+    /// <summary>Main menu note that shows the game's version.</summary>
+    public const string VersionItemId = "version";
+
     /// <summary>Main menu item that starts free play.</summary>
     public const string FreePlayItemId = "free-play";
 
@@ -94,8 +97,10 @@ public sealed class GameShell
     /// Keys of the <see cref="ControlAction.Garage"/> and <see cref="ControlAction.Pause"/> actions; defaults to the
     /// scene's key map, or <see cref="KeyMap.Default"/> without a scene.
     /// </param>
-    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null, KeyMap? keyMap = null)
+    /// <param name="version">The game's version as players see it (see <see cref="BuildVersion.ToDisplay"/>); defaults to <see cref="BuildVersion.Unknown"/>.</param>
+    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null, KeyMap? keyMap = null, string? version = null)
     {
+        Version = version ?? BuildVersion.Unknown;
         _scene = scene;
         KeyMap = keyMap ?? scene?.KeyMap ?? KeyMap.Default;
         Loop = new GameLoop(game, graphics, timestep) { IsSimulating = false };
@@ -120,6 +125,9 @@ public sealed class GameShell
 
     /// <summary>Texts, numbers and quantities in the current <see cref="Settings"/>.</summary>
     public Localizer Locale { get; private set; }
+
+    /// <summary>The game's version, shown in the main menu and the snapshot.</summary>
+    public string Version { get; }
 
     /// <summary>The keys of the menu actions (garage, pause).</summary>
     public KeyMap KeyMap { get; }
@@ -332,6 +340,7 @@ public sealed class GameShell
         MenuOpen = IsGarageOpen,
         Excavator = _scene?.Snapshot(),
         CameraMode = _scene?.CameraMode,
+        Version = Version,
     };
 
     /// <summary>A player-readable, translated description of why an excavator could not be assembled.</summary>
@@ -452,6 +461,7 @@ public sealed class GameShell
         [
             new ButtonItem(FreePlayItemId, Locale.Text[TextKeys.FreePlay], StartFreePlay),
             new ButtonItem(SettingsItemId, Locale.Text[TextKeys.Settings], OpenSettings),
+            new NoteItem(VersionItemId, Locale.Text.Format(TextKeys.Version, ("version", Version))),
         ],
         onBack: static () => { }); // The root screen: there is nothing to go back to.
 

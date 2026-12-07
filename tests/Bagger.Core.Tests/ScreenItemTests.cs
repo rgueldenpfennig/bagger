@@ -70,4 +70,17 @@ public sealed class ScreenItemTests
         Assert.IsFalse(screen.Focus("error"));
         Assert.IsFalse(item.Activate(-1));
     }
+
+    [TestMethod]
+    public void NoteItem_IsReadOnly()
+    {
+        var item = new NoteItem("version", "Version 0.1.0");
+        var screen = new Screen("s", "S", [new ButtonItem("ok", "OK", () => { }), item]);
+
+        Assert.AreEqual(ScreenItemKind.Note, item.Kind);
+        Assert.IsFalse(item.Enabled);
+        Assert.AreEqual("Version 0.1.0", item.Label);
+        Assert.IsFalse(screen.Focus("version"), "A note is never focused.");
+        Assert.IsFalse(item.Activate(-1));
+    }
 }
