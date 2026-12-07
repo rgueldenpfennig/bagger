@@ -3,8 +3,9 @@
 An arcade 3D excavator simulation for the browser, written in C# and compiled to WebAssembly with
 .NET 11 (no Blazor). Rendering uses WebGL2.
 
-> **Status:** engine foundation (game loop, input, test harness) and a lit, flat-shaded 3D test
-> scene (ground plane + reference cube) rendered with WebGL2.
+> **Status:** engine foundation (game loop, input, test harness), a lit, flat-shaded 3D test
+> scene (ground plane + reference cube) rendered with WebGL2, and a main menu and pause screen
+> (`Escape` or `P` pauses).
 > Gameplay is defined and delivered issue by issue.
 
 ## Quick start

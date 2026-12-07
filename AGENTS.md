@@ -48,9 +48,14 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   Graphics/              IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh, Camera, GlProjection,
                          SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
   Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests
-  GameLoop.cs, IGame.cs  Host-independent loop driving an IGame
+  States/                GameStateMachine (Boot → MainMenu → Playing ⇄ Paused) with observable transitions
+  Ui/                    Screen system: ScreenStack, Screen + items, NavigationCommand, ScreenKeyMap,
+                         ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
+  GameShell.cs           Owns loop, game state and screens; routes input; defines main menu and pause
+  GameLoop.cs, IGame.cs  Host-independent loop driving an IGame (simulates only while Playing)
   ReferenceScene.cs      Current IGame: ground plane + reference cube (until gameplay exists)
-src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS)
+src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
+                         ui.js is the generic screen renderer)
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`)
@@ -73,7 +78,11 @@ docs/game-design.md      Game vision, gameplay loop and planned systems (directi
    calling once per object. See the `wasm-interop` skill.
 6. **Trimming-safe code.** The app is published trimmed. Avoid reflection-based serialization; use
    System.Text.Json source generation (see `EngineSnapshotJson`).
-7. **Test hook.** `window.bagger.getState()` returns `EngineSnapshot` as JSON. Extend the snapshot
+7. **Menus are screens.** Every menu, overlay or dialog is a `Screen` on the `ScreenStack` in Core,
+   navigated with device-neutral `NavigationCommand`s and drawn by the generic `wwwroot/ui.js`. A new
+   screen needs only Core code (no new JS, no new interop); give its items stable ids, which become
+   `data-testid="screen-<id>"` / `"item-<screen>-<item>"`.
+8. **Test hook.** `window.bagger.getState()` returns `EngineSnapshot` as JSON. Extend the snapshot
    when new state must be observable from browser tests; keep it read-only.
 
 ## Commands

@@ -13,11 +13,15 @@ description: >
 ## Boot sequence (`src/Bagger.Web/wwwroot/main.js`)
 
 1. `webgl.attach(canvas)` creates the WebGL2 context.
-2. `dotnet.create()` loads the runtime; `setModuleImports('bagger/webgl', webgl)` registers the JS
-   module that C# `[JSImport]`s refer to by module name.
+2. `dotnet.create()` loads the runtime; `setModuleImports('bagger/webgl', webgl)` and
+   `setModuleImports('bagger/ui', ui)` register the JS modules that C# `[JSImport]`s refer to by
+   module name.
 3. `getAssemblyExports(mainAssemblyName)` returns the `[JSExport]`s, e.g.
    `exports.Bagger.Web.GameHost.OnFrame(ts)` (namespace path + class + method).
-4. `runMain()` runs `Program.cs`, then `GameHost.Start()`; `requestAnimationFrame` drives `OnFrame`.
+4. `runMain()` runs `Program.cs`, then `GameHost.Start()` opens the main menu (one `ui.render` call);
+   `requestAnimationFrame` drives `OnFrame`. Keys, focus loss and clicks on screen items go to
+   `OnKey`, `OnFocusLost` and `OnUiActivate`. `GameHost` pushes the screen model to `ui.render` only
+   when `UiPresenter` reports a change.
 5. `document.body.dataset.ready = 'true'` signals to tests that the game runs.
 
 ## Calling JS from C# ([JSImport])
