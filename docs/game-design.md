@@ -185,30 +185,18 @@ Systems the jobs above rely on, in rough order of need. All rules live in `Bagge
 
 ## 8. Roadmap
 
-### Filed (see milestones and *blocked by* links on GitHub)
+Filed issues, grouped by milestone. The *blocked by* links on GitHub are the source of truth for
+ordering.
 
-- **Phase 1: Drivable excavator:** #2 rendering (done), #3 excavator model and garage, #4 controls.
-- **Phase 2: Digging:** #5 soil terrain, #6 digging, #7 HUD.
-- **Phase 3: Tools & objective:** #8 grapple, #9 breaker, #10 trench job.
+| Milestone | Issues |
+|---|---|
+| **Phase 1: Drivable excavator** (keyboard first) | #2 rendering (done), #14 game states, pause and UI screens (S1, S2), #3 excavator model and garage, #4 keyboard controls (analog-ready actions) |
+| **Phase 1b: Gamepad & touch** | #15 gamepad (S3), #16 touch controls (S3) |
+| **Phase 2: Digging** | #17 world, update order and game events (S4, S5), #5 soil terrain, #6 digging, #7 HUD and help |
+| **Phase 3: Tools & objective** | #8 grapple, #9 breaker, #10 job framework with stars and results, first job: trench (S6) |
 
-### Proposed next (not filed yet; the maintainer decides)
-
-1. **Game states, pause and UI screens** (S1 + S2), before #3, so that the garage menu is built on
-   the screen system.
-2. **Device-neutral input with gamepad support** (S3), after #4.
-3. **Touch controls for mobile** (S3), after the above.
-4. **World, update order and game events** (S4 + S5), before #6.
-5. **Rework #10 into the job framework** (S6) with stars and a results screen, plus the trench job
-   as the first job.
-
-Then: saving (S7), the machine guide and tutorial (S9), hazards and safety rules, seeded sites
-(S8), replays (S10), truck loading, operator challenges.
-
-#### Effects on filed issues
-
-- **#4:** keep `ControlInput` axes as `float` in [−1, 1] (not only −1/0/+1), so gamepad and touch
-  can feed them later.
-- **#3, #7:** design the garage and HUD to be touch-friendly (target sizes, responsive layout).
+Not filed yet, roughly in this order: saving (S7), machine guide and tutorial (S9), hazards and
+safety rules, seeded sites (S8), replays (S10), truck loading, operator challenges.
 
 ## 9. Future ideas (parked)
 
@@ -238,3 +226,6 @@ Then: saving (S7), the machine guide and tutorial (S9), hazards and safety rules
 | 2026-12-07 | **Sound deferred**; approach to be decided later. |
 | 2026-12-07 | **Gamepad (HID via Gamepad API) and touch (mobile)** are first-class input methods. |
 | 2026-12-07 | **Local saving only** (`localStorage`), no backend. |
+| 2026-12-07 | **Keyboard first:** gamepad (#15) and touch (#16) go into a separate milestone, *Phase 1b*. Input actions are analog-ready from #4 on. |
+| 2026-12-07 | Game states and UI screens (#14) come before the garage (#3); world and events (#17) before the soil terrain (#5). #10 became the job framework. |
+| 2026-12-07 | **Conventional Commits** for commit messages and PR titles. |
