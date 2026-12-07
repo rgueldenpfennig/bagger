@@ -245,13 +245,10 @@ ordering.
 
 | Milestone | Issues |
 |---|---|
-| **Phase 1: Drivable excavator** (keyboard first) | #2 rendering (done), #14 game states, pause and UI screens (S1, S2), #3 excavator model and garage, #4 keyboard controls (analog-ready actions) |
+| **Phase 1: Drivable excavator** (keyboard first) | #2 rendering (done), #14 game states, pause and UI screens (S1, S2), #18 languages and units (S13), #3 excavator model and garage, #4 keyboard controls (analog-ready actions) |
 | **Phase 2: Digging** | #17 world, update order and game events (S4, S5), #5 soil terrain, #6 digging, #7 HUD and help |
 | **Phase 2b: Gamepad & touch** (starts after Phase 2) | #15 gamepad (S3), #16 touch controls (S3) |
 | **Phase 3: Tools & objective** | #8 grapple, #9 breaker, #10 job framework with stars and results, first job: trench (S6) |
-
-Proposed next, not filed yet: **languages and units foundation (S13)**, after #14 and before #3, so
-that the garage, HUD and job texts are translatable from the start.
 
 Not filed yet, roughly in this order: saving (S7), machine guide and tutorial (S9), hazards and
 safety rules, seeded sites (S8), replays (S10), truck loading, operator challenges.
@@ -287,4 +284,4 @@ safety rules, seeded sites (S8), replays (S10), truck loading, operator challeng
 | 2026-12-07 | **Keyboard first:** gamepad (#15) and touch (#16) go into a separate milestone, *Phase 2b*, which starts after Phase 2 (Digging). Input actions are analog-ready from #4 on. |
 | 2026-12-07 | Game states and UI screens (#14) come before the garage (#3); world and events (#17) before the soil terrain (#5). #10 became the job framework. |
 | 2026-12-07 | **Conventional Commits** for commit messages and PR titles. |
-| 2026-12-07 | **Multiple languages** (English and German first) and **metric and imperial units** as separate player settings; the simulation stays SI internally. |
+| 2026-12-07 | **Multiple languages** (English and German first) and **metric and imperial units** as separate player settings; the simulation stays SI internally. The unit option is labelled **"Imperial"** in the game (the units are the US customary ones). Filed as #18, before #3. |
