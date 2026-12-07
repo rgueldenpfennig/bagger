@@ -117,7 +117,11 @@ function compileShader(type, source) {
   return shader;
 }
 
-function createProgram(vertexSource, fragmentSource) {
+/**
+ * Compiles and links a program on the current context. Throws with the driver's info log on failure.
+ * Exported (not only used internally) so browser tests can check the error path with broken sources.
+ */
+export function createProgram(vertexSource, fragmentSource) {
   const vertex = compileShader(gl.VERTEX_SHADER, vertexSource);
   const fragment = compileShader(gl.FRAGMENT_SHADER, fragmentSource);
   const result = gl.createProgram();
