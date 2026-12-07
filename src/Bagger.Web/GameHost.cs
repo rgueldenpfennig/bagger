@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
 using Bagger.Core;
@@ -44,7 +45,8 @@ public static partial class GameHost
         settings.Changed += store.Save;
         _graphics = new WebGlGraphicsDevice();
         var scene = new GameScene();
-        _shell = new GameShell(scene, _graphics, settings: settings, scene: scene);
+        var version = BuildVersion.ToDisplay(typeof(GameHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
+        _shell = new GameShell(scene, _graphics, settings: settings, scene: scene, version: version);
         Shell.Start();
         PushUi();
         return true;

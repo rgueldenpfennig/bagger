@@ -142,6 +142,13 @@ canvas {
   background: rgb(160 40 30 / 0.85);
 }
 
+.screen-note {
+  margin: 0;
+  font-size: 0.875rem;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+
 /* In-game corner button (garage); touch-sized like the screen buttons. */
 .hud-button {
   position: fixed;
