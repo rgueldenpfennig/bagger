@@ -29,34 +29,38 @@ public enum JointKind
 /// <param name="DefaultAngle">Angle at spawn.</param>
 public sealed record JointDefinition(JointKind Kind, Vector3 Axis, float MinAngle, float MaxAngle, float DefaultAngle)
 {
+    /// <summary>How fast the joint moves under full input; the default cannot move.</summary>
+    public JointMotion Motion { get; init; }
+
     /// <summary>False for a joint that turns endlessly, like the slewing ring.</summary>
     public bool IsLimited => !float.IsInfinity(MinAngle) || !float.IsInfinity(MaxAngle);
 
     /// <summary>A joint limited to [<paramref name="min"/>, <paramref name="max"/>].</summary>
-    public static JointDefinition Limited(JointKind kind, Vector3 axis, float min, float max, float defaultAngle)
+    public static JointDefinition Limited(JointKind kind, Vector3 axis, float min, float max, float defaultAngle, JointMotion motion = default)
     {
         if (!(min <= defaultAngle && defaultAngle <= max))
         {
             throw new ArgumentOutOfRangeException(nameof(defaultAngle), defaultAngle, $"The default angle must lie in [{min}, {max}].");
         }
 
-        return new(kind, axis, min, max, defaultAngle);
+        return new(kind, axis, min, max, defaultAngle) { Motion = motion };
     }
 
     /// <summary>A joint without limits, like the slewing ring.</summary>
-    public static JointDefinition Unlimited(JointKind kind, Vector3 axis, float defaultAngle = 0f) =>
-        new(kind, axis, float.NegativeInfinity, float.PositiveInfinity, defaultAngle);
+    public static JointDefinition Unlimited(JointKind kind, Vector3 axis, float defaultAngle = 0f, JointMotion motion = default) =>
+        new(kind, axis, float.NegativeInfinity, float.PositiveInfinity, defaultAngle) { Motion = motion };
 
     /// <summary>
     /// Keeps <paramref name="angle"/> inside the range: limited joints clamp, unlimited joints wrap into (−π, π].
     /// </summary>
     public float Clamp(float angle)
     {
-        if (IsLimited)
-        {
-            return Math.Clamp(angle, MinAngle, MaxAngle);
-        }
+        return IsLimited ? Math.Clamp(angle, MinAngle, MaxAngle) : Wrap(angle);
+    }
 
+    /// <summary>The same direction as <paramref name="angle"/>, wrapped into (−π, π].</summary>
+    public static float Wrap(float angle)
+    {
         var wrapped = MathF.IEEERemainder(angle, 2 * MathF.PI);
         return wrapped <= -MathF.PI ? wrapped + (2 * MathF.PI) : wrapped;
     }
@@ -65,7 +69,15 @@ public sealed record JointDefinition(JointKind Kind, Vector3 Axis, float MinAngl
     public Matrix4x4 Rotation(float angle) => Matrix4x4.CreateFromAxisAngle(Axis, angle);
 }
 
-/// <summary>An angle (radians) for each joint.</summary>
+/// <summary>How fast a joint moves: its top speed under full input and how quickly it gets there.</summary>
+/// <param name="MaxSpeed">Angular speed at full input in radians per second.</param>
+/// <param name="Acceleration">
+/// Angular acceleration in radians per second squared. It eases the joint in when it starts, out when it stops, and
+/// before a limit, so the motion never jerks.
+/// </param>
+public readonly record struct JointMotion(float MaxSpeed, float Acceleration);
+
+/// <summary>An angle (radians), or an angular speed (radians per second), for each joint.</summary>
 /// <param name="Swing">Slewing ring yaw.</param>
 /// <param name="Boom">Boom pitch relative to the upper structure.</param>
 /// <param name="Stick">Stick pitch relative to the boom.</param>

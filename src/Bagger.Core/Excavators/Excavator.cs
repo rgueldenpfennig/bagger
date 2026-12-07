@@ -1,16 +1,19 @@
 using System.Numerics;
+using Bagger.Core.Input;
 
 namespace Bagger.Core.Excavators;
 
 /// <summary>
-/// A spawned excavator: its <see cref="ExcavatorDefinition"/>, where it stands and its joint angles. Joint
-/// angles are always kept inside their limits. World transforms are recomputed only when something changes.
+/// A spawned excavator: its <see cref="ExcavatorDefinition"/>, where it stands, its joint angles and how it is
+/// moving. Joint angles are always kept inside their limits. <see cref="Update"/> drives it with the arcade
+/// kinematic model (<see cref="ExcavatorMotion"/>). World transforms are recomputed only when something changes.
 /// </summary>
 public sealed class Excavator
 {
     private ExcavatorTransforms? _transforms;
     private VehiclePose _pose;
     private JointAngles _joints;
+    private JointAngles _jointSpeeds;
 
     /// <summary>Spawns <paramref name="definition"/> at <paramref name="pose"/> with every joint at its default angle.</summary>
     public Excavator(ExcavatorDefinition definition, VehiclePose pose)
@@ -46,6 +49,18 @@ public sealed class Excavator
         }
     }
 
+    /// <summary>How the undercarriage is moving.</summary>
+    public DriveState Drive { get; private set; }
+
+    /// <summary>Angular speed of every joint in rad/s.</summary>
+    public JointAngles JointSpeeds => _jointSpeeds;
+
+    /// <summary>True while any joint (swing, boom, stick or tool) is still moving.</summary>
+    public bool IsJointMoving => _jointSpeeds != default;
+
+    /// <summary>World velocity of the undercarriage origin in m/s.</summary>
+    public Vector3 Velocity => ExcavatorMotion.Forward(_pose.Heading) * Drive.Speed;
+
     /// <summary>World transforms of every part, for the current pose and joint angles.</summary>
     public ExcavatorTransforms Transforms => _transforms ??= ExcavatorKinematics.Solve(Definition, _pose, _joints);
 
@@ -54,6 +69,39 @@ public sealed class Excavator
 
     /// <summary>Sets one joint, clamped to its range.</summary>
     public void SetJoint(JointKind kind, float angle) => Joints = _joints.With(kind, angle);
+
+    /// <summary>
+    /// Advances the excavator by <paramref name="dt"/> seconds under <paramref name="input"/>: every joint and the
+    /// drive ease toward the commanded speeds, and the undercarriage stops at the edge of <paramref name="area"/>.
+    /// </summary>
+    public void Update(in ControlInput input, float dt, PlayArea area)
+    {
+        var joints = _joints;
+        var speeds = _jointSpeeds;
+        foreach (var kind in JointKinds)
+        {
+            var (angle, speed) = ExcavatorMotion.StepJoint(Definition.GetJoint(kind), joints[kind], speeds[kind], input[kind], dt);
+            joints = joints.With(kind, angle);
+            speeds = speeds.With(kind, speed);
+        }
+
+        var drive = ExcavatorMotion.StepDrive(Definition.Undercarriage, Drive, input.Drive, input.Turn, dt);
+        var pose = area.Confine(ExcavatorMotion.Advance(_pose, drive, dt), Definition.Undercarriage.Bounds, out var blocked);
+        if (blocked)
+        {
+            // Tracks may keep spinning on the spot; wheels cannot turn without rolling.
+            drive = drive with { Speed = 0, YawRate = Definition.Undercarriage is WheeledUndercarriage ? 0 : drive.YawRate };
+        }
+
+        Drive = drive;
+        _jointSpeeds = speeds;
+        if (pose != _pose || joints != _joints)
+        {
+            _pose = pose;
+            _joints = joints;
+            _transforms = null;
+        }
+    }
 
     /// <summary>
     /// Swaps the tool on the quick coupler without a respawn; pose and joint angles stay.
@@ -65,4 +113,6 @@ public sealed class Excavator
         Definition = Definition.WithTool(tool);
         Joints = _joints;
     }
+
+    private static readonly JointKind[] JointKinds = [JointKind.Swing, JointKind.Boom, JointKind.Stick, JointKind.Tool];
 }
