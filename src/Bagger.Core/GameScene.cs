@@ -3,6 +3,7 @@ using Bagger.Core.Diagnostics;
 using Bagger.Core.Excavators;
 using Bagger.Core.Graphics;
 using Bagger.Core.Input;
+using Bagger.Core.Simulation;
 using Bagger.Core.Timing;
 
 namespace Bagger.Core;
@@ -11,6 +12,8 @@ namespace Bagger.Core;
 /// The playable scene: a 64 m × 64 m checkered ground plane with the excavator the player drives and operates
 /// through the <see cref="KeyMap"/>, seen by a chase or cab camera. The excavator cannot leave the plane. It can be
 /// respawned with another configuration from the <see cref="PartsCatalog"/>, and its tool can be changed in place.
+/// The excavator is an entity of the scene's <see cref="World"/>, whose systems update it every tick: player input,
+/// then the machine, then the camera (see <see cref="SystemPhase"/>).
 /// </summary>
 public sealed class GameScene : IGame
 {
@@ -31,6 +34,7 @@ public sealed class GameScene : IGame
 
     private readonly InstanceBatch _batch = new(32);
     private readonly ExcavatorRenderer _renderer = new();
+    private readonly PlayerInputSystem _input;
     private IGraphicsDevice? _meshOwner;
     private int _groundMesh;
 
@@ -41,10 +45,19 @@ public sealed class GameScene : IGame
     {
         Catalog = catalog ?? PartsCatalog.Default;
         KeyMap = keyMap ?? KeyMap.Default;
-        Excavator = new Excavator(Catalog.Build(Catalog.DefaultSelection), SpawnPose);
-        SpawnCount = 1;
+        Excavator = Spawn(Catalog.Build(Catalog.DefaultSelection));
         CameraRig = new ExcavatorCamera(Excavator);
+        _input = new PlayerInputSystem(KeyMap);
+        World.AddSystem(_input);
+        World.AddSystem(new MachineSystem(this));
+        World.AddSystem(new CameraSystem(this));
     }
+
+    /// <summary>The entities, systems and game events of the scene.</summary>
+    public World World { get; } = new();
+
+    /// <summary>The current excavator's entity id; a respawn gives the new excavator a new id.</summary>
+    public EntityId MachineId { get; private set; }
 
     /// <summary>Where every excavator spawns: the origin, facing +X.</summary>
     public static VehiclePose SpawnPose { get; } = new(Vector3.Zero, 0f);
@@ -58,7 +71,7 @@ public sealed class GameScene : IGame
     /// <summary>The parts the garage offers.</summary>
     public PartsCatalog Catalog { get; }
 
-    /// <summary>The current excavator.</summary>
+    /// <summary>The current excavator (the entity <see cref="MachineId"/> of the <see cref="World"/>).</summary>
     public Excavator Excavator { get; private set; }
 
     /// <summary>Number of excavators spawned so far: 1 at start, +1 per respawn.</summary>
@@ -88,7 +101,8 @@ public sealed class GameScene : IGame
 
     /// <summary>
     /// Replaces the excavator with a new one built from <paramref name="selection"/>, at the spawn point with
-    /// default joint angles. An invalid selection keeps the current excavator and returns the reasons.
+    /// default joint angles, and raises <see cref="MachineSpawned"/>. An invalid selection keeps the current excavator
+    /// and returns the reasons.
     /// </summary>
     public bool TryRespawn(ExcavatorSelection selection, out IReadOnlyList<DefinitionError> errors)
     {
@@ -97,15 +111,15 @@ public sealed class GameScene : IGame
             return false;
         }
 
-        Excavator = new Excavator(definition, SpawnPose);
-        SpawnCount++;
+        World.Despawn(MachineId);
+        Excavator = Spawn(definition);
         CameraRig.Snap(Excavator);
         return true;
     }
 
     /// <summary>
-    /// Swaps in the next of the <see cref="InstalledTools"/> without a respawn. Ignored (returns false) while a joint
-    /// is moving, or when there is no other tool.
+    /// Swaps in the next of the <see cref="InstalledTools"/> without a respawn and raises <see cref="ToolChanged"/>.
+    /// Ignored (returns false) while a joint is moving, or when there is no other tool.
     /// </summary>
     public bool TryCycleTool()
     {
@@ -123,7 +137,9 @@ public sealed class GameScene : IGame
             index = ReferenceEquals(tools[i], current) ? i : -1;
         }
 
-        Excavator.ChangeTool(tools[(index + 1) % tools.Count]);
+        var tool = tools[(index + 1) % tools.Count];
+        Excavator.ChangeTool(tool);
+        World.Events.Publish(new ToolChanged(MachineId, tool.Id));
         return true;
     }
 
@@ -145,28 +161,21 @@ public sealed class GameScene : IGame
         };
     }
 
-    /// <inheritdoc />
-    public void Update(GameTime time, InputState input) => Update(time, ControlInput.FromKeys(input, KeyMap));
+    /// <summary>Advances one step: the <see cref="World"/> reads <paramref name="input"/> through the <see cref="KeyMap"/>.</summary>
+    public void Update(GameTime time, InputState input)
+    {
+        _input.SetKeys(input);
+        World.Update(time);
+    }
 
     /// <summary>
-    /// Advances one step under device-neutral <paramref name="controls"/>: tool change and camera toggle first,
-    /// then the excavator's motion, then the camera follows.
+    /// Advances one step under device-neutral <paramref name="controls"/>: the <see cref="World"/> runs its systems
+    /// (tool change and the excavator's motion, then the camera toggle and follow) and delivers the tick's events.
     /// </summary>
     public void Update(GameTime time, in ControlInput controls)
     {
-        var dt = (float)time.StepSeconds;
-        if (controls.ChangeTool)
-        {
-            TryCycleTool();
-        }
-
-        if (controls.ToggleCamera)
-        {
-            CameraRig.ToggleMode(Excavator);
-        }
-
-        Excavator.Update(controls, dt, PlayArea);
-        CameraRig.Update(Excavator, dt);
+        _input.SetControls(controls);
+        World.Update(time);
     }
 
     /// <inheritdoc />
@@ -188,6 +197,16 @@ public sealed class GameScene : IGame
         _renderer.AddInstances(graphics, _batch, Excavator);
         _batch.SortByMesh();
         graphics.DrawInstances(_batch);
+    }
+
+    // Adds a new excavator entity at the spawn point and announces it.
+    private Excavator Spawn(ExcavatorDefinition definition)
+    {
+        var excavator = new Excavator(definition, SpawnPose);
+        MachineId = World.Spawn(excavator);
+        SpawnCount++;
+        World.Events.Publish(new MachineSpawned(MachineId, definition.Undercarriage.Id, definition.Tool.Id));
+        return excavator;
     }
 
     /// <summary>The ground: one upward-facing quad per checker cell, centered on the origin at y = 0.</summary>
