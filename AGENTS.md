@@ -54,12 +54,17 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   States/                GameStateMachine (Boot → MainMenu → Playing ⇄ Paused) with observable transitions
   Ui/                    Screen system: ScreenStack, Screen + items, NavigationCommand, ScreenKeyMap,
                          ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
+  Excavators/            Modular excavator: components as data (records with mount points and joints),
+                         ExcavatorDefinition (validated assembly), BuiltInParts, PartsCatalog,
+                         ExcavatorKinematics (forward kinematics), Excavator (pose, joints, tool change),
+                         ExcavatorMeshes + ExcavatorRenderer (procedural meshes, built once per device)
   GameShell.cs           Owns loop, game state, settings and screens; routes input; defines main menu,
-                         pause and settings screens
+                         pause, settings and garage screens
   GameLoop.cs, IGame.cs  Host-independent loop driving an IGame (simulates only while Playing)
-  ReferenceScene.cs      Current IGame: ground plane + reference cube (until gameplay exists)
+  GameScene.cs           Current IGame: ground plane + the excavator; respawns it from a catalog selection
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
-                         ui.js is the generic screen renderer, storage.js wraps localStorage)
+                         ui.js is the generic screen renderer and the corner garage button,
+                         storage.js wraps localStorage)
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`)
