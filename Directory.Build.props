@@ -12,5 +12,10 @@
     <!-- Missing XML docs are not an error; public API docs are encouraged but not enforced. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!--
+      Builds that are not releases never carry a released-looking version. CI passes -p:Version=<next> for a
+      release and <next>-dev otherwise (eng/next-version.cs); the SDK appends +<commit> to InformationalVersion.
+    -->
+    <Version>0.0.0-dev</Version>
   </PropertyGroup>
 </Project>
