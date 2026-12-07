@@ -1,0 +1,59 @@
+using Bagger.Core.Ui;
+
+namespace Bagger.Core.Tests;
+
+[TestClass]
+public sealed class ScreenItemTests
+{
+    [TestMethod]
+    public void Button_RejectsInvalidArguments()
+    {
+        Assert.Throws<ArgumentException>(() => new ButtonItem("", "Label", () => { }));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new ButtonItem("id", null!, () => { }));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new ButtonItem("id", "Label", null!));
+    }
+
+    [TestMethod]
+    public void OptionGroup_RejectsInvalidArguments()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => new OptionGroupItem("id", "Label", null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OptionGroupItem("id", "Label", []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OptionGroupItem("id", "Label", ["a"], selected: -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OptionGroupItem("id", "Label", ["a"], selected: 1));
+    }
+
+    [TestMethod]
+    public void OptionGroup_Select_ReportsChangesOnce()
+    {
+        var changes = new List<int>();
+        var group = new OptionGroupItem("units", "Units", ["Metric", "Imperial"], onChanged: changes.Add);
+
+        Assert.IsTrue(group.Select(1));
+        Assert.IsFalse(group.Select(1));
+
+        Assert.AreEqual(1, group.Selected);
+        CollectionAssert.AreEqual(new[] { 1 }, changes);
+        Assert.Throws<ArgumentOutOfRangeException>(() => group.Select(2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => group.Select(-1));
+    }
+
+    [TestMethod]
+    public void Kinds_MatchItemTypes()
+    {
+        Assert.AreEqual(ScreenItemKind.Button, new ButtonItem("b", "B", () => { }).Kind);
+        Assert.AreEqual(ScreenItemKind.OptionGroup, new OptionGroupItem("o", "O", ["x"]).Kind);
+    }
+
+    [TestMethod]
+    public void Enabled_SettingSameValue_DoesNotNotify()
+    {
+        var button = new ButtonItem("b", "B", () => { });
+        var stack = new ScreenStack();
+        stack.Push(new Screen("s", "S", [button]));
+        var version = stack.Version;
+
+        button.Enabled = true;
+
+        Assert.AreEqual(version, stack.Version);
+    }
+}
