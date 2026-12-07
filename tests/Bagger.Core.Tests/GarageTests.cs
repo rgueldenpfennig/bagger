@@ -49,16 +49,16 @@ public sealed class GarageTests
     {
         var (shell, _, _) = CreatePlayingShell();
 
-        Assert.IsTrue(shell.OnKey(GameShell.GarageKey, isDown: true), "KeyM is consumed.");
-        shell.OnKey(GameShell.GarageKey, isDown: false);
+        Assert.IsTrue(shell.OnKey("KeyM", isDown: true), "KeyM is consumed.");
+        shell.OnKey("KeyM", isDown: false);
 
         Assert.IsTrue(shell.IsGarageOpen);
         Assert.IsTrue(shell.Snapshot().MenuOpen);
         Assert.AreEqual(GameShell.GarageScreenId, shell.Screens.Top?.Id);
         Assert.AreEqual(GameState.Playing, shell.States.Current, "The garage is a menu over the running game.");
 
-        Assert.IsTrue(shell.OnKey(GameShell.GarageKey, isDown: true));
-        shell.OnKey(GameShell.GarageKey, isDown: false);
+        Assert.IsTrue(shell.OnKey("KeyM", isDown: true));
+        shell.OnKey("KeyM", isDown: false);
 
         Assert.IsFalse(shell.IsGarageOpen);
         Assert.AreEqual(0, shell.Screens.Count);
@@ -69,13 +69,13 @@ public sealed class GarageTests
     {
         var (shell, _, _) = CreatePlayingShell();
 
-        shell.OnKey(GameShell.GarageKey, isDown: true);
-        shell.OnKey(GameShell.GarageKey, isDown: true);
+        shell.OnKey("KeyM", isDown: true);
+        shell.OnKey("KeyM", isDown: true);
 
         Assert.IsTrue(shell.IsGarageOpen);
-        shell.OnKey(GameShell.GarageKey, isDown: false);
-        shell.OnKey(GameShell.GarageKey, isDown: true);
-        shell.OnKey(GameShell.GarageKey, isDown: true);
+        shell.OnKey("KeyM", isDown: false);
+        shell.OnKey("KeyM", isDown: true);
+        shell.OnKey("KeyM", isDown: true);
         Assert.IsFalse(shell.IsGarageOpen);
     }
 
@@ -83,7 +83,7 @@ public sealed class GarageTests
     public void Escape_ClosesTheGarageWithoutPausing()
     {
         var (shell, _, _) = CreatePlayingShell();
-        Press(shell, GameShell.GarageKey);
+        Press(shell, "KeyM");
 
         Press(shell, "Escape");
 
@@ -110,13 +110,13 @@ public sealed class GarageTests
         var shell = new GameShell(new RecordingGame(), new FakeGraphicsDevice(), settings: null, scene: scene);
         shell.Start();
 
-        Press(shell, GameShell.GarageKey);
+        Press(shell, "KeyM");
         Assert.IsFalse(shell.IsGarageOpen, "Not from the main menu.");
         Assert.IsFalse(shell.OpenGarage());
 
         shell.ActivateItem(GameShell.MainMenuScreenId, GameShell.FreePlayItemId);
         Press(shell, "Escape");
-        Press(shell, GameShell.GarageKey);
+        Press(shell, "KeyM");
         Assert.AreEqual(GameShell.PauseScreenId, shell.Screens.Top?.Id, "Not while paused.");
     }
 
@@ -128,13 +128,13 @@ public sealed class GarageTests
         shell.Start();
         shell.ActivateItem(GameShell.MainMenuScreenId, GameShell.FreePlayItemId);
 
-        Assert.IsFalse(shell.OnKey(GameShell.GarageKey, isDown: true), "KeyM goes to the game.");
+        Assert.IsFalse(shell.OnKey("KeyM", isDown: true), "KeyM goes to the game.");
         Assert.IsFalse(shell.CanOpenGarage);
         Assert.IsFalse(shell.OpenGarage());
         Assert.IsNull(shell.Snapshot().Excavator);
         shell.OnFrame(0);
         shell.OnFrame(StepMs);
-        Assert.IsTrue(game.Updates.Single().Input.IsHeld(GameShell.GarageKey));
+        Assert.IsTrue(game.Updates.Single().Input.IsHeld("KeyM"));
     }
 
     [TestMethod]
@@ -211,7 +211,7 @@ public sealed class GarageTests
     public void Respawn_WithKeyboardOnly()
     {
         var (shell, scene, _) = CreatePlayingShell();
-        Press(shell, GameShell.GarageKey);
+        Press(shell, "KeyM");
 
         Press(shell, "ArrowRight");     // undercarriage → wheeled
         Press(shell, "ArrowDown");
@@ -302,7 +302,7 @@ public sealed class GarageTests
         shell.OnFocusLost();
         Assert.AreEqual(GameShell.PauseScreenId, shell.Screens.Top?.Id);
         Assert.IsTrue(shell.Snapshot().MenuOpen, "The garage is still open under the pause screen.");
-        Press(shell, GameShell.GarageKey);
+        Press(shell, "KeyM");
         Assert.AreEqual(GameShell.PauseScreenId, shell.Screens.Top?.Id, "KeyM only closes the garage when it is on top.");
         Press(shell, "Escape");
         Assert.AreEqual(GameShell.GarageScreenId, shell.Screens.Top?.Id);

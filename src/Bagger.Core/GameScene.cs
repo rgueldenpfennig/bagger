@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Bagger.Core.Diagnostics;
 using Bagger.Core.Excavators;
@@ -9,9 +8,9 @@ using Bagger.Core.Timing;
 namespace Bagger.Core;
 
 /// <summary>
-/// The playable scene: a 64 m × 64 m checkered ground plane with the excavator standing at the spawn point,
-/// seen by a fixed camera from the front left. The excavator can be respawned with another configuration from
-/// the <see cref="PartsCatalog"/>. No controls yet (#4).
+/// The playable scene: a 64 m × 64 m checkered ground plane with the excavator the player drives and operates
+/// through the <see cref="KeyMap"/>, seen by a chase or cab camera. The excavator cannot leave the plane. It can be
+/// respawned with another configuration from the <see cref="PartsCatalog"/>, and its tool can be changed in place.
 /// </summary>
 public sealed class GameScene : IGame
 {
@@ -37,15 +36,24 @@ public sealed class GameScene : IGame
 
     /// <summary>Creates the scene with the catalog's default configuration spawned.</summary>
     /// <param name="catalog">Parts to choose from; defaults to <see cref="PartsCatalog.Default"/>.</param>
-    public GameScene(PartsCatalog? catalog = null)
+    /// <param name="keyMap">Which keys control the excavator; defaults to <see cref="KeyMap.Default"/>.</param>
+    public GameScene(PartsCatalog? catalog = null, KeyMap? keyMap = null)
     {
         Catalog = catalog ?? PartsCatalog.Default;
+        KeyMap = keyMap ?? KeyMap.Default;
         Excavator = new Excavator(Catalog.Build(Catalog.DefaultSelection), SpawnPose);
         SpawnCount = 1;
+        CameraRig = new ExcavatorCamera(Excavator);
     }
 
     /// <summary>Where every excavator spawns: the origin, facing +X.</summary>
     public static VehiclePose SpawnPose { get; } = new(Vector3.Zero, 0f);
+
+    /// <summary>The ground the excavator may drive on: the whole plane.</summary>
+    public static PlayArea PlayArea { get; } = new(GroundSize);
+
+    /// <summary>Which keys control the excavator.</summary>
+    public KeyMap KeyMap { get; }
 
     /// <summary>The parts the garage offers.</summary>
     public PartsCatalog Catalog { get; }
@@ -59,13 +67,18 @@ public sealed class GameScene : IGame
     /// <summary>The current configuration as catalog ids.</summary>
     public ExcavatorSelection Selection => new(Excavator.Definition.Undercarriage.Id, Excavator.Definition.Tool.Id);
 
-    /// <summary>The fixed camera: elevated, front left of the excavator, framing it with its arm.</summary>
-    public Camera Camera { get; } = new(
-        Position: new Vector3(9f, 6f, -9.5f),
-        Target: new Vector3(1.5f, 1.8f, 0f),
-        FieldOfViewY: 50f * MathF.PI / 180f,
-        NearPlane: 0.1f,
-        FarPlane: 200f);
+    /// <summary>The tools on the catalog that fit the current machine's quick coupler, in catalog order.</summary>
+    public IReadOnlyList<ITool> InstalledTools =>
+        [.. Catalog.Tools.Where(tool => string.Equals(tool.CouplerClass, Excavator.Definition.Stick.CouplerClass, StringComparison.Ordinal))];
+
+    /// <summary>The chase and cab cameras following the excavator.</summary>
+    public ExcavatorCamera CameraRig { get; }
+
+    /// <summary>The active camera.</summary>
+    public Camera Camera => CameraRig.Camera;
+
+    /// <summary>The active camera view.</summary>
+    public CameraMode CameraMode => CameraRig.Mode;
 
     /// <summary>Sun from the upper left front (behind the camera), plus ambient light so shaded faces stay readable.</summary>
     public SceneLighting Lighting { get; } = new(
@@ -86,6 +99,31 @@ public sealed class GameScene : IGame
 
         Excavator = new Excavator(definition, SpawnPose);
         SpawnCount++;
+        CameraRig.Snap(Excavator);
+        return true;
+    }
+
+    /// <summary>
+    /// Swaps in the next of the <see cref="InstalledTools"/> without a respawn. Ignored (returns false) while a joint
+    /// is moving, or when there is no other tool.
+    /// </summary>
+    public bool TryCycleTool()
+    {
+        var tools = InstalledTools;
+        if (Excavator.IsJointMoving || tools.Count < 2)
+        {
+            return false;
+        }
+
+        // A tool that is not in the catalog (index −1) is replaced by the first one.
+        var current = Excavator.Definition.Tool;
+        var index = -1;
+        for (var i = 0; i < tools.Count && index < 0; i++)
+        {
+            index = ReferenceEquals(tools[i], current) ? i : -1;
+        }
+
+        Excavator.ChangeTool(tools[(index + 1) % tools.Count]);
         return true;
     }
 
@@ -100,13 +138,35 @@ public sealed class GameScene : IGame
             excavator.Pose.Heading,
             excavator.Joints,
             Point3.From(excavator.ToolTip),
-            SpawnCount);
+            SpawnCount)
+        {
+            Speed = excavator.Drive.Speed,
+            Velocity = Point3.From(excavator.Velocity),
+        };
     }
 
     /// <inheritdoc />
-    [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "IGame member; gameplay arrives with the controls (#4).")]
-    public void Update(GameTime time, InputState input)
+    public void Update(GameTime time, InputState input) => Update(time, ControlInput.FromKeys(input, KeyMap));
+
+    /// <summary>
+    /// Advances one step under device-neutral <paramref name="controls"/>: tool change and camera toggle first,
+    /// then the excavator's motion, then the camera follows.
+    /// </summary>
+    public void Update(GameTime time, in ControlInput controls)
     {
+        var dt = (float)time.StepSeconds;
+        if (controls.ChangeTool)
+        {
+            TryCycleTool();
+        }
+
+        if (controls.ToggleCamera)
+        {
+            CameraRig.ToggleMode(Excavator);
+        }
+
+        Excavator.Update(controls, dt, PlayArea);
+        CameraRig.Update(Excavator, dt);
     }
 
     /// <inheritdoc />

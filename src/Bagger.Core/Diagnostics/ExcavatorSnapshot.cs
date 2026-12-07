@@ -28,4 +28,11 @@ public sealed record ExcavatorSnapshot(
     float Heading,
     JointAngles Joints,
     Point3 ToolTip,
-    int SpawnCount);
+    int SpawnCount)
+{
+    /// <summary>Signed speed along the heading in m/s (positive forward).</summary>
+    public float Speed { get; init; }
+
+    /// <summary>World velocity of the undercarriage origin in m/s.</summary>
+    public Point3 Velocity { get; init; } = new(0, 0, 0);
+}
