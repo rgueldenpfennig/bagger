@@ -5,11 +5,11 @@ public sealed class RenderingTests : BrowserTest
 {
     // Expected colors = vertex color × (ambient + light · max(0, n · −lightDirection)), see
     // GameScene: ambient 0.35, light 0.65, light direction normalize(−0.5, −1, 0.4).
-    // The camera looks at the excavator from the front left. BodyProbe is where the house's left side (the
-    // engine hood behind the cab, a −Z face at about (−1.2, 1.75, −1.25)) appears on a 1280 × 720 canvas:
-    // n · −l = 0.337 → factor 0.569. The ground faces up (n · −l = 0.842 → factor 0.897).
-    private static readonly (double X, double Y) BodyProbe = (0.6295, 0.4857);
-    private static readonly int[] BodySide = [138, 104, 15, 255];       // (0.95, 0.72, 0.10) × 0.569
+    // The chase camera looks at the excavator from behind and above. BodyProbe is where the top of the engine hood
+    // (an upward face at about (−1.2, 2.2, −0.6), behind the cab) appears on a 1280 × 720 canvas. Upward faces get
+    // n · −l = 0.842 → factor 0.897, the ground too.
+    private static readonly (double X, double Y) BodyProbe = (0.5101, 0.5644);
+    private static readonly int[] BodyTop = [217, 165, 23, 255];       // (0.95, 0.72, 0.10) × 0.897
     private static readonly int[] GroundLight = [126, 108, 76, 255];    // (0.55, 0.47, 0.33) × 0.897
     private static readonly int[] GroundDark = [114, 96, 67, 255];      // (0.50, 0.42, 0.29) × 0.897
 
@@ -22,7 +22,7 @@ public sealed class RenderingTests : BrowserTest
 
         var pixels = await ReadPixelsAsync(BodyProbe, (0.5, 0.95));
 
-        AssertColor(BodySide, pixels[0], Tolerance, "Excavator body (house side)");
+        AssertColor(BodyTop, pixels[0], Tolerance, "Excavator body (engine hood)");
         AssertGround(pixels[1]);
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
@@ -42,7 +42,7 @@ public sealed class RenderingTests : BrowserTest
     public async Task ContextLossAndRestore_RecreatesMeshesAndKeepsRendering()
     {
         await OpenGameAsync();
-        AssertColor(BodySide, (await ReadPixelsAsync(BodyProbe))[0], Tolerance, "Body before context loss");
+        AssertColor(BodyTop, (await ReadPixelsAsync(BodyProbe))[0], Tolerance, "Body before context loss");
 
         var wasLost = await Page.EvaluateAsync<bool>("""
             async () => {
@@ -72,7 +72,7 @@ public sealed class RenderingTests : BrowserTest
 
         var pixels = await ReadPixelsAsync(BodyProbe, (0.5, 0.95));
 
-        AssertColor(BodySide, pixels[0], Tolerance, "Body after context restore");
+        AssertColor(BodyTop, pixels[0], Tolerance, "Body after context restore");
         AssertGround(pixels[1]);
         var state = await GetStateAsync();
         Assert.IsGreaterThanOrEqualTo(2, state.DrawCalls);
