@@ -248,6 +248,7 @@ ordering.
 | **Phase 1: Drivable excavator** (keyboard first) | #2 rendering (done), #14 game states, pause and UI screens (S1, S2), #18 languages and units (S13), #3 excavator model and garage, #4 keyboard controls (analog-ready actions) |
 | **Phase 2: Digging** | #17 world, update order and game events (S4, S5), #5 soil terrain, #6 digging, #7 HUD and help |
 | **Phase 2b: Gamepad & touch** (starts after Phase 2) | #15 gamepad (S3), #16 touch controls (S3) |
+| **Phase 2c: Graphics polish** (starts after Phase 2b) | #23 smooth shading and hemispheric ambient light, #24 sun shadow map, #25 chamfered box and swept tube primitives, #26 hoses, chamfers and bolt heads |
 | **Phase 3: Tools & objective** | #8 grapple, #9 breaker, #10 job framework with stars and results, first job: trench (S6) |
 
 Not filed yet, roughly in this order: saving (S7), machine guide and tutorial (S9), hazards and
@@ -285,3 +286,4 @@ safety rules, seeded sites (S8), replays (S10), truck loading, operator challeng
 | 2026-12-07 | Game states and UI screens (#14) come before the garage (#3); world and events (#17) before the soil terrain (#5). #10 became the job framework. |
 | 2026-12-07 | **Conventional Commits** for commit messages and PR titles. |
 | 2026-12-07 | **Multiple languages** (English and German first) and **metric and imperial units** as separate player settings; the simulation stays SI internally. The unit option is labelled **"Imperial"** in the game (the units are the US customary ones). Filed as #18, before #3. |
+| 2026-12-07 | **Graphics polish** (*Phase 2c*, #23–#26): the procedural low-poly decision stays, but round parts get smooth shading, the scene gets hemispheric ambient light and a sun shadow map (with self-shadowing), and components gain chamfers, hydraulic hoses and bolt heads. No textures or imported models. |
