@@ -56,4 +56,18 @@ public sealed class ScreenItemTests
 
         Assert.AreEqual(version, stack.Version);
     }
+
+    [TestMethod]
+    public void TextItem_IsReadOnly()
+    {
+        var item = new TextItem("error", "Something went wrong.");
+        var screen = new Screen("s", "S", [item, new ButtonItem("ok", "OK", () => { })]);
+
+        Assert.AreEqual(ScreenItemKind.Text, item.Kind);
+        Assert.IsFalse(item.Enabled);
+        Assert.AreEqual("Something went wrong.", item.Label);
+        Assert.AreEqual("ok", screen.FocusedItem?.Id, "Text is never focused.");
+        Assert.IsFalse(screen.Focus("error"));
+        Assert.IsFalse(item.Activate(-1));
+    }
 }

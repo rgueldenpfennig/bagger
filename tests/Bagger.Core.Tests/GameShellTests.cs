@@ -659,7 +659,7 @@ public sealed class GameShellTests
         var (shell, _) = CreateShell();
 
         Assert.IsTrue(shell.TryTakePageUpdate(out var english));
-        Assert.AreEqual(new PageText("en", "Bagger game"), english);
+        Assert.AreEqual(new PageText("en", "Bagger game", "Garage (M)", false), english);
         Assert.IsFalse(shell.TryTakePageUpdate(out _));
         shell.Settings.UnitSystem = UnitSystem.Imperial;
         Assert.IsFalse(shell.TryTakePageUpdate(out _), "Units do not change the page texts.");
@@ -667,7 +667,7 @@ public sealed class GameShellTests
         shell.Settings.Language = "de";
 
         Assert.IsTrue(shell.TryTakePageUpdate(out var german));
-        Assert.AreEqual(new PageText("de", "Bagger-Spiel"), german);
+        Assert.AreEqual(new PageText("de", "Bagger-Spiel", "Garage (M)", false), german);
     }
 
     [TestMethod]

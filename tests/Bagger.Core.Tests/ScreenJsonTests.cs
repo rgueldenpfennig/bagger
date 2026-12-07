@@ -26,6 +26,16 @@ public sealed class ScreenJsonTests
     }
 
     [TestMethod]
+    public void Serialize_TextItem_HasKindText()
+    {
+        var model = new ScreenViewModel("garage", "Garage", true, [new ScreenItemViewModel("error", ScreenItemKind.Text, "Oops", false, [], -1)], null);
+
+        var json = ScreenJson.Serialize(model);
+
+        Assert.Contains("""{"id":"error","kind":"Text","label":"Oops","enabled":false,"options":[],"selected":-1}""", json);
+    }
+
+    [TestMethod]
     public void Deserialize_RoundTrips()
     {
         var copy = ScreenJson.Deserialize(ScreenJson.Serialize(Model));

@@ -1,0 +1,31 @@
+using System.Numerics;
+using Bagger.Core.Excavators;
+
+namespace Bagger.Core.Diagnostics;
+
+/// <summary>A point or vector in a JSON-friendly shape (System.Numerics vectors serialize no properties).</summary>
+/// <param name="X">X in meters.</param>
+/// <param name="Y">Y in meters.</param>
+/// <param name="Z">Z in meters.</param>
+public sealed record Point3(float X, float Y, float Z)
+{
+    /// <summary>Copies <paramref name="vector"/>.</summary>
+    public static Point3 From(Vector3 vector) => new(vector.X, vector.Y, vector.Z);
+}
+
+/// <summary>The excavator as seen by browser tests (part of <see cref="EngineSnapshot"/>).</summary>
+/// <param name="Undercarriage">Undercarriage id, e.g. <c>"tracked"</c>.</param>
+/// <param name="Tool">Tool id, e.g. <c>"bucket"</c>.</param>
+/// <param name="Position">World position of the undercarriage origin (on the ground).</param>
+/// <param name="Heading">Yaw in radians.</param>
+/// <param name="Joints">Joint angles in radians.</param>
+/// <param name="ToolTip">World position of the tool tip.</param>
+/// <param name="SpawnCount">Excavators spawned so far: 1 at start, +1 per respawn.</param>
+public sealed record ExcavatorSnapshot(
+    string Undercarriage,
+    string Tool,
+    Point3 Position,
+    float Heading,
+    JointAngles Joints,
+    Point3 ToolTip,
+    int SpawnCount);
