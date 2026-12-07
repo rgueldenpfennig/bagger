@@ -14,4 +14,13 @@ internal static partial class UiInterop
     /// <param name="text">Frame-rate readout, e.g. "60 FPS"; empty hides it.</param>
     [JSImport("setFrameRate", "bagger/ui")]
     internal static partial void SetFrameRate(string text);
+
+    /// <param name="text">Status line text; empty hides it.</param>
+    [JSImport("setStatus", "bagger/ui")]
+    internal static partial void SetStatus(string text);
+
+    /// <param name="language">Language code for the document's <c>lang</c> attribute.</param>
+    /// <param name="canvasLabel">Accessible name of the game canvas.</param>
+    [JSImport("setPage", "bagger/ui")]
+    internal static partial void SetPage(string language, string canvasLabel);
 }

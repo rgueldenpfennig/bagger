@@ -3,29 +3,37 @@
 import { dotnet } from './_framework/dotnet.js';
 import * as webgl from './webgl.js';
 import * as ui from './ui.js';
+import * as storage from './storage.js';
 
-const status = document.getElementById('status');
+// All player-facing text comes translated from C#; only "Loading…" in index.html is shown before .NET runs.
 const canvas = document.getElementById('game-canvas');
-ui.attach(document.getElementById('ui-overlay'), canvas, document.getElementById('frame-rate'));
-
-if (!webgl.attach(canvas)) {
-  status.textContent = 'This browser does not support WebGL2.';
-  throw new Error('WebGL2 not supported');
-}
+ui.attach({
+  overlay: document.getElementById('ui-overlay'),
+  canvas,
+  status: document.getElementById('status'),
+  frameRate: document.getElementById('frame-rate'),
+});
+const webGl2Supported = webgl.attach(canvas);
 
 const { setModuleImports, getAssemblyExports, getConfig, runMain } = await dotnet
   .withApplicationArgumentsFromQuery()
   .create();
 
-// Functions C# can call via [JSImport("...", "bagger/webgl")] and [JSImport("...", "bagger/ui")].
+// Functions C# can call via [JSImport("...", "bagger/<module>")].
 setModuleImports('bagger/webgl', webgl);
 setModuleImports('bagger/ui', ui);
+setModuleImports('bagger/storage', storage);
 
 const exports = await getAssemblyExports(getConfig().mainAssemblyName);
 const host = exports.Bagger.Web.GameHost;
 
 await runMain();
-host.Start();
+
+// The browser's preferred languages pick the default language and unit system (saved choices win).
+const browserLanguages = navigator.languages?.length ? [...navigator.languages] : [navigator.language ?? ''];
+if (!host.Start(browserLanguages, webGl2Supported)) {
+  throw new Error('WebGL2 not supported'); // C# has shown a translated message in the status line.
+}
 
 // After a WebGL context loss + restore, C# re-uploads every mesh it owns.
 webgl.setContextRestoredHandler(() => host.OnContextRestored());
@@ -67,7 +75,7 @@ globalThis.bagger = Object.freeze({
   getState: () => JSON.parse(host.GetStateJson()),
 });
 
-status.textContent = '';
+ui.setStatus('');
 if (!ui.isOpen()) {
   canvas.focus();
 }
