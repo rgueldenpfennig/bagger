@@ -1,3 +1,4 @@
+using Bagger.Core.Excavators;
 using Bagger.Core.Localization;
 using Bagger.Core.States;
 
@@ -46,4 +47,7 @@ public sealed record EngineSnapshot(
 
     /// <summary>The excavator, or null when the game has none.</summary>
     public ExcavatorSnapshot? Excavator { get; init; }
+
+    /// <summary>The active camera view, or null when the game has no excavator scene.</summary>
+    public CameraMode? CameraMode { get; init; }
 }

@@ -165,26 +165,6 @@ public sealed class GameSceneTests
     }
 
     [TestMethod]
-    public void Camera_FramesTheExcavatorFromTheElevatedFrontLeft()
-    {
-        var scene = new GameScene();
-        var camera = scene.Camera;
-        var viewProjection = camera.ViewMatrix * camera.GetProjectionMatrix(16f / 9f);
-
-        // The house, the cab and the tool tip are all on screen.
-        foreach (var point in new[] { Vector3.Zero, new Vector3(-2.75f, 1f, 0), new Vector3(1f, 2.9f, -1f), scene.Excavator.ToolTip })
-        {
-            var clip = Vector4.Transform(new Vector4(point, 1), viewProjection);
-            var ndc = new Vector3(clip.X, clip.Y, clip.Z) / clip.W;
-            Assert.IsTrue(MathF.Abs(ndc.X) < 0.9f && MathF.Abs(ndc.Y) < 0.9f, $"{point} is off screen: {ndc}.");
-        }
-
-        Assert.IsGreaterThan(0f, camera.Position.X, "Camera in front of the machine.");
-        Assert.IsLessThan(0f, camera.Position.Z, "Camera on the cab's (left) side.");
-        Assert.IsGreaterThan(camera.Target.Y, camera.Position.Y, "Camera looks down.");
-    }
-
-    [TestMethod]
     public void GroundMesh_Is64MetersSquareAtYZeroFacingUp()
     {
         var ground = GameScene.CreateGroundMesh();

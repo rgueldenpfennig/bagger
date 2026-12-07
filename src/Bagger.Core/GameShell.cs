@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Bagger.Core.Diagnostics;
 using Bagger.Core.Excavators;
 using Bagger.Core.Graphics;
+using Bagger.Core.Input;
 using Bagger.Core.Localization;
 using Bagger.Core.Settings;
 using Bagger.Core.States;
@@ -65,12 +66,6 @@ public sealed class GameShell
     /// <summary>Garage text item that explains why a respawn failed.</summary>
     public const string ErrorItemId = "error";
 
-    /// <summary>Key that opens and closes the garage while playing.</summary>
-    public const string GarageKey = "KeyM";
-
-    /// <summary>Key that pauses while playing, in addition to <c>Escape</c>.</summary>
-    public const string PauseKey = "KeyP";
-
     /// <summary>Key that shows or hides the frame-rate readout, in every state.</summary>
     public const string FrameRateKey = "F3";
 
@@ -95,9 +90,14 @@ public sealed class GameShell
     /// <param name="timestep">Simulation step; defaults to 60 Hz.</param>
     /// <param name="settings">The player's settings; defaults to English and metric.</param>
     /// <param name="scene">The excavator scene the garage configures (usually <paramref name="game"/>); without it there is no garage.</param>
-    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null)
+    /// <param name="keyMap">
+    /// Keys of the <see cref="ControlAction.Garage"/> and <see cref="ControlAction.Pause"/> actions; defaults to the
+    /// scene's key map, or <see cref="KeyMap.Default"/> without a scene.
+    /// </param>
+    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null, KeyMap? keyMap = null)
     {
         _scene = scene;
+        KeyMap = keyMap ?? scene?.KeyMap ?? KeyMap.Default;
         Loop = new GameLoop(game, graphics, timestep) { IsSimulating = false };
         _presenter = new UiPresenter(Screens);
         Settings = settings ?? new PlayerSettings(Translations.FallbackLanguage, UnitSystem.Metric);
@@ -120,6 +120,9 @@ public sealed class GameShell
 
     /// <summary>Texts, numbers and quantities in the current <see cref="Settings"/>.</summary>
     public Localizer Locale { get; private set; }
+
+    /// <summary>The keys of the menu actions (garage, pause).</summary>
+    public KeyMap KeyMap { get; }
 
     /// <summary>Whether the frame-rate readout is shown; toggled with <see cref="FrameRateKey"/>.</summary>
     public bool ShowFrameRate { get; private set; }
@@ -146,9 +149,10 @@ public sealed class GameShell
 
     /// <summary>
     /// Handles a key event (<c>KeyboardEvent.code</c>). <see cref="FrameRateKey"/> toggles the frame-rate
-    /// readout in every state. While a modal screen is open, keys navigate it and never reach the game
-    /// (<see cref="GarageKey"/> also closes the garage). While playing, <c>Escape</c> and <c>KeyP</c> pause,
-    /// <see cref="GarageKey"/> opens the garage, and other keys go to the game.
+    /// readout in every state. While a modal screen is open, keys navigate it and never reach the game, so every
+    /// vehicle action is ignored (the <see cref="ControlAction.Garage"/> keys also close the garage). While playing,
+    /// the <see cref="ControlAction.Pause"/> keys pause, the <see cref="ControlAction.Garage"/> keys open the garage,
+    /// and other keys go to the game.
     /// </summary>
     /// <returns>
     /// True when the shell consumed the key (screen navigation, pause, frame-rate toggle), so the host should
@@ -189,7 +193,7 @@ public sealed class GameShell
 
         if (Screens.IsModalOpen)
         {
-            if (code == GarageKey && Screens.Top?.Id == GarageScreenId)
+            if (KeyMap.IsBound(ControlAction.Garage, code) && Screens.Top?.Id == GarageScreenId)
             {
                 if (!isRepeat)
                 {
@@ -212,7 +216,7 @@ public sealed class GameShell
             return true;
         }
 
-        if (States.Current == GameState.Playing && code is "Escape" or PauseKey)
+        if (States.Current == GameState.Playing && KeyMap.IsBound(ControlAction.Pause, code))
         {
             if (!isRepeat)
             {
@@ -222,7 +226,7 @@ public sealed class GameShell
             return true;
         }
 
-        if (code == GarageKey && CanOpenGarage)
+        if (KeyMap.IsBound(ControlAction.Garage, code) && CanOpenGarage)
         {
             if (!isRepeat)
             {
@@ -237,7 +241,7 @@ public sealed class GameShell
     }
 
     /// <summary>
-    /// Opens the garage with the current configuration preselected (the corner button and <see cref="GarageKey"/>).
+    /// Opens the garage with the current configuration preselected (the corner button and the <see cref="ControlAction.Garage"/> keys).
     /// Held game keys are released. Returns false when the garage cannot open (see <see cref="CanOpenGarage"/>).
     /// </summary>
     public bool OpenGarage()
@@ -327,6 +331,7 @@ public sealed class GameShell
         UnitSystem = Settings.UnitSystem,
         MenuOpen = IsGarageOpen,
         Excavator = _scene?.Snapshot(),
+        CameraMode = _scene?.CameraMode,
     };
 
     /// <summary>A player-readable, translated description of why an excavator could not be assembled.</summary>

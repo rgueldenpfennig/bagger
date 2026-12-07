@@ -26,7 +26,7 @@ public sealed class EngineSnapshotJsonTests
         var json = EngineSnapshotJson.Serialize(snapshot);
 
         Assert.AreEqual(
-            """{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"],"drawCalls":2,"triangles":8204,"gameState":"Paused","screens":["pause"],"focusedItem":"resume","showFrameRate":true,"framesPerSecond":59.5,"language":"de","unitSystem":"Imperial","menuOpen":false,"excavator":null}""",
+            """{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"],"drawCalls":2,"triangles":8204,"gameState":"Paused","screens":["pause"],"focusedItem":"resume","showFrameRate":true,"framesPerSecond":59.5,"language":"de","unitSystem":"Imperial","menuOpen":false,"excavator":null,"cameraMode":null}""",
             json);
     }
 
@@ -35,7 +35,7 @@ public sealed class EngineSnapshotJsonTests
     {
         var json = EngineSnapshotJson.Serialize(new EngineSnapshot(0, 0, 1, 1, [], 0, 0));
 
-        Assert.EndsWith(""","gameState":"Boot","screens":[],"focusedItem":null,"showFrameRate":false,"framesPerSecond":0,"language":"en","unitSystem":"Metric","menuOpen":false,"excavator":null}""", json);
+        Assert.EndsWith(""","gameState":"Boot","screens":[],"focusedItem":null,"showFrameRate":false,"framesPerSecond":0,"language":"en","unitSystem":"Metric","menuOpen":false,"excavator":null,"cameraMode":null}""", json);
     }
 
     [TestMethod]
@@ -77,21 +77,27 @@ public sealed class EngineSnapshotJsonTests
     }
 
     [TestMethod]
-    public void Serialize_IncludesMenuStateAndExcavator()
+    public void Serialize_IncludesMenuStateExcavatorAndCamera()
     {
         var snapshot = new EngineSnapshot(0, 0, 1, 1, [], 0, 0)
         {
             MenuOpen = true,
-            Excavator = new ExcavatorSnapshot("wheeled", "ditch-bucket", new Point3(1, 0, 2), 0.5f, new JointAngles(0, 0.25f, -2, -1), new Point3(4, 1, 0), 3),
+            Excavator = new ExcavatorSnapshot("wheeled", "ditch-bucket", new Point3(1, 0, 2), 0.5f, new JointAngles(0, 0.25f, -2, -1), new Point3(4, 1, 0), 3)
+            {
+                Speed = -1.5f,
+                Velocity = new Point3(-1, 0, 0.5f),
+            },
+            CameraMode = CameraMode.Cab,
         };
 
         var json = EngineSnapshotJson.Serialize(snapshot);
         var copy = EngineSnapshotJson.Deserialize(json);
 
         Assert.EndsWith(
-            ""","menuOpen":true,"excavator":{"undercarriage":"wheeled","tool":"ditch-bucket","position":{"x":1,"y":0,"z":2},"heading":0.5,"joints":{"swing":0,"boom":0.25,"stick":-2,"tool":-1},"toolTip":{"x":4,"y":1,"z":0},"spawnCount":3}}""",
+            ""","menuOpen":true,"excavator":{"undercarriage":"wheeled","tool":"ditch-bucket","position":{"x":1,"y":0,"z":2},"heading":0.5,"joints":{"swing":0,"boom":0.25,"stick":-2,"tool":-1},"toolTip":{"x":4,"y":1,"z":0},"spawnCount":3,"speed":-1.5,"velocity":{"x":-1,"y":0,"z":0.5}},"cameraMode":"Cab"}""",
             json);
         Assert.IsTrue(copy.MenuOpen);
+        Assert.AreEqual(CameraMode.Cab, copy.CameraMode);
         Assert.AreEqual(snapshot.Excavator, copy.Excavator);
     }
 }
