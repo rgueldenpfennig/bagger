@@ -12,6 +12,7 @@ ui.attach({
   canvas,
   status: document.getElementById('status'),
   frameRate: document.getElementById('frame-rate'),
+  garage: document.getElementById('garage-button'),
 });
 const webGl2Supported = webgl.attach(canvas);
 
@@ -38,8 +39,9 @@ if (!host.Start(browserLanguages, webGl2Supported)) {
 // After a WebGL context loss + restore, C# re-uploads every mesh it owns.
 webgl.setContextRestoredHandler(() => host.OnContextRestored());
 
-// Clicks and taps on screen items → C#.
+// Clicks and taps on screen items and the garage button → C#.
 ui.setActivateHandler((screenId, itemId, option) => host.OnUiActivate(screenId, itemId, option));
+ui.setGarageHandler(() => host.OnGarageButton());
 
 // Keyboard → C#. Keys are identified by KeyboardEvent.code (keyboard-layout independent).
 // When C# consumes a key (screen navigation, pause, F3), the browser must not act on it as well, e.g.

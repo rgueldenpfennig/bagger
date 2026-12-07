@@ -21,6 +21,8 @@ internal static partial class UiInterop
 
     /// <param name="language">Language code for the document's <c>lang</c> attribute.</param>
     /// <param name="canvasLabel">Accessible name of the game canvas.</param>
+    /// <param name="garageLabel">Text of the corner garage button.</param>
+    /// <param name="showGarageButton">Whether the garage button is shown.</param>
     [JSImport("setPage", "bagger/ui")]
-    internal static partial void SetPage(string language, string canvasLabel);
+    internal static partial void SetPage(string language, string canvasLabel, string garageLabel, bool showGarageButton);
 }

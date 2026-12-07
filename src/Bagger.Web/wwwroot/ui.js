@@ -6,24 +6,33 @@ let overlay = null;
 let canvasElement = null;
 let statusLine = null;
 let frameRateReadout = null;
+let garageButton = null;
 let activateHandler = null;
+let garageHandler = null;
 let model = null;
 
 /**
  * Binds the renderer to its elements: the screen overlay, the game canvas (gets the focus when the last
- * screen closes), the status line and the debug frame-rate readout.
+ * screen closes), the status line, the debug frame-rate readout and the corner garage button.
  */
-export function attach({ overlay: overlayElement, canvas, status, frameRate }) {
+export function attach({ overlay: overlayElement, canvas, status, frameRate, garage }) {
   overlay = overlayElement;
   canvasElement = canvas;
   statusLine = status;
   frameRateReadout = frameRate;
+  garageButton = garage;
   overlay.addEventListener('click', onClick);
+  garageButton.addEventListener('click', () => garageHandler?.());
 }
 
 /** `handler(screenId, itemId, option)` receives clicks and taps; `option` is -1 for buttons. */
 export function setActivateHandler(handler) {
   activateHandler = handler;
+}
+
+/** `handler()` receives clicks and taps on the corner garage button. */
+export function setGarageHandler(handler) {
+  garageHandler = handler;
 }
 
 /** True while a screen is shown. */
@@ -42,10 +51,15 @@ export function setStatus(text) {
   statusLine.textContent = text;
 }
 
-/** Sets the document language (`lang`) and the canvas's accessible name, both translated by C#. */
-export function setPage(language, canvasLabel) {
+/**
+ * Sets the document language (`lang`), the canvas's accessible name and the garage button's text (all
+ * translated by C#) and whether that button is shown.
+ */
+export function setPage(language, canvasLabel, garageLabel, showGarageButton) {
   document.documentElement.lang = language;
   canvasElement.setAttribute('aria-label', canvasLabel);
+  garageButton.textContent = garageLabel;
+  garageButton.hidden = !showGarageButton;
 }
 
 /** Shows the screen described by `json` (Bagger.Core.Ui.ScreenJson), or closes the overlay for `null`. */
@@ -76,7 +90,8 @@ export function render(json) {
   let focusTarget = dialog;
   for (const item of model.items) {
     const focused = item.id === model.focusedItem;
-    const { node, focusNode } = item.kind === 'OptionGroup' ? optionGroup(item, focused) : button(item, focused);
+    const { node, focusNode } = item.kind === 'OptionGroup' ? optionGroup(item, focused)
+      : item.kind === 'Text' ? text(item) : button(item, focused);
     items.append(node);
     if (focused) {
       focusTarget = focusNode;
@@ -99,6 +114,17 @@ function button(item, focused) {
   node.textContent = item.label;
   node.disabled = !item.enabled;
   return { node, focusNode: node };
+}
+
+// Read-only text (e.g. an error); announced by screen readers when it appears. Never focused.
+function text(item) {
+  const node = element('p', {
+    class: 'screen-text',
+    role: 'alert',
+    'data-testid': `item-${model.id}-${item.id}`,
+  });
+  node.textContent = item.label;
+  return { node, focusNode: null };
 }
 
 function optionGroup(item, focused) {
