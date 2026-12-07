@@ -27,7 +27,7 @@ sites work** while they play.
 | **Learn by doing** | The game teaches real terms and practices in small, optional bites: a part name, a reason, a rule. It never shows a wall of text, and it gives no wrong facts. |
 | **Easy to learn, rewarding to master** | Simple controls. Precision (exact depth, clean cycles, no hazard hits) earns the top rating. |
 | **Short sessions** | One job takes about 3–10 minutes. |
-| **Play anywhere** | Keyboard, gamepad and touch (phones and tablets) are first-class input methods. |
+| **Play anywhere** | Keyboard, gamepad and touch (phones and tablets) are first-class input methods. The game speaks the player's language and uses the units they know (metric or imperial). |
 
 ## 3. Learning content
 
@@ -71,6 +71,8 @@ sites work** while they play.
 - Language suitable for kids (short sentences, plain words, icons where possible), without being
   childish.
 - Safety messages model good practice. The game never rewards unsafe behaviour.
+- Quantities in content are stored in SI units and formatted when shown (section 7). Translated
+  texts use placeholders (`{depth}`), never hard-coded numbers with units.
 
 ## 4. Game loop
 
@@ -163,7 +165,59 @@ Keyboard, **gamepads** and **touch** are supported. This affects the architectur
     `EngineSnapshot`;
   - pause automatically when the page is hidden.
 
-## 7. Game systems (technical foundation)
+## 7. Languages and units
+
+Players read the game in their own language and see measurements in the units they know.
+Language and unit system are **separate settings**: an English speaker may want metric units, and a
+German speaker abroad may want imperial units.
+
+### Languages
+
+- **English and German first**; more languages are added as data, without code changes.
+- **All player-facing text comes from translation tables** addressed by keys: menus, HUD, briefings,
+  tips, facts, glossary and key names. No text is hard-coded in game logic, HTML or JavaScript; JS
+  only displays strings that Core has already translated.
+- The default language comes from the browser (`navigator.languages`) and can be changed in a
+  settings screen. The choice is saved locally.
+- Missing translations fall back to English, but a unit test fails when a supported language lacks
+  a key, so a PR cannot ship half-translated screens.
+- **Real trade terms in each language**, because kids should learn the words used on real sites,
+  e.g. German *Ausleger* (boom), *Stiel* (stick), *Löffel* (bucket), *Unterwagen* (undercarriage).
+  These are examples; verify the terms against a source as for any fact.
+- Layouts allow for longer text (German is often about 30 % longer than English): no fixed-width
+  buttons that clip.
+- Numbers follow the language's format, e.g. a decimal comma in German (`1,25 m`).
+
+### Unit systems
+
+| Quantity | Metric | Imperial (US customary) |
+|---|---|---|
+| Length, depth | m, cm | ft, in |
+| Soil volume | m³ | yd³ (cubic yards, as used on US sites) |
+| Speed | km/h | mph |
+| Mass | t, kg | US tons, lb |
+| Area | m² | ft², yd² |
+| Angle | ° | ° |
+
+- **The simulation always uses SI units** internally (1 unit = 1 m). Units are converted only when
+  a value is formatted for display, so the unit choice never changes gameplay, scoring or replays.
+- The default unit system comes from the browser locale (e.g. `en-US` → imperial, otherwise metric)
+  and can be changed independently of the language.
+- Jobs are defined in SI. Rounding rules per unit keep displayed values readable
+  (e.g. 10 m → "32 ft 10 in").
+- Optional learning aid: show the other system in small text where it helps, e.g. in the machine
+  guide ("boom 5.2 m (17 ft)").
+- **Rules and standards differ by country** (e.g. DIN in Germany, OSHA in the US). Each fact names
+  its source and the country it applies to; variants per country can be added later.
+
+### Technical notes
+
+- Translation lookup and number/unit formatting live in Core, so they are unit-tested.
+- .NET culture data (ICU) increases the WebAssembly download. The implementing issue decides
+  between loading culture data and a small formatter for the supported languages, based on a
+  measured download size.
+
+## 8. Game systems (technical foundation)
 
 Systems the jobs above rely on, in rough order of need. All rules live in `Bagger.Core`
 (host-independent, deterministic, unit-tested); `Bagger.Web` only connects them to the browser.
@@ -182,8 +236,9 @@ Systems the jobs above rely on, in rough order of need. All rules live in `Bagge
 | S10 | **Replays** | Record the per-tick input actions; deterministic replay reproduces a session exactly. Used for regression tests ("golden replays"), bug reports and later "ghost" runs. |
 | S11 | **Settings and developer tools** | Settings: input bindings, graphics quality, later volume. Developer tools: debug overlay, wireframe, in debug builds only. |
 | S12 | **Sound** (later) | Deferred; procedural sound vs. sound files is undecided. Prepared for by S5, so that an `IAudioDevice` can later react to events. |
+| S13 | **Languages and units** | Translation tables with English fallback and a completeness test, language and unit-system settings, SI-to-display formatting (section 7). |
 
-## 8. Roadmap
+## 9. Roadmap
 
 Filed issues, grouped by milestone. The *blocked by* links on GitHub are the source of truth for
 ordering.
@@ -195,10 +250,13 @@ ordering.
 | **Phase 2b: Gamepad & touch** (starts after Phase 2) | #15 gamepad (S3), #16 touch controls (S3) |
 | **Phase 3: Tools & objective** | #8 grapple, #9 breaker, #10 job framework with stars and results, first job: trench (S6) |
 
+Proposed next, not filed yet: **languages and units foundation (S13)**, after #14 and before #3, so
+that the garage, HUD and job texts are translatable from the start.
+
 Not filed yet, roughly in this order: saving (S7), machine guide and tutorial (S9), hazards and
 safety rules, seeded sites (S8), replays (S10), truck loading, operator challenges.
 
-## 9. Future ideas (parked)
+## 10. Future ideas (parked)
 
 - **Career mode:** an earthmoving company with money, machine purchases and upgrades (hydraulic
   speed, bigger buckets, engine), reputation unlocking new sites. The chapter/star structure above
@@ -208,10 +266,10 @@ safety rules, seeded sites (S8), replays (S10), truck loading, operator challeng
 - **More machines:** mini excavator, long-reach excavator, wheel loader, dump truck driving.
 - **Voxel soil** behind `ISoilVolume` (overhangs, tunnels).
 - **Physics:** stability and tipping (load charts are real learning content).
-- **Localization:** at least German and English (kids should read in their own language).
+- **More languages** beyond English and German.
 - **Online leaderboards:** would need a backend; out of scope for now.
 
-## 10. Decision log
+## 11. Decision log
 
 | Date | Decision |
 |---|---|
@@ -229,3 +287,4 @@ safety rules, seeded sites (S8), replays (S10), truck loading, operator challeng
 | 2026-12-07 | **Keyboard first:** gamepad (#15) and touch (#16) go into a separate milestone, *Phase 2b*, which starts after Phase 2 (Digging). Input actions are analog-ready from #4 on. |
 | 2026-12-07 | Game states and UI screens (#14) come before the garage (#3); world and events (#17) before the soil terrain (#5). #10 became the job framework. |
 | 2026-12-07 | **Conventional Commits** for commit messages and PR titles. |
+| 2026-12-07 | **Multiple languages** (English and German first) and **metric and imperial units** as separate player settings; the simulation stays SI internally. |
