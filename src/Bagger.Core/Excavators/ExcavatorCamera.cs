@@ -24,8 +24,14 @@ public sealed class ExcavatorCamera
     /// <summary>Horizontal distance of the chase camera behind its focus, in meters.</summary>
     public const float ChaseDistance = 10.5f;
 
+    /// <summary>
+    /// Sideways offset of the chase camera toward the cab (left) side, in meters: a slightly oblique view shows the
+    /// tool beside the boom instead of hiding it behind.
+    /// </summary>
+    public const float ChaseSide = 4f;
+
     /// <summary>Height of the chase camera above its focus, in meters.</summary>
-    public const float ChaseHeight = 4.5f;
+    public const float ChaseHeight = 6f;
 
     /// <summary>Height of the chase focus above the slewing ring, in meters.</summary>
     public const float FocusHeight = 1.2f;
@@ -109,7 +115,10 @@ public sealed class ExcavatorCamera
             return new Camera(Vector3.Transform(eye, house), Vector3.Transform(eye + CabLookDirection, house), CabFieldOfView, 0.05f, 200f);
         }
 
-        var position = _focus - (ExcavatorMotion.Forward(_yaw) * ChaseDistance) + new Vector3(0, ChaseHeight, 0);
+        var position = _focus
+            - (ExcavatorMotion.Forward(_yaw) * ChaseDistance)
+            + (ExcavatorMotion.Forward(_yaw + (MathF.PI / 2)) * ChaseSide)
+            + new Vector3(0, ChaseHeight, 0);
         return new Camera(position, _lookAt, ChaseFieldOfView, 0.1f, 200f);
     }
 }

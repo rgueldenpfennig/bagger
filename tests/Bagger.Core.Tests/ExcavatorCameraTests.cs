@@ -37,7 +37,7 @@ public sealed class ExcavatorCameraTests
 
         Assert.AreEqual(CameraMode.Chase, rig.Mode);
         var focus = Vector3.Transform(new Vector3(0, ExcavatorCamera.FocusHeight, 0), excavator.Transforms[ComponentKind.UpperStructure]);
-        Assert.AreEqual(focus + new Vector3(-ExcavatorCamera.ChaseDistance, ExcavatorCamera.ChaseHeight, 0), rig.Camera.Position);
+        Assert.AreEqual(focus + new Vector3(-ExcavatorCamera.ChaseDistance, ExcavatorCamera.ChaseHeight, -ExcavatorCamera.ChaseSide), rig.Camera.Position, "Behind, above and toward the cab (−Z).");
         Assert.IsGreaterThan(rig.Camera.Target.Y, rig.Camera.Position.Y, "Looks down.");
         Assert.IsGreaterThan(0f, rig.Camera.Target.X, "Looks ahead, toward the tool.");
     }
@@ -108,8 +108,9 @@ public sealed class ExcavatorCameraTests
         }
 
         var focus = Vector3.Transform(new Vector3(0, ExcavatorCamera.FocusHeight, 0), excavator.Transforms[ComponentKind.UpperStructure]);
-        Assert.AreEqual(90 * Deg, Bearing(rig.Camera.Position, focus), 1e-3f, "Behind the house, looking where it faces (−Z).");
+        // The house faces −Z now, so "behind" is +Z and the cab side is −X.
         Assert.AreEqual(ExcavatorCamera.ChaseDistance, rig.Camera.Position.Z - focus.Z, 1e-3f);
+        Assert.AreEqual(-ExcavatorCamera.ChaseSide, rig.Camera.Position.X - focus.X, 1e-3f);
     }
 
     [TestMethod]
