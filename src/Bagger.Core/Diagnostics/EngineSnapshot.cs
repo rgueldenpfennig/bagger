@@ -1,5 +1,6 @@
 using Bagger.Core.Excavators;
 using Bagger.Core.Localization;
+using Bagger.Core.Simulation;
 using Bagger.Core.States;
 
 namespace Bagger.Core.Diagnostics;
@@ -53,4 +54,7 @@ public sealed record EngineSnapshot(
 
     /// <summary>The game's version as the main menu shows it, e.g. <c>"0.2.0"</c> or <c>"0.3.0-dev+abc1234"</c>.</summary>
     public string Version { get; init; } = BuildVersion.Unknown;
+
+    /// <summary>The last delivered game events (at most 32), oldest first; empty when the game has no world.</summary>
+    public IReadOnlyList<EventRecord> RecentEvents { get; init; } = [];
 }

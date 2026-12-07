@@ -5,6 +5,7 @@ using Bagger.Core.Graphics;
 using Bagger.Core.Input;
 using Bagger.Core.Localization;
 using Bagger.Core.Settings;
+using Bagger.Core.Simulation;
 using Bagger.Core.States;
 using Bagger.Core.Timing;
 using Bagger.Core.Ui;
@@ -107,7 +108,7 @@ public sealed class GameShell
         _presenter = new UiPresenter(Screens);
         Settings = settings ?? new PlayerSettings(Translations.FallbackLanguage, UnitSystem.Metric);
         Locale = new Localizer(Settings.Language, Settings.UnitSystem);
-        States.Transitioned += transition => Loop.IsSimulating = transition.To == GameState.Playing;
+        States.Transitioned += OnTransitioned;
         Settings.Changed += OnSettingsChanged;
     }
 
@@ -148,11 +149,18 @@ public sealed class GameShell
         Screens.Push(CreateMainMenu());
     }
 
-    /// <summary>Handles one display frame (see <see cref="GameLoop.OnFrame"/>).</summary>
+    /// <summary>
+    /// Handles one display frame (see <see cref="GameLoop.OnFrame"/>). While the simulation is stopped (menus,
+    /// pause), game events raised by the menus are delivered at the end of the frame instead of a tick.
+    /// </summary>
     public void OnFrame(double timestampMs)
     {
         _frameRate.AddFrame(timestampMs);
         Loop.OnFrame(timestampMs);
+        if (!Loop.IsSimulating)
+        {
+            _scene?.World.DeliverEvents();
+        }
     }
 
     /// <summary>
@@ -341,6 +349,7 @@ public sealed class GameShell
         Excavator = _scene?.Snapshot(),
         CameraMode = _scene?.CameraMode,
         Version = Version,
+        RecentEvents = _scene?.World.Events.GetRecent() ?? [],
     };
 
     /// <summary>A player-readable, translated description of why an excavator could not be assembled.</summary>
@@ -364,6 +373,13 @@ public sealed class GameShell
         ComponentKind.Stick => TextKeys.PartStick,
         _ => TextKeys.PartTool,
     };
+
+    // Only Playing simulates; every transition is also a game event of the scene's world.
+    private void OnTransitioned(GameStateTransition transition)
+    {
+        Loop.IsSimulating = transition.To == GameState.Playing;
+        _scene?.World.Events.Publish(new GameStateChanged(transition.From, transition.To));
+    }
 
     private void OnSettingsChanged(PlayerSettings settings)
     {
