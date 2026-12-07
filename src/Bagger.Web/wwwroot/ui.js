@@ -91,7 +91,8 @@ export function render(json) {
   for (const item of model.items) {
     const focused = item.id === model.focusedItem;
     const { node, focusNode } = item.kind === 'OptionGroup' ? optionGroup(item, focused)
-      : item.kind === 'Text' ? text(item) : button(item, focused);
+      : item.kind === 'Text' ? text(item)
+      : item.kind === 'Note' ? note(item) : button(item, focused);
     items.append(node);
     if (focused) {
       focusTarget = focusNode;
@@ -121,6 +122,16 @@ function text(item) {
   const node = element('p', {
     class: 'screen-text',
     role: 'alert',
+    'data-testid': `item-${model.id}-${item.id}`,
+  });
+  node.textContent = item.label;
+  return { node, focusNode: null };
+}
+
+// Unobtrusive read-only text (e.g. the version). Never focused, not announced.
+function note(item) {
+  const node = element('p', {
+    class: 'screen-note',
     'data-testid': `item-${model.id}-${item.id}`,
   });
   node.textContent = item.label;
