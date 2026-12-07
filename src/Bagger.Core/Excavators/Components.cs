@@ -48,7 +48,8 @@ public interface IExcavatorComponent
 /// <param name="Id">Stable identifier.</param>
 /// <param name="NameKey">Translation key of the display name.</param>
 /// <param name="SlewingRingHeight">Height of the slewing ring's top above the ground (local origin) in meters.</param>
-public abstract record Undercarriage(string Id, string NameKey, float SlewingRingHeight) : IExcavatorComponent
+/// <param name="SwingMotion">How fast the slewing ring turns the house.</param>
+public abstract record Undercarriage(string Id, string NameKey, float SlewingRingHeight, JointMotion SwingMotion) : IExcavatorComponent
 {
     /// <inheritdoc />
     public ComponentKind Kind => ComponentKind.Undercarriage;
@@ -60,7 +61,7 @@ public abstract record Undercarriage(string Id, string NameKey, float SlewingRin
     public MountPoint SlewingRing => new(
         MountPointNames.SlewingRing,
         new Vector3(0, SlewingRingHeight, 0),
-        JointDefinition.Unlimited(JointKind.Swing, Vector3.UnitY));
+        JointDefinition.Unlimited(JointKind.Swing, Vector3.UnitY, motion: SwingMotion));
 
     /// <inheritdoc />
     public IReadOnlyList<MountPoint> MountPoints => [SlewingRing];
@@ -77,6 +78,8 @@ public abstract record Undercarriage(string Id, string NameKey, float SlewingRin
 /// <param name="ShoeWidth">Width of the track shoes in meters.</param>
 /// <param name="TrackHeight">Height of the tracks in meters.</param>
 /// <param name="SlewingRingHeight">Height of the slewing ring's top in meters.</param>
+/// <param name="SwingMotion">How fast the slewing ring turns the house.</param>
+/// <param name="Drive">Skid-steering drive: speeds and turn rate.</param>
 public sealed record TrackedUndercarriage(
     string Id,
     string NameKey,
@@ -84,7 +87,9 @@ public sealed record TrackedUndercarriage(
     float TrackGauge,
     float ShoeWidth,
     float TrackHeight,
-    float SlewingRingHeight) : Undercarriage(Id, NameKey, SlewingRingHeight)
+    float SlewingRingHeight,
+    JointMotion SwingMotion,
+    TrackDrive Drive) : Undercarriage(Id, NameKey, SlewingRingHeight, SwingMotion)
 {
     /// <summary>Overall width from the outer edge of one track to the other.</summary>
     public float OverallWidth => TrackGauge + ShoeWidth;
@@ -104,6 +109,8 @@ public sealed record TrackedUndercarriage(
 /// <param name="WheelWidth">Tire width in meters.</param>
 /// <param name="ChassisLength">Length of the chassis frame in meters.</param>
 /// <param name="SlewingRingHeight">Height of the slewing ring's top in meters.</param>
+/// <param name="SwingMotion">How fast the slewing ring turns the house.</param>
+/// <param name="Drive">Car-like drive: speeds and steering.</param>
 public sealed record WheeledUndercarriage(
     string Id,
     string NameKey,
@@ -112,7 +119,9 @@ public sealed record WheeledUndercarriage(
     float WheelRadius,
     float WheelWidth,
     float ChassisLength,
-    float SlewingRingHeight) : Undercarriage(Id, NameKey, SlewingRingHeight)
+    float SlewingRingHeight,
+    JointMotion SwingMotion,
+    WheelDrive Drive) : Undercarriage(Id, NameKey, SlewingRingHeight, SwingMotion)
 {
     /// <summary>Number of wheels (two axles).</summary>
     public const int WheelCount = 4;
@@ -181,6 +190,9 @@ public sealed record UpperStructure(
     public BoundingBox Bounds => new(
         new Vector3(-TailRadius, 0, -Width / 2),
         new Vector3(FrontLength, DeckHeight + CabHeight, Width / 2));
+
+    /// <summary>The operator's eyes, seated in the cab, in the house frame (used by the cab camera).</summary>
+    public Vector3 OperatorEye => new(FrontLength - (CabLength * 0.45f), DeckHeight + (CabHeight * 0.75f), (-Width / 2) + (CabWidth / 2));
 
     /// <summary>Where the boom attaches.</summary>
     public MountPoint BoomMount => new(MountPointNames.BoomPin, BoomPin, BoomJoint);

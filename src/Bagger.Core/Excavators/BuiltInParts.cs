@@ -15,6 +15,9 @@ public static class BuiltInParts
 
     private const float Degrees = MathF.PI / 180f;
 
+    // The slewing ring of both undercarriages: 45°/s, reached in a third of a second.
+    private static readonly JointMotion Swing = new(45 * Degrees, 135 * Degrees);
+
     /// <summary>Crawler tracks: 3.9 m long, 2.5 m track gauge, 0.6 m shoes.</summary>
     public static TrackedUndercarriage Tracked { get; } = new(
         Id: "tracked",
@@ -23,7 +26,9 @@ public static class BuiltInParts
         TrackGauge: 2.5f,
         ShoeWidth: 0.6f,
         TrackHeight: 0.85f,
-        SlewingRingHeight: 0.95f);
+        SlewingRingHeight: 0.95f,
+        SwingMotion: Swing,
+        Drive: new TrackDrive(MaxSpeed: 3f, Acceleration: 2.5f, Braking: 4f, MaxTurnRate: 45 * Degrees, TurnAcceleration: 120 * Degrees));
 
     /// <summary>Wheeled chassis: 2.6 m wheelbase, four wheels.</summary>
     public static WheeledUndercarriage Wheeled { get; } = new(
@@ -34,7 +39,9 @@ public static class BuiltInParts
         WheelRadius: 0.55f,
         WheelWidth: 0.5f,
         ChassisLength: 3.6f,
-        SlewingRingHeight: 1.3f);
+        SlewingRingHeight: 1.3f,
+        SwingMotion: Swing,
+        Drive: new WheelDrive(MaxSpeed: 8f, Acceleration: 3f, Braking: 4f, MaxSteeringAngle: 35 * Degrees, SteeringRate: 70 * Degrees));
 
     /// <summary>House with the cab on the left front and the counterweight at the rear.</summary>
     public static UpperStructure House { get; } = new(
@@ -50,7 +57,7 @@ public static class BuiltInParts
         CabWidth: 0.8f,
         CabHeight: 1.65f,
         BoomPin: new Vector3(0.75f, 1.05f, 0),
-        BoomJoint: JointDefinition.Limited(JointKind.Boom, Vector3.UnitZ, -45 * Degrees, 60 * Degrees, 20 * Degrees),
+        BoomJoint: JointDefinition.Limited(JointKind.Boom, Vector3.UnitZ, -45 * Degrees, 60 * Degrees, 20 * Degrees, new JointMotion(40 * Degrees, 250 * Degrees)),
         BoomCylinderBase: new Vector3(1.0f, 0.05f, 0.36f));
 
     /// <summary>Banana boom, 5.2 m pin to pin.</summary>
@@ -63,7 +70,7 @@ public static class BuiltInParts
         FootHeight: 0.5f,
         KneeHeight: 0.7f,
         TipHeight: 0.45f,
-        StickJoint: JointDefinition.Limited(JointKind.Stick, Vector3.UnitZ, -155 * Degrees, -35 * Degrees, -115 * Degrees),
+        StickJoint: JointDefinition.Limited(JointKind.Stick, Vector3.UnitZ, -155 * Degrees, -35 * Degrees, -115 * Degrees, new JointMotion(45 * Degrees, 250 * Degrees)),
         BoomCylinderRodPin: new Vector3(2.9f, 0.25f, 0.36f),
         BoomCylinder: new CylinderSpec(RetractedLength: 2.14f, ExtendedLength: 3.79f, BarrelRadius: 0.09f, RodRadius: 0.05f),
         StickCylinderBase: new Vector3(2.4f, 1.2f, 0),
@@ -81,7 +88,7 @@ public static class BuiltInParts
         ToolCylinderBase: new Vector3(0.3f, 0.5f, 0),
         ToolLinkPin: new Vector3(0.42f * MathF.Cos(130 * Degrees), 0.42f * MathF.Sin(130 * Degrees), 0),
         ToolCylinder: new CylinderSpec(RetractedLength: 1.91f, ExtendedLength: 2.8f, BarrelRadius: 0.075f, RodRadius: 0.045f),
-        ToolJoint: JointDefinition.Limited(JointKind.Tool, Vector3.UnitZ, -140 * Degrees, 35 * Degrees, -75 * Degrees),
+        ToolJoint: JointDefinition.Limited(JointKind.Tool, Vector3.UnitZ, -140 * Degrees, 35 * Degrees, -75 * Degrees, new JointMotion(60 * Degrees, 350 * Degrees)),
         CouplerClass: CouplerClass);
 
     /// <summary>Digging bucket: 1.0 m wide, five teeth, 0.7 m³.</summary>
