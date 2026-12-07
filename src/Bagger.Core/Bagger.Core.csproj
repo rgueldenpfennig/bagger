@@ -10,4 +10,14 @@
     <InternalsVisibleTo Include="Bagger.Core.Tests" />
   </ItemGroup>
 
+  <!--
+    Translation tables, one per language (Localization/Translations/<code>.json). Adding a file adds a
+    language; Translations discovers them by resource name.
+  -->
+  <ItemGroup>
+    <None Remove="Localization/Translations/*.json" />
+    <EmbeddedResource Include="Localization/Translations/*.json"
+                      LogicalName="Bagger.Core.Localization.Translations.%(Filename).json" />
+  </ItemGroup>
+
 </Project>
