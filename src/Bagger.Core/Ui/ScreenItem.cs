@@ -8,6 +8,9 @@ public enum ScreenItemKind
 
     /// <summary>A choice of one option out of several (<see cref="OptionGroupItem"/>).</summary>
     OptionGroup,
+
+    /// <summary>Read-only text such as an error message (<see cref="TextItem"/>).</summary>
+    Text,
 }
 
 /// <summary>An interactive entry on a <see cref="Screen"/>.</summary>
@@ -151,4 +154,18 @@ public sealed class OptionGroupItem : ScreenItem
         var target = Selected + delta;
         return target >= 0 && target < Options.Count && Select(target);
     }
+}
+
+/// <summary>
+/// Read-only text on a screen, e.g. an error message. It is never focused or activated; screen readers
+/// announce it when it appears.
+/// </summary>
+/// <param name="id">Identifier, unique within its screen.</param>
+/// <param name="text">Text shown to the player.</param>
+public sealed class TextItem(string id, string text) : ScreenItem(id, text, enabled: false)
+{
+    /// <inheritdoc />
+    public override ScreenItemKind Kind => ScreenItemKind.Text;
+
+    internal override bool Activate(int option) => false;
 }

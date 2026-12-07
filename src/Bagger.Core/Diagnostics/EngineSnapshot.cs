@@ -40,4 +40,10 @@ public sealed record EngineSnapshot(
 
     /// <summary>The unit system quantities are shown in.</summary>
     public UnitSystem UnitSystem { get; init; }
+
+    /// <summary>Whether the garage menu is open (also while another screen covers it).</summary>
+    public bool MenuOpen { get; init; }
+
+    /// <summary>The excavator, or null when the game has none.</summary>
+    public ExcavatorSnapshot? Excavator { get; init; }
 }

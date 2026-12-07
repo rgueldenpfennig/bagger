@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Bagger.Core.Diagnostics;
+using Bagger.Core.Excavators;
 using Bagger.Core.Graphics;
 using Bagger.Core.Localization;
 using Bagger.Core.Settings;
@@ -12,7 +13,7 @@ namespace Bagger.Core;
 /// <summary>
 /// The application around the simulation: owns the <see cref="GameLoop"/>, the
 /// <see cref="GameStateMachine"/> and the <see cref="ScreenStack"/>, routes keyboard input either to the
-/// open screen or to the game, and defines the main-menu, pause and settings screens. All their texts
+/// open screen or to the game, and defines the main-menu, pause, settings and garage screens. All their texts
 /// come from the translation tables of the current <see cref="PlayerSettings"/>; when a setting changes,
 /// every open screen is rebuilt in the new language. Host-independent; the web host only forwards
 /// browser events here.
@@ -49,6 +50,24 @@ public sealed class GameShell
     /// <summary>Settings item that closes the settings screen.</summary>
     public const string BackItemId = "back";
 
+    /// <summary>Screen id of the garage, where the player configures and respawns the excavator.</summary>
+    public const string GarageScreenId = "garage";
+
+    /// <summary>Garage item choosing the undercarriage.</summary>
+    public const string UndercarriageItemId = "undercarriage";
+
+    /// <summary>Garage item choosing the tool.</summary>
+    public const string ToolItemId = "tool";
+
+    /// <summary>Garage item that respawns the excavator with the selection.</summary>
+    public const string RespawnItemId = "respawn";
+
+    /// <summary>Garage text item that explains why a respawn failed.</summary>
+    public const string ErrorItemId = "error";
+
+    /// <summary>Key that opens and closes the garage while playing.</summary>
+    public const string GarageKey = "KeyM";
+
     /// <summary>Key that pauses while playing, in addition to <c>Escape</c>.</summary>
     public const string PauseKey = "KeyP";
 
@@ -60,16 +79,25 @@ public sealed class GameShell
     private readonly FrameRateCounter _frameRate = new();
     private static readonly UnitSystem[] UnitSystemChoices = [UnitSystem.Metric, UnitSystem.Imperial];
 
+    private readonly GameScene? _scene;
     private string _lastFrameRateText = string.Empty;
     private PageText? _lastPageText;
+
+    // The garage's pending choice (catalog indices) and the errors of the last failed respawn; kept here so
+    // the screen survives a rebuild in another language.
+    private int _garageUndercarriage;
+    private int _garageTool;
+    private IReadOnlyList<DefinitionError> _garageErrors = [];
 
     /// <summary>Creates a shell in <see cref="GameState.Boot"/>; call <see cref="Start"/> to show the main menu.</summary>
     /// <param name="game">The game the loop drives.</param>
     /// <param name="graphics">Where the game renders.</param>
     /// <param name="timestep">Simulation step; defaults to 60 Hz.</param>
     /// <param name="settings">The player's settings; defaults to English and metric.</param>
-    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null)
+    /// <param name="scene">The excavator scene the garage configures (usually <paramref name="game"/>); without it there is no garage.</param>
+    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null)
     {
+        _scene = scene;
         Loop = new GameLoop(game, graphics, timestep) { IsSimulating = false };
         _presenter = new UiPresenter(Screens);
         Settings = settings ?? new PlayerSettings(Translations.FallbackLanguage, UnitSystem.Metric);
@@ -96,6 +124,12 @@ public sealed class GameShell
     /// <summary>Whether the frame-rate readout is shown; toggled with <see cref="FrameRateKey"/>.</summary>
     public bool ShowFrameRate { get; private set; }
 
+    /// <summary>True while the garage is open, also when another screen (e.g. pause) covers it.</summary>
+    public bool IsGarageOpen => Screens.Screens.Any(screen => screen.Id == GarageScreenId);
+
+    /// <summary>True when the garage can be opened: there is a scene, the game is playing and no screen is open.</summary>
+    public bool CanOpenGarage => _scene is not null && States.Current == GameState.Playing && !Screens.IsModalOpen;
+
     /// <summary>Leaves <see cref="GameState.Boot"/> and opens the main menu.</summary>
     public void Start()
     {
@@ -112,8 +146,9 @@ public sealed class GameShell
 
     /// <summary>
     /// Handles a key event (<c>KeyboardEvent.code</c>). <see cref="FrameRateKey"/> toggles the frame-rate
-    /// readout in every state. While a modal screen is open, keys navigate it and never reach the game.
-    /// While playing, <c>Escape</c> and <c>KeyP</c> pause; other keys go to the game.
+    /// readout in every state. While a modal screen is open, keys navigate it and never reach the game
+    /// (<see cref="GarageKey"/> also closes the garage). While playing, <c>Escape</c> and <c>KeyP</c> pause,
+    /// <see cref="GarageKey"/> opens the garage, and other keys go to the game.
     /// </summary>
     /// <returns>
     /// True when the shell consumed the key (screen navigation, pause, frame-rate toggle), so the host should
@@ -154,6 +189,16 @@ public sealed class GameShell
 
         if (Screens.IsModalOpen)
         {
+            if (code == GarageKey && Screens.Top?.Id == GarageScreenId)
+            {
+                if (!isRepeat)
+                {
+                    Screens.Pop();
+                }
+
+                return true;
+            }
+
             if (!ScreenKeyMap.TryMap(code, shift, out var command))
             {
                 return false;
@@ -177,8 +222,39 @@ public sealed class GameShell
             return true;
         }
 
+        if (code == GarageKey && CanOpenGarage)
+        {
+            if (!isRepeat)
+            {
+                OpenGarage();
+            }
+
+            return true;
+        }
+
         Loop.OnKey(code, isDown: true);
         return false;
+    }
+
+    /// <summary>
+    /// Opens the garage with the current configuration preselected (the corner button and <see cref="GarageKey"/>).
+    /// Held game keys are released. Returns false when the garage cannot open (see <see cref="CanOpenGarage"/>).
+    /// </summary>
+    public bool OpenGarage()
+    {
+        if (!CanOpenGarage)
+        {
+            return false;
+        }
+
+        var scene = _scene!;
+        var selection = scene.Selection;
+        _garageUndercarriage = IndexOfPart(scene.Catalog.Undercarriages, selection.UndercarriageId);
+        _garageTool = IndexOfPart(scene.Catalog.Tools, selection.ToolId);
+        _garageErrors = [];
+        Loop.ReleaseKeys();
+        Screens.Push(CreateGarageScreen());
+        return true;
     }
 
     /// <summary>
@@ -227,7 +303,7 @@ public sealed class GameShell
     /// </summary>
     public bool TryTakePageUpdate([NotNullWhen(true)] out PageText? page)
     {
-        var current = new PageText(Locale.Language, Locale.Text[TextKeys.CanvasLabel]);
+        var current = new PageText(Locale.Language, Locale.Text[TextKeys.CanvasLabel], Locale.Text[TextKeys.GarageButton], CanOpenGarage);
         if (current == _lastPageText)
         {
             page = null;
@@ -249,6 +325,30 @@ public sealed class GameShell
         FramesPerSecond = _frameRate.FramesPerSecond,
         Language = Settings.Language,
         UnitSystem = Settings.UnitSystem,
+        MenuOpen = IsGarageOpen,
+        Excavator = _scene?.Snapshot(),
+    };
+
+    /// <summary>A player-readable, translated description of why an excavator could not be assembled.</summary>
+    public static string DescribeError(DefinitionError error, Translations text)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(text);
+        return error.Problem switch
+        {
+            DefinitionProblem.MissingComponent => text.Format(TextKeys.GarageErrorMissing, ("component", text[ComponentNameKey(error.Component)])),
+            DefinitionProblem.CouplerMismatch => text.Format(TextKeys.GarageErrorCoupler, ("tool", error.PartNameKey is { } key ? text[key] : error.PartId ?? string.Empty)),
+            _ => text.Format(TextKeys.GarageErrorUnknownPart, ("part", error.PartId ?? string.Empty)),
+        };
+    }
+
+    private static string ComponentNameKey(ComponentKind kind) => kind switch
+    {
+        ComponentKind.Undercarriage => TextKeys.PartUndercarriage,
+        ComponentKind.UpperStructure => TextKeys.PartUpperStructure,
+        ComponentKind.Boom => TextKeys.PartBoom,
+        ComponentKind.Stick => TextKeys.PartStick,
+        _ => TextKeys.PartTool,
     };
 
     private void OnSettingsChanged(PlayerSettings settings)
@@ -263,6 +363,7 @@ public sealed class GameShell
         MainMenuScreenId => CreateMainMenu(),
         PauseScreenId => CreatePauseScreen(),
         SettingsScreenId => CreateSettingsScreen(),
+        GarageScreenId => CreateGarageScreen(),
         _ => screen,
     };
 
@@ -285,12 +386,56 @@ public sealed class GameShell
         Screens.Pop();
     }
 
+    // Closes every screen, e.g. a garage under the pause screen.
     private void ReturnToMainMenu()
     {
         States.TransitionTo(GameState.MainMenu);
-        Screens.Pop();
+        while (Screens.Count > 0)
+        {
+            Screens.Pop();
+        }
+
         Screens.Push(CreateMainMenu());
     }
+
+    private void Respawn()
+    {
+        var scene = _scene!;
+        var selection = new ExcavatorSelection(scene.Catalog.Undercarriages[_garageUndercarriage].Id, scene.Catalog.Tools[_garageTool].Id);
+        if (scene.TryRespawn(selection, out var errors))
+        {
+            _garageErrors = [];
+            Screens.Pop();
+            return;
+        }
+
+        _garageErrors = errors;
+        RebuildGarage();
+    }
+
+    private void SelectGarageUndercarriage(int index)
+    {
+        _garageUndercarriage = index;
+        ClearGarageErrors();
+    }
+
+    private void SelectGarageTool(int index)
+    {
+        _garageTool = index;
+        ClearGarageErrors();
+    }
+
+    // An error explains the last respawn; once the selection changes it no longer applies.
+    private void ClearGarageErrors()
+    {
+        if (_garageErrors.Count > 0)
+        {
+            _garageErrors = [];
+            RebuildGarage();
+        }
+    }
+
+    private void RebuildGarage() => Screens.ReplaceAll(screen => screen.Id == GarageScreenId ? CreateGarageScreen() : screen);
 
     private void OpenSettings() => Screens.Push(CreateSettingsScreen());
 
@@ -340,6 +485,50 @@ public sealed class GameShell
             ]);
     }
 
+    // Undercarriage and tool choices come from the catalog; tools show their capacity in the chosen units.
+    private Screen CreateGarageScreen()
+    {
+        var catalog = _scene!.Catalog;
+        var text = Locale.Text;
+        var items = new List<ScreenItem>
+        {
+            new OptionGroupItem(
+                UndercarriageItemId,
+                text[TextKeys.GarageUndercarriage],
+                [.. catalog.Undercarriages.Select(part => text[part.NameKey])],
+                selected: _garageUndercarriage,
+                onChanged: SelectGarageUndercarriage),
+            new OptionGroupItem(
+                ToolItemId,
+                text[TextKeys.GarageTool],
+                [.. catalog.Tools.Select(tool => text.Format(TextKeys.GarageToolOption, ("name", text[tool.NameKey]), ("capacity", Locale.Units.Volume(tool.Capacity))))],
+                selected: _garageTool,
+                onChanged: SelectGarageTool),
+        };
+        if (_garageErrors.Count > 0)
+        {
+            items.Add(new TextItem(ErrorItemId, string.Join(" ", _garageErrors.Select(error => DescribeError(error, text)))));
+        }
+
+        items.Add(new ButtonItem(RespawnItemId, text[TextKeys.GarageRespawn], Respawn));
+        items.Add(new ButtonItem(BackItemId, text[TextKeys.Back], () => Screens.Pop()));
+        return new(GarageScreenId, text[TextKeys.GarageTitle], items);
+    }
+
+    private static int IndexOfPart<T>(IReadOnlyList<T> parts, string id)
+        where T : IExcavatorComponent
+    {
+        for (var i = 0; i < parts.Count; i++)
+        {
+            if (parts[i].Id == id)
+            {
+                return i;
+            }
+        }
+
+        throw new InvalidOperationException($"Part '{id}' is not in the catalog.");
+    }
+
     private static int IndexOf(IReadOnlyList<string> values, string value)
     {
         for (var i = 0; i < values.Count; i++)
@@ -354,7 +543,9 @@ public sealed class GameShell
     }
 }
 
-/// <summary>Document-level texts outside the screens.</summary>
+/// <summary>Document-level texts and controls outside the screens.</summary>
 /// <param name="Language">Language code for the page's <c>lang</c> attribute.</param>
 /// <param name="CanvasLabel">Accessible name of the game canvas.</param>
-public sealed record PageText(string Language, string CanvasLabel);
+/// <param name="GarageButtonLabel">Text of the corner button that opens the garage.</param>
+/// <param name="ShowGarageButton">Whether that button is shown (only while the garage can open).</param>
+public sealed record PageText(string Language, string CanvasLabel, string GarageButtonLabel, bool ShowGarageButton);
