@@ -34,6 +34,12 @@ public sealed class GameLoop
     public long Frame { get; private set; }
 
     /// <summary>
+    /// Whether frames advance the simulation. While false, no <see cref="IGame.Update"/> runs and the time
+    /// that passes is discarded (so resuming does not catch up), but every frame is still rendered.
+    /// </summary>
+    public bool IsSimulating { get; set; } = true;
+
+    /// <summary>
     /// Handles one display frame. <paramref name="timestampMs"/> is a monotonic timestamp in milliseconds
     /// (e.g. the <c>requestAnimationFrame</c> timestamp).
     /// </summary>
@@ -42,7 +48,7 @@ public sealed class GameLoop
         var elapsedSeconds = _lastTimestampMs is { } last ? (timestampMs - last) / 1000.0 : 0;
         _lastTimestampMs = timestampMs;
 
-        var steps = _timestep.Advance(elapsedSeconds);
+        var steps = IsSimulating ? _timestep.Advance(elapsedSeconds) : 0;
         for (var i = 0; i < steps; i++)
         {
             _game.Update(new GameTime(Tick, _timestep.StepSeconds), _input.Consume());
@@ -66,8 +72,8 @@ public sealed class GameLoop
         }
     }
 
-    /// <summary>Releases all held keys, e.g. when the page loses focus.</summary>
-    public void OnBlur() => _input.Clear();
+    /// <summary>Releases all held keys, e.g. when the page loses focus or a menu opens.</summary>
+    public void ReleaseKeys() => _input.Clear();
 
     /// <summary>Captures diagnostic state for tests and debugging.</summary>
     public EngineSnapshot Snapshot()

@@ -25,3 +25,99 @@ canvas {
 #status:empty {
   display: none;
 }
+
+/*
+ * Screen overlay (ui.js). Sized for touch: every interactive element is at least 44 × 44 CSS px, and the
+ * layout fits a 640 × 360 landscape phone (scrolling inside the panel if a screen ever gets taller).
+ */
+.ui-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  background: rgb(0 0 0 / 0.45);
+}
+
+.ui-overlay[hidden] {
+  display: none;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  width: min(24rem, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: clamp(0.75rem, 4vmin, 2rem);
+  border-radius: 0.75rem;
+  background: rgb(28 28 28 / 0.92);
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.5);
+  text-align: center;
+  outline: none;
+}
+
+.screen h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 8vmin, 3rem);
+  line-height: 1.1;
+  color: #f2a03d;
+}
+
+.screen-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.screen-button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  background: #454545;
+  color: #fff;
+  font: inherit;
+  font-size: 1.125rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.screen-button:hover:not(:disabled) {
+  background: #5a5a5a;
+}
+
+.screen-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* The focus C# tracks is always visible, whatever input device moved it. */
+.screen-button[data-focused='true'],
+.screen-options[data-focused='true'] [aria-checked='true'],
+.screen-button:focus-visible {
+  border-color: #f2a03d;
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.screen-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.screen-options-label {
+  flex-basis: 100%;
+}
+
+.screen-options [aria-checked='true'] {
+  background: #8a5a1c;
+}

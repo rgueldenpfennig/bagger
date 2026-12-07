@@ -1,3 +1,5 @@
+using Bagger.Core.States;
+
 namespace Bagger.Core.Diagnostics;
 
 /// <summary>Read-only engine state, exposed to browser tests via <c>window.bagger.getState()</c>.</summary>
@@ -15,4 +17,14 @@ public sealed record EngineSnapshot(
     int Height,
     IReadOnlyList<string> HeldKeys,
     int DrawCalls,
-    int Triangles);
+    int Triangles)
+{
+    /// <summary>Current top-level game state.</summary>
+    public GameState GameState { get; init; }
+
+    /// <summary>Ids of the open screens, bottom to top.</summary>
+    public IReadOnlyList<string> Screens { get; init; } = [];
+
+    /// <summary>Id of the focused item on the top screen, or null when no screen (or no enabled item) is open.</summary>
+    public string? FocusedItem { get; init; }
+}

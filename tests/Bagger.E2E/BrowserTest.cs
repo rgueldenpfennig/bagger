@@ -65,11 +65,19 @@ public abstract class BrowserTest
         }
     }
 
-    /// <summary>Opens the game and waits until the .NET runtime has started the game loop.</summary>
-    protected async Task OpenGameAsync()
+    /// <summary>Opens the app and waits until the .NET runtime has started and shows the main menu.</summary>
+    protected async Task OpenMainMenuAsync()
     {
         await Page.GotoAsync("./");
         await Page.Locator("body[data-ready='true']").WaitForAsync(new LocatorWaitForOptions { Timeout = 60_000 });
+    }
+
+    /// <summary>Opens the app and starts free play from the main menu, so the simulation is running.</summary>
+    protected async Task OpenGameAsync()
+    {
+        await OpenMainMenuAsync();
+        await Page.GetByTestId("item-main-menu-free-play").ClickAsync();
+        await WaitForStateAsync(s => s.GameState == "Playing");
     }
 
     /// <summary>Reads the engine state via <c>window.bagger.getState()</c>.</summary>
@@ -148,8 +156,12 @@ public sealed record EngineState(
     int Height,
     IReadOnlyList<string> HeldKeys,
     int DrawCalls,
-    int Triangles)
+    int Triangles,
+    string GameState,
+    IReadOnlyList<string> Screens,
+    string? FocusedItem)
 {
     public override string ToString() =>
-        $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles}";
+        $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
+        $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem}";
 }
