@@ -175,12 +175,14 @@ public sealed record EngineState(
     bool MenuOpen,
     ExcavatorState? Excavator,
     string? CameraMode,
-    string Version)
+    string Version,
+    IReadOnlyList<EventState> RecentEvents)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
-        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version}";
+        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} " +
+        $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}]";
 }
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.ExcavatorSnapshot.</summary>
@@ -194,6 +196,9 @@ public sealed record ExcavatorState(
     int SpawnCount,
     float Speed,
     PointState Velocity);
+
+/// <summary>Mirror of Bagger.Core.Simulation.EventRecord: a delivered game event.</summary>
+public sealed record EventState(long Tick, string Type);
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.Point3.</summary>
 public sealed record PointState(float X, float Y, float Z);
