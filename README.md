@@ -61,6 +61,18 @@ human) implements each issue on its own branch and opens a pull request; the mai
 merges it. CI (`.github/workflows/ci.yml`) builds, checks formatting, enforces coverage on the core
 library, runs the browser tests, and uploads a playable build as an artifact.
 
+## Releases
+
+Every merge to `main` that changes the game (`src/**`, `global.json`, `Directory.Build.props`,
+`Directory.Packages.props`) and passes CI becomes a numbered release: a `vX.Y.Z` tag and a GitHub
+Release with notes and `bagger-web-vX.Y.Z.zip` (the tested, published `wwwroot`). The main menu shows
+the version. The version is calculated from the
+[Conventional Commits](https://www.conventionalcommits.org) since the last release, and **every commit
+counts**, not just the pull request title: one `feat` gives a new minor version, anything else a patch,
+and a breaking change (`feat!:`, `BREAKING CHANGE:`) a minor version before 1.0 and a major one after.
+Builds that are not releases show `<next>-dev+<commit>` (`0.0.0-dev+<commit>` locally). Details:
+[AGENTS.md](AGENTS.md#releases).
+
 Agent and contributor instructions: [AGENTS.md](AGENTS.md).
 Where the game is heading: [docs/game-design.md](docs/game-design.md).
 
@@ -72,6 +84,6 @@ Where the game is heading: [docs/game-design.md](docs/game-design.md).
 | `src/Bagger.Web`         | WebAssembly host: JS interop, WebGL2, HTML page             |
 | `tests/Bagger.Core.Tests`| MSTest unit tests                                           |
 | `tests/Bagger.E2E`       | Playwright browser tests against the published app          |
-| `eng/`                   | Build/CI helper scripts                                     |
+| `eng/`                   | Build/CI helper scripts (coverage gate, next version)       |
 | `docs/`                  | Game design concept (vision, gameplay loop, roadmap)        |
 | `.claude/skills/`        | Agent skills for this project                               |
