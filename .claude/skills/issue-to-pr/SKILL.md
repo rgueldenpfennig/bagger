@@ -69,8 +69,9 @@ Also update any docs the change affects (`AGENTS.md`, `README.md`, skills).
 ## 5. Open the PR
 
 - Base `main`, title in Conventional Commits format with the issue number, e.g.
-  `feat(render): add orbit camera (#7)`. A squash merge uses the PR title as the commit subject on
-  `main`, so it must follow the same rules.
+  `feat(render): add orbit camera (#7)`. No merge strategy is assumed: PRs are usually merged with
+  their full history, so **every commit** on the branch reaches `main` and counts for the release
+  version (see "Releases" in `AGENTS.md`); the title follows the same rules in case of a squash merge.
 - Fill every section of `.github/pull_request_template.md`; include `Closes #<N>`.
 - If `gh pr` is unavailable, use the REST API:
   `gh api repos/{owner}/{repo}/pulls -f title=... -f head=<branch> -f base=main -F body=@body.md`.

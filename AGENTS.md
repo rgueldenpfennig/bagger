@@ -36,7 +36,7 @@ Planning metadata on GitHub:
 | Unit tests         | MSTest (`MSTest.Sdk`, Microsoft.Testing.Platform)                         |
 | Browser tests      | Microsoft.Playwright (.NET) + MSTest, headless Chromium                   |
 | Coverage           | Microsoft.Testing.Extensions.CodeCoverage + `eng/check-coverage.cs` gate  |
-| CI                 | GitHub Actions (`.github/workflows/ci.yml`)                               |
+| CI and releases    | GitHub Actions (`.github/workflows/ci.yml`), `eng/next-version.cs`        |
 | Packages           | Central package management (`Directory.Packages.props`)                   |
 
 ## Repository layout
@@ -48,13 +48,14 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          plain data) and ControlInput (per-step analog axes in [−1, 1]); game code reads actions only
   Graphics/              IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh, Camera, GlProjection,
                          SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
-  Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests; FrameRateCounter (F3 readout)
+  Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests; FrameRateCounter (F3 readout);
+                         BuildVersion (the version players see)
   Localization/          Translations (embedded tables Translations/<lang>.json) + TextKeys, NumberFormatter,
                          UnitFormatter (SI → metric/imperial), UnitConversion, LocaleDefaults, Localizer
   Settings/              PlayerSettings (language, unit system), SettingsStore (JSON via IKeyValueStore)
   States/                GameStateMachine (Boot → MainMenu → Playing ⇄ Paused) with observable transitions
-  Ui/                    Screen system: ScreenStack, Screen + items, NavigationCommand, ScreenKeyMap,
-                         ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
+  Ui/                    Screen system: ScreenStack, Screen + items (button, option group, text, note),
+                         NavigationCommand, ScreenKeyMap, ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
   Excavators/            Modular excavator: components as data (records with mount points and joints),
                          ExcavatorDefinition (validated assembly), BuiltInParts, PartsCatalog,
                          ExcavatorKinematics (forward kinematics), Excavator (pose, joints, motion, tool change),
@@ -71,7 +72,8 @@ src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport])
                          storage.js wraps localStorage)
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
-eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`)
+eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`): coverage
+                         gate (check-coverage.cs), release version and notes (next-version.cs)
 docs/game-design.md      Game vision, gameplay loop and planned systems (direction, not requirements)
 .claude/skills/          Project-specific agent skills (see "Skills" below)
 ```
@@ -117,6 +119,8 @@ dotnet test --project tests/Bagger.Core.Tests  # unit tests only (fast)
 dotnet test --project tests/Bagger.E2E         # browser tests only
 dotnet run --project src/Bagger.Web            # play locally at http://localhost:5080
 dotnet format --verify-no-changes              # style check (CI-equivalent formatting)
+dotnet run eng/next-version.cs                 # the version main would be released as now
+dotnet run eng/next-version.cs -- --self-test  # check the version calculation (CI runs it)
 ```
 
 Coverage (the same gate CI enforces: ≥95 % line, ≥90 % branch on Bagger.Core):
@@ -176,9 +180,41 @@ set `BAGGER_E2E_CHROMIUM_PATH` (cloud: `/opt/pw-browsers/chromium`).
    - Example: `feat(render): add instanced mesh batch (#2)`.
 
    PR titles follow the same Conventional Commits format, e.g. `feat(input): add gamepad support (#15)`.
+   No merge strategy is assumed: PRs are usually merged with their full history (merge commits; rebase
+   merges also work), so **every commit's type counts for the release version** (see Releases), not
+   only the PR title. Choose each type honestly: a `feat` commit makes the next release a minor one.
 5. Run the full Definition of Done locally before pushing.
 6. Open a PR to `main` using `.github/pull_request_template.md`. Never merge yourself; the maintainer
    reviews and merges. Address review comments with new commits (no force-push after review starts).
+
+## Releases
+
+Releases are automatic; agents never tag or release by hand.
+
+- **When:** CI on a push to `main` (or a manual *Run workflow* on `main`) releases when the push has
+  commits since the last `v*` tag and game files changed since that tag: `src/**`, `global.json`,
+  `Directory.Build.props`, `Directory.Packages.props`. Changes only to tests, docs, `site/`, `.claude/`
+  or `.github/` do not release; they ride along in the next release. A manual run always releases
+  (if there are new commits).
+- **Version (SemVer):** `eng/next-version.cs` reads the subjects (and `BREAKING CHANGE:` footers) of all
+  **non-merge** commits since the last `v*` tag. The largest bump wins: `feat` → minor; `fix`, `perf`,
+  any other type and non-conventional subjects → patch; breaking (`type!:` or the footer) → minor while
+  `0.x`, major from `1.0`. The first release is `v0.1.0`.
+- **Same build:** the version is calculated before the build and passed as `-p:Version=…`; the SDK
+  appends `+<commit>` to `InformationalVersion`. The release asset `bagger-web-vX.Y.Z.zip` is the
+  published `wwwroot` the E2E tests ran against, without the `.br`/`.gz` copies.
+- **Not a release:** PR, dev and local builds carry `<next>-dev` (`Directory.Build.props` defaults to
+  `0.0.0-dev`), shown in the game as e.g. `0.3.0-dev+abc1234` (`BuildVersion.ToDisplay`). The main
+  menu shows "Version {version}"; `EngineSnapshot.Version` holds the same text.
+- **Notes:** commit subjects since the previous tag, grouped into *Features* (`feat`), *Fixes* (`fix`,
+  `perf`) and a collapsed *Other changes* (everything else). Each entry links the PR from the
+  `Merge pull request #N` commit that brought it in, or else the subject's `(#N)`.
+- **Serialized:** runs on `main` share a concurrency group without cancel-in-progress, so two quick
+  merges give two consecutive versions. (GitHub keeps only the newest *pending* run per group; with three
+  merges in quick succession the middle run is skipped and its commits go into the third release.)
+- **Permissions:** only the `release` job has `contents: write`.
+- **Dry run:** *Run workflow* with `dry-run` on any branch builds and tests with the release version
+  and uploads the `release` artifact (zip + notes, also shown in the run summary) without tagging.
 
 ## Skills
 
