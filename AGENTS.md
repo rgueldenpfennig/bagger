@@ -48,14 +48,18 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   Graphics/              IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh, Camera, GlProjection,
                          SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
   Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests; FrameRateCounter (F3 readout)
+  Localization/          Translations (embedded tables Translations/<lang>.json) + TextKeys, NumberFormatter,
+                         UnitFormatter (SI → metric/imperial), UnitConversion, LocaleDefaults, Localizer
+  Settings/              PlayerSettings (language, unit system), SettingsStore (JSON via IKeyValueStore)
   States/                GameStateMachine (Boot → MainMenu → Playing ⇄ Paused) with observable transitions
   Ui/                    Screen system: ScreenStack, Screen + items, NavigationCommand, ScreenKeyMap,
                          ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
-  GameShell.cs           Owns loop, game state and screens; routes input; defines main menu and pause
+  GameShell.cs           Owns loop, game state, settings and screens; routes input; defines main menu,
+                         pause and settings screens
   GameLoop.cs, IGame.cs  Host-independent loop driving an IGame (simulates only while Playing)
   ReferenceScene.cs      Current IGame: ground plane + reference cube (until gameplay exists)
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
-                         ui.js is the generic screen renderer)
+                         ui.js is the generic screen renderer, storage.js wraps localStorage)
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`)
@@ -84,6 +88,13 @@ docs/game-design.md      Game vision, gameplay loop and planned systems (directi
    `data-testid="screen-<id>"` / `"item-<screen>-<item>"`.
 8. **Test hook.** `window.bagger.getState()` returns `EngineSnapshot` as JSON. Extend the snapshot
    when new state must be observable from browser tests; keep it read-only.
+9. **Text and units are localized; the simulation stays SI.** Every player-facing text goes through a
+   translation key (`TextKeys` + one entry in **every** `Localization/Translations/<lang>.json`, which
+   a unit test enforces) and is looked up in Core; no text is hard-coded in C#, HTML or JS (only the
+   page title and `Loading…`, shown before .NET runs). Texts with values use placeholders
+   (`"Dig to {depth}"`). Quantities are stored and simulated in SI units (m, m³, m/s, kg, rad) and
+   shown only through `UnitFormatter`, never formatted by hand. The app ships without ICU culture
+   data (`InvariantGlobalization`), so never format numbers with `CultureInfo`; use `NumberFormatter`.
 
 ## Commands
 

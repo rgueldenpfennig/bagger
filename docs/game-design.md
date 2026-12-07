@@ -213,9 +213,9 @@ German speaker abroad may want imperial units.
 ### Technical notes
 
 - Translation lookup and number/unit formatting live in Core, so they are unit-tested.
-- .NET culture data (ICU) increases the WebAssembly download. The implementing issue decides
-  between loading culture data and a small formatter for the supported languages, based on a
-  measured download size.
+- .NET culture data (ICU) increases the WebAssembly download. #18 measured it (about 650 KB more
+  with Brotli, +56 %) and chose a small formatter of its own: the app ships without ICU
+  (`InvariantGlobalization`), and each translation table defines its number separators.
 
 ## 8. Game systems (technical foundation)
 

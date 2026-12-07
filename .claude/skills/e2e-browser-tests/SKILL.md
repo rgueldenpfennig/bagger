@@ -54,6 +54,10 @@ Rules:
 - Give HTML elements `data-testid` attributes and select them with `GetByTestId`. Screens and items
   get theirs automatically: `screen-<id>` and `item-<screen>-<item>`.
 - Keys are `KeyboardEvent.code` values (`KeyW`, `ArrowLeft`, `Space`).
+- The browser locale defaults to `en-US` (English, imperial). Override `Locale` (e.g. `"de-DE"`) or
+  `Viewport` in a test class to test other languages or screen sizes. Assert visible texts in the
+  language the test sets; each context starts with empty `localStorage`, so saved settings never leak
+  between tests.
 - Tests run in parallel (method level); never share mutable state between tests.
 - Keep each test focused on one user-visible behavior; logic details belong in unit tests.
 
