@@ -1,7 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using Bagger.Core.Diagnostics;
 using Bagger.Core.Graphics;
+using Bagger.Core.Localization;
+using Bagger.Core.Settings;
 using Bagger.Core.States;
 using Bagger.Core.Timing;
 using Bagger.Core.Ui;
@@ -11,8 +12,10 @@ namespace Bagger.Core;
 /// <summary>
 /// The application around the simulation: owns the <see cref="GameLoop"/>, the
 /// <see cref="GameStateMachine"/> and the <see cref="ScreenStack"/>, routes keyboard input either to the
-/// open screen or to the game, and defines the main-menu and pause screens. Host-independent; the web
-/// host only forwards browser events here.
+/// open screen or to the game, and defines the main-menu, pause and settings screens. All their texts
+/// come from the translation tables of the current <see cref="PlayerSettings"/>; when a setting changes,
+/// every open screen is rebuilt in the new language. Host-independent; the web host only forwards
+/// browser events here.
 /// </summary>
 public sealed class GameShell
 {
@@ -21,6 +24,9 @@ public sealed class GameShell
 
     /// <summary>Screen id of the pause screen.</summary>
     public const string PauseScreenId = "pause";
+
+    /// <summary>Screen id of the settings screen.</summary>
+    public const string SettingsScreenId = "settings";
 
     /// <summary>Main menu item that starts free play.</summary>
     public const string FreePlayItemId = "free-play";
@@ -31,6 +37,18 @@ public sealed class GameShell
     /// <summary>Pause screen item that returns to the main menu.</summary>
     public const string MainMenuItemId = "main-menu";
 
+    /// <summary>Main menu and pause screen item that opens the settings screen.</summary>
+    public const string SettingsItemId = "settings";
+
+    /// <summary>Settings item choosing the language.</summary>
+    public const string LanguageItemId = "language";
+
+    /// <summary>Settings item choosing the unit system.</summary>
+    public const string UnitsItemId = "units";
+
+    /// <summary>Settings item that closes the settings screen.</summary>
+    public const string BackItemId = "back";
+
     /// <summary>Key that pauses while playing, in addition to <c>Escape</c>.</summary>
     public const string PauseKey = "KeyP";
 
@@ -40,14 +58,24 @@ public sealed class GameShell
     private readonly HashSet<string> _keysDown = new(StringComparer.Ordinal);
     private readonly UiPresenter _presenter;
     private readonly FrameRateCounter _frameRate = new();
+    private static readonly UnitSystem[] UnitSystemChoices = [UnitSystem.Metric, UnitSystem.Imperial];
+
     private string _lastFrameRateText = string.Empty;
+    private PageText? _lastPageText;
 
     /// <summary>Creates a shell in <see cref="GameState.Boot"/>; call <see cref="Start"/> to show the main menu.</summary>
-    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null)
+    /// <param name="game">The game the loop drives.</param>
+    /// <param name="graphics">Where the game renders.</param>
+    /// <param name="timestep">Simulation step; defaults to 60 Hz.</param>
+    /// <param name="settings">The player's settings; defaults to English and metric.</param>
+    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null)
     {
         Loop = new GameLoop(game, graphics, timestep) { IsSimulating = false };
         _presenter = new UiPresenter(Screens);
+        Settings = settings ?? new PlayerSettings(Translations.FallbackLanguage, UnitSystem.Metric);
+        Locale = new Localizer(Settings.Language, Settings.UnitSystem);
         States.Transitioned += transition => Loop.IsSimulating = transition.To == GameState.Playing;
+        Settings.Changed += OnSettingsChanged;
     }
 
     /// <summary>The loop driving the game. It only simulates while <see cref="GameState.Playing"/>.</summary>
@@ -58,6 +86,12 @@ public sealed class GameShell
 
     /// <summary>The open screens.</summary>
     public ScreenStack Screens { get; } = new();
+
+    /// <summary>The player's language and unit system; changes apply immediately to every open screen.</summary>
+    public PlayerSettings Settings { get; }
+
+    /// <summary>Texts, numbers and quantities in the current <see cref="Settings"/>.</summary>
+    public Localizer Locale { get; private set; }
 
     /// <summary>Whether the frame-rate readout is shown; toggled with <see cref="FrameRateKey"/>.</summary>
     public bool ShowFrameRate { get; private set; }
@@ -174,8 +208,8 @@ public sealed class GameShell
     public bool TryTakeFrameRateUpdate([NotNullWhen(true)] out string? text)
     {
         var current = !ShowFrameRate ? string.Empty
-            : _frameRate.FramesPerSecond > 0 ? string.Create(CultureInfo.InvariantCulture, $"{_frameRate.FramesPerSecond:0} FPS")
-            : "-- FPS";
+            : _frameRate.FramesPerSecond > 0 ? Locale.Text.Format(TextKeys.FrameRate, ("fps", Locale.Numbers.Format(_frameRate.FramesPerSecond, 0)))
+            : Locale.Text[TextKeys.FrameRateUnknown];
         if (current == _lastFrameRateText)
         {
             text = null;
@@ -187,6 +221,24 @@ public sealed class GameShell
         return true;
     }
 
+    /// <summary>
+    /// Returns the page's language and canvas label when they changed since the last call (the first call
+    /// always returns them), so the host can update the document outside the screens.
+    /// </summary>
+    public bool TryTakePageUpdate([NotNullWhen(true)] out PageText? page)
+    {
+        var current = new PageText(Locale.Language, Locale.Text[TextKeys.CanvasLabel]);
+        if (current == _lastPageText)
+        {
+            page = null;
+            return false;
+        }
+
+        _lastPageText = current;
+        page = current;
+        return true;
+    }
+
     /// <summary>Captures diagnostic state for tests and debugging.</summary>
     public EngineSnapshot Snapshot() => Loop.Snapshot() with
     {
@@ -195,6 +247,23 @@ public sealed class GameShell
         FocusedItem = Screens.Top?.FocusedItem?.Id,
         ShowFrameRate = ShowFrameRate,
         FramesPerSecond = _frameRate.FramesPerSecond,
+        Language = Settings.Language,
+        UnitSystem = Settings.UnitSystem,
+    };
+
+    private void OnSettingsChanged(PlayerSettings settings)
+    {
+        Locale = new Localizer(settings.Language, settings.UnitSystem);
+        Screens.ReplaceAll(Rebuild);
+    }
+
+    // Screens the shell does not define (none yet) are kept as they are.
+    private Screen Rebuild(Screen screen) => screen.Id switch
+    {
+        MainMenuScreenId => CreateMainMenu(),
+        PauseScreenId => CreatePauseScreen(),
+        SettingsScreenId => CreateSettingsScreen(),
+        _ => screen,
     };
 
     private void StartFreePlay()
@@ -223,18 +292,69 @@ public sealed class GameShell
         Screens.Push(CreateMainMenu());
     }
 
+    private void OpenSettings() => Screens.Push(CreateSettingsScreen());
+
+    private void CloseSettings() => Screens.Pop();
+
     private Screen CreateMainMenu() => new(
         MainMenuScreenId,
-        "Bagger",
-        [new ButtonItem(FreePlayItemId, "Free play", StartFreePlay)],
+        Locale.Text[TextKeys.AppTitle],
+        [
+            new ButtonItem(FreePlayItemId, Locale.Text[TextKeys.FreePlay], StartFreePlay),
+            new ButtonItem(SettingsItemId, Locale.Text[TextKeys.Settings], OpenSettings),
+        ],
         onBack: static () => { }); // The root screen: there is nothing to go back to.
 
     private Screen CreatePauseScreen() => new(
         PauseScreenId,
-        "Paused",
+        Locale.Text[TextKeys.PauseTitle],
         [
-            new ButtonItem(ResumeItemId, "Resume", Resume),
-            new ButtonItem(MainMenuItemId, "Main menu", ReturnToMainMenu),
+            new ButtonItem(ResumeItemId, Locale.Text[TextKeys.Resume], Resume),
+            new ButtonItem(SettingsItemId, Locale.Text[TextKeys.Settings], OpenSettings),
+            new ButtonItem(MainMenuItemId, Locale.Text[TextKeys.MainMenu], ReturnToMainMenu),
         ],
         onBack: Resume);
+
+    // Each language is listed in its own name, so players find theirs whatever is selected.
+    private Screen CreateSettingsScreen()
+    {
+        var languages = Translations.SupportedLanguages;
+        var text = Locale.Text;
+        return new(
+            SettingsScreenId,
+            text[TextKeys.SettingsTitle],
+            [
+                new OptionGroupItem(
+                    LanguageItemId,
+                    text[TextKeys.Language],
+                    [.. languages.Select(language => Translations.For(language)[TextKeys.LanguageName])],
+                    selected: IndexOf(languages, Settings.Language),
+                    onChanged: index => Settings.Language = languages[index]),
+                new OptionGroupItem(
+                    UnitsItemId,
+                    text[TextKeys.Units],
+                    [text[TextKeys.UnitsMetric], text[TextKeys.UnitsImperial]],
+                    selected: Array.IndexOf(UnitSystemChoices, Settings.UnitSystem),
+                    onChanged: index => Settings.UnitSystem = UnitSystemChoices[index]),
+                new ButtonItem(BackItemId, text[TextKeys.Back], CloseSettings),
+            ]);
+    }
+
+    private static int IndexOf(IReadOnlyList<string> values, string value)
+    {
+        for (var i = 0; i < values.Count; i++)
+        {
+            if (values[i] == value)
+            {
+                return i;
+            }
+        }
+
+        throw new InvalidOperationException($"'{value}' is not in the list.");
+    }
 }
+
+/// <summary>Document-level texts outside the screens.</summary>
+/// <param name="Language">Language code for the page's <c>lang</c> attribute.</param>
+/// <param name="CanvasLabel">Accessible name of the game canvas.</param>
+public sealed record PageText(string Language, string CanvasLabel);

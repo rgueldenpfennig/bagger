@@ -1,3 +1,4 @@
+using Bagger.Core.Localization;
 using Bagger.Core.States;
 
 namespace Bagger.Core.Diagnostics;
@@ -33,4 +34,10 @@ public sealed record EngineSnapshot(
 
     /// <summary>Rendered frames per second, measured whether or not the readout is shown.</summary>
     public double FramesPerSecond { get; init; }
+
+    /// <summary>Display language code, e.g. <c>"de"</c>.</summary>
+    public string Language { get; init; } = Translations.FallbackLanguage;
+
+    /// <summary>The unit system quantities are shown in.</summary>
+    public UnitSystem UnitSystem { get; init; }
 }

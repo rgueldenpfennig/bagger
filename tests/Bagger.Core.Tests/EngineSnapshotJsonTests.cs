@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Bagger.Core.Diagnostics;
+using Bagger.Core.Localization;
 using Bagger.Core.States;
 
 namespace Bagger.Core.Tests;
@@ -17,12 +18,14 @@ public sealed class EngineSnapshotJsonTests
             FocusedItem = "resume",
             ShowFrameRate = true,
             FramesPerSecond = 59.5,
+            Language = "de",
+            UnitSystem = UnitSystem.Imperial,
         };
 
         var json = EngineSnapshotJson.Serialize(snapshot);
 
         Assert.AreEqual(
-            """{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"],"drawCalls":2,"triangles":8204,"gameState":"Paused","screens":["pause"],"focusedItem":"resume","showFrameRate":true,"framesPerSecond":59.5}""",
+            """{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"],"drawCalls":2,"triangles":8204,"gameState":"Paused","screens":["pause"],"focusedItem":"resume","showFrameRate":true,"framesPerSecond":59.5,"language":"de","unitSystem":"Imperial"}""",
             json);
     }
 
@@ -31,7 +34,7 @@ public sealed class EngineSnapshotJsonTests
     {
         var json = EngineSnapshotJson.Serialize(new EngineSnapshot(0, 0, 1, 1, [], 0, 0));
 
-        Assert.EndsWith(""","gameState":"Boot","screens":[],"focusedItem":null,"showFrameRate":false,"framesPerSecond":0}""", json);
+        Assert.EndsWith(""","gameState":"Boot","screens":[],"focusedItem":null,"showFrameRate":false,"framesPerSecond":0,"language":"en","unitSystem":"Metric"}""", json);
     }
 
     [TestMethod]
@@ -44,6 +47,8 @@ public sealed class EngineSnapshotJsonTests
             FocusedItem = "free-play",
             ShowFrameRate = true,
             FramesPerSecond = 30,
+            Language = "de",
+            UnitSystem = UnitSystem.Imperial,
         };
 
         var copy = EngineSnapshotJson.Deserialize(EngineSnapshotJson.Serialize(original));
@@ -60,6 +65,8 @@ public sealed class EngineSnapshotJsonTests
         Assert.AreEqual(original.FocusedItem, copy.FocusedItem);
         Assert.AreEqual(original.ShowFrameRate, copy.ShowFrameRate);
         Assert.AreEqual(original.FramesPerSecond, copy.FramesPerSecond);
+        Assert.AreEqual(original.Language, copy.Language);
+        Assert.AreEqual(original.UnitSystem, copy.UnitSystem);
     }
 
     [TestMethod]

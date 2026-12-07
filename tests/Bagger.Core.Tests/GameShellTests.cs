@@ -1,3 +1,5 @@
+using Bagger.Core.Localization;
+using Bagger.Core.Settings;
 using Bagger.Core.States;
 using Bagger.Core.Timing;
 using Bagger.Core.Ui;
@@ -9,10 +11,10 @@ public sealed class GameShellTests
 {
     private const double StepMs = 100;
 
-    private static (GameShell Shell, RecordingGame Game) CreateShell(bool start = true)
+    private static (GameShell Shell, RecordingGame Game) CreateShell(bool start = true, PlayerSettings? settings = null)
     {
         var game = new RecordingGame();
-        var shell = new GameShell(game, new FakeGraphicsDevice(), new FixedTimestep(StepMs / 1000, maxFrameSeconds: 1));
+        var shell = new GameShell(game, new FakeGraphicsDevice(), new FixedTimestep(StepMs / 1000, maxFrameSeconds: 1), settings);
         if (start)
         {
             shell.Start();
@@ -172,6 +174,8 @@ public sealed class GameShellTests
         Press(shell, "Escape");
 
         Press(shell, "ArrowDown");
+        Assert.AreEqual(GameShell.SettingsItemId, shell.Screens.Top?.FocusedItem?.Id);
+        Press(shell, "ArrowDown");
         Assert.AreEqual(GameShell.MainMenuItemId, shell.Screens.Top?.FocusedItem?.Id);
         Press(shell, "Enter");
 
@@ -186,7 +190,7 @@ public sealed class GameShellTests
         var (shell, _) = CreatePlayingShell();
         Press(shell, "Escape");
         Press(shell, "Tab");
-        Assert.AreEqual(GameShell.MainMenuItemId, shell.Screens.Top?.FocusedItem?.Id);
+        Assert.AreEqual(GameShell.SettingsItemId, shell.Screens.Top?.FocusedItem?.Id);
 
         shell.OnKey("ShiftLeft", isDown: true);
         Press(shell, "Tab");
@@ -201,6 +205,7 @@ public sealed class GameShellTests
         Press(shell, "Escape");
 
         // Browser auto-repeat: several keydowns without keyup.
+        shell.OnKey("ArrowDown", isDown: true);
         shell.OnKey("ArrowDown", isDown: true);
         shell.OnKey("ArrowDown", isDown: true);
         Assert.AreEqual(GameShell.ResumeItemId, shell.Screens.Top?.FocusedItem?.Id, "Repeat should have wrapped back to Resume.");
@@ -380,7 +385,7 @@ public sealed class GameShellTests
 
         Assert.AreEqual(GameState.Paused, snapshot.GameState);
         CollectionAssert.AreEqual(new[] { GameShell.PauseScreenId }, snapshot.Screens.ToArray());
-        Assert.AreEqual(GameShell.MainMenuItemId, snapshot.FocusedItem);
+        Assert.AreEqual(GameShell.SettingsItemId, snapshot.FocusedItem);
     }
 
     [TestMethod]
@@ -417,6 +422,7 @@ public sealed class GameShellTests
 
         Assert.IsTrue(shell.OnKey("Tab", isDown: true), "Screen navigation on the menu");
         Assert.IsTrue(shell.OnKey("Tab", isDown: false));
+        Press(shell, "Tab"); // back to Free play
         Assert.IsFalse(shell.OnKey("KeyW", isDown: true), "Unmapped key on the menu");
         Assert.IsFalse(shell.OnKey("KeyW", isDown: false));
         Assert.IsTrue(shell.OnKey("Enter", isDown: true), "Confirm starts free play");
@@ -491,5 +497,201 @@ public sealed class GameShellTests
         var (shell, _) = CreateShell();
 
         Assert.Throws<ArgumentException>(() => shell.OnKey("", isDown: true));
+    }
+
+    private static string?[] Labels(Screen? screen) => [.. screen!.Items.Select(item => item.Label)];
+
+    private static (GameShell Shell, RecordingGame Game) CreateShellWithSettingsOpen()
+    {
+        var (shell, game) = CreateShell();
+        shell.ActivateItem(GameShell.MainMenuScreenId, GameShell.SettingsItemId);
+        return (shell, game);
+    }
+
+    [TestMethod]
+    public void NewShell_DefaultsToEnglishAndMetric()
+    {
+        var (shell, _) = CreateShell();
+
+        Assert.AreEqual("en", shell.Settings.Language);
+        Assert.AreEqual(UnitSystem.Metric, shell.Settings.UnitSystem);
+        Assert.AreEqual("en", shell.Locale.Language);
+        CollectionAssert.AreEqual(new[] { "Free play", "Settings" }, Labels(shell.Screens.Top));
+    }
+
+    [TestMethod]
+    public void Start_WithGermanSettings_ShowsGermanMainMenu()
+    {
+        var (shell, _) = CreateShell(settings: new PlayerSettings("de", UnitSystem.Imperial));
+
+        Assert.AreEqual("Bagger", shell.Screens.Top?.Title);
+        CollectionAssert.AreEqual(new[] { "Freies Spiel", "Einstellungen" }, Labels(shell.Screens.Top));
+        Assert.AreEqual(UnitSystem.Imperial, shell.Locale.UnitSystem);
+    }
+
+    [TestMethod]
+    public void SettingsFromMainMenu_OpensOverTheMenuWithCurrentValues()
+    {
+        var (shell, _) = CreateShell(settings: new PlayerSettings("en", UnitSystem.Imperial));
+
+        shell.ActivateItem(GameShell.MainMenuScreenId, GameShell.SettingsItemId);
+
+        Assert.AreEqual(GameState.MainMenu, shell.States.Current);
+        CollectionAssert.AreEqual(new[] { GameShell.MainMenuScreenId, GameShell.SettingsScreenId }, ScreenIds(shell));
+        var settings = shell.Screens.Top!;
+        Assert.AreEqual("Settings", settings.Title);
+        Assert.AreEqual(GameShell.LanguageItemId, settings.FocusedItem?.Id);
+        CollectionAssert.AreEqual(new[] { "Language", "Units", "Back" }, Labels(settings));
+        var language = (OptionGroupItem)settings.Items[0];
+        var units = (OptionGroupItem)settings.Items[1];
+        CollectionAssert.AreEqual(new[] { "English", "Deutsch" }, language.Options.ToArray());
+        Assert.AreEqual(0, language.Selected);
+        CollectionAssert.AreEqual(new[] { "Metric", "Imperial" }, units.Options.ToArray());
+        Assert.AreEqual(1, units.Selected);
+    }
+
+    [TestMethod]
+    public void SettingsFromPause_StaysPausedAndEscapeReturnsToPause()
+    {
+        var (shell, game) = CreatePlayingShell();
+        shell.OnFrame(0);
+        Press(shell, "Escape");
+        Press(shell, "ArrowDown");
+        Press(shell, "Enter");
+
+        CollectionAssert.AreEqual(new[] { GameShell.PauseScreenId, GameShell.SettingsScreenId }, ScreenIds(shell));
+        shell.OnFrame(5 * StepMs);
+        shell.OnFocusLost();
+        Assert.AreEqual(GameState.Paused, shell.States.Current);
+        Assert.IsEmpty(game.Updates);
+
+        Press(shell, "Escape");
+
+        CollectionAssert.AreEqual(new[] { GameShell.PauseScreenId }, ScreenIds(shell));
+        Assert.AreEqual(GameShell.SettingsItemId, shell.Screens.Top?.FocusedItem?.Id);
+        Assert.AreEqual(GameState.Paused, shell.States.Current);
+    }
+
+    [TestMethod]
+    public void BackButton_ClosesSettings()
+    {
+        var (shell, _) = CreateShellWithSettingsOpen();
+
+        shell.ActivateItem(GameShell.SettingsScreenId, GameShell.BackItemId);
+
+        CollectionAssert.AreEqual(new[] { GameShell.MainMenuScreenId }, ScreenIds(shell));
+    }
+
+    [TestMethod]
+    public void ChoosingGerman_TranslatesEveryOpenScreenImmediately()
+    {
+        var (shell, _) = CreatePlayingShell();
+        Press(shell, "Escape");
+        shell.ActivateItem(GameShell.PauseScreenId, GameShell.SettingsItemId);
+
+        shell.ActivateItem(GameShell.SettingsScreenId, GameShell.LanguageItemId, option: 1);
+
+        Assert.AreEqual("de", shell.Settings.Language);
+        Assert.AreEqual("de", shell.Locale.Language);
+        var settings = shell.Screens.Top!;
+        Assert.AreEqual("Einstellungen", settings.Title);
+        CollectionAssert.AreEqual(new[] { "Sprache", "Einheiten", "Zurück" }, Labels(settings));
+        CollectionAssert.AreEqual(new[] { "English", "Deutsch" }, ((OptionGroupItem)settings.Items[0]).Options.ToArray(), "Each language in its own name.");
+        CollectionAssert.AreEqual(new[] { "Metrisch", "Imperial" }, ((OptionGroupItem)settings.Items[1]).Options.ToArray());
+        Assert.AreEqual(GameShell.LanguageItemId, settings.FocusedItem?.Id, "The focus stays on the language.");
+        var pause = shell.Screens.Screens[0];
+        Assert.AreEqual("Pause", pause.Title);
+        CollectionAssert.AreEqual(new[] { "Weiterspielen", "Einstellungen", "Hauptmenü" }, Labels(pause));
+        Assert.AreEqual(GameShell.SettingsItemId, pause.FocusedItem?.Id);
+    }
+
+    [TestMethod]
+    public void ArrowKeys_ChangeLanguageAndUnits()
+    {
+        var (shell, _) = CreateShellWithSettingsOpen();
+
+        Press(shell, "ArrowRight");
+        Press(shell, "ArrowDown");
+        Press(shell, "ArrowRight");
+
+        Assert.AreEqual("de", shell.Settings.Language);
+        Assert.AreEqual(UnitSystem.Imperial, shell.Settings.UnitSystem);
+        Assert.AreEqual(UnitSystem.Imperial, shell.Locale.UnitSystem);
+        Assert.AreEqual(1, ((OptionGroupItem)shell.Screens.Top!.Items[1]).Selected);
+        Assert.AreEqual(GameShell.UnitsItemId, shell.Screens.Top.FocusedItem?.Id);
+    }
+
+    [TestMethod]
+    public void SettingChange_PushesTheTranslatedScreen()
+    {
+        var (shell, _) = CreateShellWithSettingsOpen();
+        shell.TryTakeUiUpdate(out _);
+
+        shell.Settings.Language = "de";
+
+        Assert.IsTrue(shell.TryTakeUiUpdate(out var json));
+        var model = ScreenJson.Deserialize(json);
+        Assert.AreEqual("Einstellungen", model?.Title);
+        Assert.IsFalse(shell.TryTakeUiUpdate(out _));
+
+        shell.Settings.UnitSystem = UnitSystem.Imperial;
+
+        Assert.IsTrue(shell.TryTakeUiUpdate(out var unitsJson));
+        Assert.AreEqual(1, ScreenJson.Deserialize(unitsJson)?.Items[1].Selected);
+    }
+
+    [TestMethod]
+    public void SettingChange_KeepsScreensTheShellDoesNotDefine()
+    {
+        var (shell, _) = CreateShell();
+        var custom = new Screen("custom", "Custom", [new ButtonItem("ok", "OK", () => { })]);
+        shell.Screens.Push(custom);
+
+        shell.Settings.Language = "de";
+
+        Assert.AreSame(custom, shell.Screens.Top);
+        CollectionAssert.AreEqual(new[] { "Freies Spiel", "Einstellungen" }, Labels(shell.Screens.Screens[0]));
+    }
+
+    [TestMethod]
+    public void PageUpdates_ArePushedFirstAndOnLanguageChange()
+    {
+        var (shell, _) = CreateShell();
+
+        Assert.IsTrue(shell.TryTakePageUpdate(out var english));
+        Assert.AreEqual(new PageText("en", "Bagger game"), english);
+        Assert.IsFalse(shell.TryTakePageUpdate(out _));
+        shell.Settings.UnitSystem = UnitSystem.Imperial;
+        Assert.IsFalse(shell.TryTakePageUpdate(out _), "Units do not change the page texts.");
+
+        shell.Settings.Language = "de";
+
+        Assert.IsTrue(shell.TryTakePageUpdate(out var german));
+        Assert.AreEqual(new PageText("de", "Bagger-Spiel"), german);
+    }
+
+    [TestMethod]
+    public void Snapshot_ReportsLanguageAndUnitSystem()
+    {
+        var (shell, _) = CreateShell(settings: new PlayerSettings("de", UnitSystem.Imperial));
+
+        var snapshot = shell.Snapshot();
+
+        Assert.AreEqual("de", snapshot.Language);
+        Assert.AreEqual(UnitSystem.Imperial, snapshot.UnitSystem);
+    }
+
+    [TestMethod]
+    public void FrameRate_IsFormattedInTheLanguage()
+    {
+        var (shell, _) = CreateShell(settings: new PlayerSettings("de", UnitSystem.Metric));
+        Press(shell, GameShell.FrameRateKey);
+        for (var i = 0; i <= 30; i++)
+        {
+            shell.OnFrame(i * 1000.0 / 60);
+        }
+
+        Assert.IsTrue(shell.TryTakeFrameRateUpdate(out var text));
+        Assert.AreEqual("60 FPS", text);
     }
 }

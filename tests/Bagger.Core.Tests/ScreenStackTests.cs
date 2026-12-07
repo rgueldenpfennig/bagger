@@ -392,4 +392,81 @@ public sealed class ScreenStackTests
 
         Assert.AreEqual(version, stack.Version);
     }
+
+    [TestMethod]
+    public void ReplaceAll_SwapsEveryScreenAndKeepsFocusById()
+    {
+        var stack = new ScreenStack();
+        stack.Push(Menu("first", Button("a"), Button("b")));
+        stack.Push(Menu("second", Button("c"), Button("d")));
+        stack.Handle(NavigationCommand.Down);
+        var oldScreens = stack.Screens.ToArray();
+        var version = stack.Version;
+
+        stack.ReplaceAll(old => new Screen(old.Id, "new " + old.Id, [Button("x"), Button("d"), Button("a")]));
+
+        Assert.IsGreaterThan(version, stack.Version);
+        CollectionAssert.AreEqual(new[] { "new first", "new second" }, stack.Screens.Select(s => s.Title).ToArray());
+        Assert.AreEqual("a", stack.Screens[0].FocusedItem?.Id);
+        Assert.AreEqual("d", stack.Screens[1].FocusedItem?.Id);
+        stack.Push(oldScreens[0]); // detached, so it can be opened again
+        Assert.AreSame(oldScreens[0], stack.Top);
+    }
+
+    [TestMethod]
+    public void ReplaceAll_WhenFocusedItemIsGone_FocusesFirstEnabledItem()
+    {
+        var stack = new ScreenStack();
+        stack.Push(Menu("s", Button("a"), Button("b")));
+        stack.Handle(NavigationCommand.Down);
+
+        stack.ReplaceAll(_ => Menu("s", Button("x", enabled: false), Button("y")));
+
+        Assert.AreEqual("y", stack.Top?.FocusedItem?.Id);
+    }
+
+    [TestMethod]
+    public void ReplaceAll_ReturningTheSameScreen_KeepsIt()
+    {
+        var stack = new ScreenStack();
+        var screen = Menu("s", Button("a"));
+        stack.Push(screen);
+
+        stack.ReplaceAll(old => old);
+
+        Assert.AreSame(screen, stack.Top);
+        var version = stack.Version;
+        screen.Items[0].Enabled = false;
+        Assert.IsGreaterThan(version, stack.Version, "The kept screen still reports changes.");
+    }
+
+    [TestMethod]
+    public void ReplaceAll_WiresNewScreensAndUnwiresOldOnes()
+    {
+        var stack = new ScreenStack();
+        var old = Menu("s", Button("a"), Button("b"));
+        stack.Push(old);
+        var replacement = Menu("s", Button("a"), Button("b"));
+        stack.ReplaceAll(_ => replacement);
+        var version = stack.Version;
+
+        old.Items[1].Enabled = false;
+        Assert.AreEqual(version, stack.Version);
+
+        replacement.Items[1].Enabled = false;
+        Assert.IsGreaterThan(version, stack.Version);
+    }
+
+    [TestMethod]
+    public void ReplaceAll_RejectsInvalidReplacements()
+    {
+        var stack = new ScreenStack();
+        stack.Push(Menu("s", Button("a")));
+        var elsewhere = Menu("other", Button("b"));
+        new ScreenStack().Push(elsewhere);
+
+        Assert.ThrowsExactly<ArgumentNullException>(() => stack.ReplaceAll(null!));
+        Assert.ThrowsExactly<InvalidOperationException>(() => stack.ReplaceAll(_ => null!));
+        Assert.ThrowsExactly<InvalidOperationException>(() => stack.ReplaceAll(_ => elsewhere));
+    }
 }

@@ -56,6 +56,43 @@ public sealed class ScreenStack
     }
 
     /// <summary>
+    /// Replaces every open screen with <c>rebuild(screen)</c>, e.g. to show it in a new language. Each new
+    /// screen keeps the focus on the item with the same id when it has one. Returning the same screen keeps it.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A new screen is already on a stack.</exception>
+    public void ReplaceAll(Func<Screen, Screen> rebuild)
+    {
+        ArgumentNullException.ThrowIfNull(rebuild);
+        for (var i = 0; i < _screens.Count; i++)
+        {
+            var old = _screens[i];
+            var replacement = rebuild(old) ?? throw new InvalidOperationException($"No replacement for screen '{old.Id}'.");
+            if (ReferenceEquals(replacement, old))
+            {
+                continue;
+            }
+
+            if (replacement.Owner is not null)
+            {
+                throw new InvalidOperationException($"Screen '{replacement.Id}' is already open.");
+            }
+
+            if (old.FocusedItem is { } focused)
+            {
+                replacement.Focus(focused.Id);
+            }
+
+            old.Owner = null;
+            old.Changed = null;
+            replacement.Owner = this;
+            replacement.Changed = OnChanged;
+            _screens[i] = replacement;
+        }
+
+        OnChanged();
+    }
+
+    /// <summary>
     /// Sends <paramref name="command"/> to the top screen. Back runs the screen's back action, or closes
     /// it if it has none. Returns true if anything happened.
     /// </summary>
