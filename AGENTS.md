@@ -44,7 +44,8 @@ Planning metadata on GitHub:
 ```
 src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or Web APIs.
   Timing/                FixedTimestep, GameTime
-  Input/                 InputBuffer, InputState (keys = KeyboardEvent.code strings)
+  Input/                 InputBuffer, InputState (keys = KeyboardEvent.code strings); KeyMap (actions → keys,
+                         plain data) and ControlInput (per-step analog axes in [−1, 1]); game code reads actions only
   Graphics/              IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh, Camera, GlProjection,
                          SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
   Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests; FrameRateCounter (F3 readout)
@@ -56,12 +57,15 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
   Excavators/            Modular excavator: components as data (records with mount points and joints),
                          ExcavatorDefinition (validated assembly), BuiltInParts, PartsCatalog,
-                         ExcavatorKinematics (forward kinematics), Excavator (pose, joints, tool change),
+                         ExcavatorKinematics (forward kinematics), Excavator (pose, joints, motion, tool change),
+                         Motion (arcade kinematic drive and joint model; tuning lives in the components),
+                         PlayArea (keeps the undercarriage on the plane), ExcavatorCamera (chase and cab views),
                          ExcavatorMeshes + ExcavatorRenderer (procedural meshes, built once per device)
   GameShell.cs           Owns loop, game state, settings and screens; routes input; defines main menu,
                          pause, settings and garage screens
   GameLoop.cs, IGame.cs  Host-independent loop driving an IGame (simulates only while Playing)
-  GameScene.cs           Current IGame: ground plane + the excavator; respawns it from a catalog selection
+  GameScene.cs           Current IGame: ground plane + the excavator driven through the KeyMap, its cameras;
+                         respawns it from a catalog selection and cycles its tools
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
                          ui.js is the generic screen renderer and the corner garage button,
                          storage.js wraps localStorage)

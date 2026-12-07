@@ -7,8 +7,26 @@ An arcade 3D excavator simulation for the browser, written in C# and compiled to
 > rendered with WebGL2 showing a modular excavator (tracked or wheeled, bucket or ditch bucket)
 > on a ground plane, and a main menu, pause screen (`Escape` or `P` pauses), settings screen
 > (English/German, metric/imperial units) and garage (`M` or the corner button) to respawn the
-> excavator with another configuration. `F3` shows or hides the frame rate.
+> excavator with another configuration. `F3` shows or hides the frame rate. The excavator can be
+> driven and operated on the 64 m × 64 m plane (see Controls below).
 > Gameplay is defined and delivered issue by issue.
+
+## Controls
+
+All functions work at the same time; the right-hand cluster works like a joystick.
+
+| Action                        | Keys                                       |
+|-------------------------------|--------------------------------------------|
+| Drive forward / backward      | `W` / `S`                                  |
+| Turn left / right             | `A` / `D`                                  |
+| Swing house left / right      | `Q` / `E`                                  |
+| Boom raise / lower            | `I` / `K` (also `↑` / `↓`)                 |
+| Stick in / out                | `J` / `L` (also `←` / `→`)                 |
+| Tool curl / dump              | `U` / `O`                                  |
+| Change tool                   | `T` (only while the arm is still)          |
+| Camera: chase / cab           | `C`                                        |
+| Garage                        | `M`                                        |
+| Pause / back                  | `Escape`, `P`                              |
 
 ## Quick start
 
