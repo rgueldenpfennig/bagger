@@ -1,17 +1,27 @@
 name: CI
 
+# Every run builds and tests one version of the game. A push to main that changed game files since the last
+# release (or a manual run on main) is released: the build the tests ran against is tagged vX.Y.Z and
+# attached to a GitHub Release. Other builds carry a <next>-dev version. See "Releases" in AGENTS.md.
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Package the release (any branch) without creating the tag and GitHub Release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+# Pull requests cancel outdated runs. Runs on main are never cancelled but wait for each other, so releases
+# are serialized: each run calculates its version after the previous one has tagged its release.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_NOLOGO: "1"
@@ -23,12 +33,61 @@ jobs:
     name: Build & test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      release: ${{ steps.version.outputs.release }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # all tags and the commits since the last release, for the version
 
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      - name: Check the version calculation
+        run: dotnet run eng/next-version.cs -- --self-test
+
+      - name: Calculate the version
+        id: version
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          dotnet run eng/next-version.cs -- --notes "$RUNNER_TEMP/release-notes.md" --repo-url "$REPO_URL" | tee "$RUNNER_TEMP/next-version.txt"
+          next=$(sed -n 's/^version=//p' "$RUNNER_TEMP/next-version.txt")
+          previous=$(sed -n 's/^previous-tag=//p' "$RUNNER_TEMP/next-version.txt")
+          commits=$(sed -n 's/^commits=//p' "$RUNNER_TEMP/next-version.txt")
+
+          # Release new commits on main (or package them in a dry run): always when run by hand, otherwise
+          # only when game files changed since the last release.
+          release=false
+          if [[ "$commits" != 0 && ( "$GITHUB_REF" == refs/heads/main || "$DRY_RUN" == true ) ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || -z "$previous" ]]; then
+              release=true
+            elif [[ "$GITHUB_EVENT_NAME" == push ]] &&
+                ! git diff --quiet "$previous" HEAD -- src global.json Directory.Build.props Directory.Packages.props; then
+              release=true
+            fi
+          fi
+          publish=false
+          if [[ "$release" == true && "$DRY_RUN" != true && "$GITHUB_REF" == refs/heads/main ]]; then
+            publish=true
+          fi
+          version=$next
+          if [[ "$release" != true ]]; then
+            version="$next-dev"
+          fi
+
+          {
+            echo "version=$version"
+            echo "tag=v$next"
+            echo "release=$release"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "### Version $version (release: $release, publish: $publish)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install WebAssembly workload
         run: dotnet workload install wasm-tools
@@ -36,8 +95,9 @@ jobs:
       - name: Restore
         run: dotnet restore
 
+      # The SDK appends +<commit> to the informational version, which the game shows for non-release builds.
       - name: Build (also publishes Bagger.Web for the E2E tests)
-        run: dotnet build -c "$CONFIGURATION" --no-restore
+        run: dotnet build -c "$CONFIGURATION" --no-restore -p:Version="$VERSION"
 
       - name: Check formatting
         run: dotnet format --verify-no-changes --no-restore
@@ -73,3 +133,58 @@ jobs:
         with:
           name: bagger-web
           path: tests/Bagger.E2E/bin/${{ env.CONFIGURATION }}/net11.0/app/wwwroot/
+
+      # The release asset is the published app the E2E tests just ran against, without the .br/.gz copies.
+      - name: Package the release
+        if: steps.version.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          package="$RUNNER_TEMP/release"
+          mkdir -p "$package/bagger-web"
+          cp -R "tests/Bagger.E2E/bin/$CONFIGURATION/net11.0/app/wwwroot/." "$package/bagger-web/"
+          find "$package/bagger-web" -type f \( -name '*.br' -o -name '*.gz' \) -delete
+          (cd "$package/bagger-web" && zip -qr "../bagger-web-$TAG.zip" .)
+          cp "$RUNNER_TEMP/release-notes.md" "$package/"
+          {
+            echo "## $TAG"
+            echo
+            cat "$package/release-notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the release package
+        if: steps.version.outputs.release == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            ${{ runner.temp }}/release/bagger-web-*.zip
+            ${{ runner.temp }}/release/release-notes.md
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: build-and-test
+    if: needs.build-and-test.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the only job that may create tags and releases
+    env:
+      TAG: ${{ needs.build-and-test.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+
+      - name: Create the tag and GitHub Release
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent 2>/dev/null; then
+            echo "::error::Tag $TAG already exists; nothing was released."
+            exit 1
+          fi
+          gh release create "$TAG" "release/bagger-web-$TAG.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$TAG" --notes-file release/release-notes.md
