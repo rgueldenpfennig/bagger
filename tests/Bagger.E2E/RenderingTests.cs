@@ -77,6 +77,47 @@ public sealed class RenderingTests : BrowserTest
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
 
+    [TestMethod]
+    public async Task ShaderCompileError_ThrowsWithInfoLog()
+    {
+        await OpenGameAsync();
+
+        var message = await CreateProgramAsync(
+            "void main() { gl_Position = vec4(0.0); }",
+            "precision highp float; out vec4 o_color; void main() { o_color = undeclaredColor; }");
+
+        Assert.StartsWith("Failed to compile fragment shader:", message);
+        Assert.Contains("undeclaredColor", message, "The driver's info log should be part of the message.");
+    }
+
+    [TestMethod]
+    public async Task ShaderLinkError_ThrowsWithInfoLog()
+    {
+        await OpenGameAsync();
+
+        // Each shader compiles on its own, but the fragment input has no matching vertex output.
+        var message = await CreateProgramAsync(
+            "void main() { gl_Position = vec4(0.0); }",
+            "precision highp float; in vec3 v_missing; out vec4 o_color; void main() { o_color = vec4(v_missing, 1.0); }");
+
+        Assert.StartsWith("Failed to link shader program:", message);
+        Assert.IsGreaterThan("Failed to link shader program: ".Length, message.Trim().Length, "The driver's info log should be part of the message.");
+    }
+
+    // Calls webgl.js createProgram (the same module instance the game uses) and returns the error message.
+    private async Task<string> CreateProgramAsync(string vertexBody, string fragmentBody) =>
+        await Page.EvaluateAsync<string>("""
+            async ([vertex, fragment]) => {
+              const webgl = await import(new URL('webgl.js', document.baseURI).href);
+              try {
+                webgl.createProgram(`#version 300 es\n${vertex}`, `#version 300 es\n${fragment}`);
+                return 'no error';
+              } catch (e) {
+                return e.message;
+              }
+            }
+            """, new[] { vertexBody, fragmentBody });
+
     // The probe may land on either checker color (or the blend at a cell border).
     private static void AssertGround(int[] actual)
     {
