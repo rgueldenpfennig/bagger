@@ -411,6 +411,81 @@ public sealed class GameShellTests
     }
 
     [TestMethod]
+    public void OnKey_ReportsWhichKeysTheShellConsumed()
+    {
+        var (shell, _) = CreateShell();
+
+        Assert.IsTrue(shell.OnKey("Tab", isDown: true), "Screen navigation on the menu");
+        Assert.IsTrue(shell.OnKey("Tab", isDown: false));
+        Assert.IsFalse(shell.OnKey("KeyW", isDown: true), "Unmapped key on the menu");
+        Assert.IsFalse(shell.OnKey("KeyW", isDown: false));
+        Assert.IsTrue(shell.OnKey("Enter", isDown: true), "Confirm starts free play");
+
+        Assert.IsFalse(shell.OnKey("Enter", isDown: false), "Released while playing: a game key");
+        Assert.IsFalse(shell.OnKey("Space", isDown: true), "Game key while playing");
+        Assert.IsTrue(shell.OnKey("KeyP", isDown: true), "Pause key while playing");
+    }
+
+    [TestMethod]
+    public void FrameRateKey_TogglesReadoutInEveryStateWithoutReachingTheGame()
+    {
+        var (shell, _) = CreateShell();
+
+        Assert.IsTrue(shell.OnKey(GameShell.FrameRateKey, isDown: true));
+        Assert.IsTrue(shell.ShowFrameRate);
+        Assert.IsTrue(shell.OnKey(GameShell.FrameRateKey, isDown: true), "Auto-repeat");
+        Assert.IsTrue(shell.ShowFrameRate, "A held key toggles only once.");
+        Assert.IsTrue(shell.OnKey(GameShell.FrameRateKey, isDown: false));
+
+        Press(shell, "Enter");
+        shell.OnKey(GameShell.FrameRateKey, isDown: true);
+
+        Assert.IsFalse(shell.ShowFrameRate);
+        Assert.AreEqual(GameState.Playing, shell.States.Current);
+        Assert.IsEmpty(shell.Snapshot().HeldKeys);
+    }
+
+    [TestMethod]
+    public void FrameRateUpdates_ArePushedOnlyWhenTheTextChanges()
+    {
+        var (shell, _) = CreateShell();
+        Assert.IsFalse(shell.TryTakeFrameRateUpdate(out _), "Hidden at start: nothing to push.");
+
+        Press(shell, GameShell.FrameRateKey);
+        Assert.IsTrue(shell.TryTakeFrameRateUpdate(out var placeholder));
+        Assert.AreEqual("-- FPS", placeholder);
+
+        for (var i = 0; i <= 30; i++)
+        {
+            shell.OnFrame(i * 1000.0 / 60);
+        }
+
+        Assert.IsTrue(shell.TryTakeFrameRateUpdate(out var measured));
+        Assert.AreEqual("60 FPS", measured);
+        Assert.IsFalse(shell.TryTakeFrameRateUpdate(out _));
+
+        Press(shell, GameShell.FrameRateKey);
+        Assert.IsTrue(shell.TryTakeFrameRateUpdate(out var hidden));
+        Assert.AreEqual(string.Empty, hidden);
+    }
+
+    [TestMethod]
+    public void Snapshot_ReportsFrameRate()
+    {
+        var (shell, _) = CreateShell();
+        Press(shell, GameShell.FrameRateKey);
+        for (var i = 0; i <= 30; i++)
+        {
+            shell.OnFrame(i * 1000.0 / 60);
+        }
+
+        var snapshot = shell.Snapshot();
+
+        Assert.IsTrue(snapshot.ShowFrameRate);
+        Assert.AreEqual(60, snapshot.FramesPerSecond, 1e-6);
+    }
+
+    [TestMethod]
     public void OnKey_RejectsEmptyCodes()
     {
         var (shell, _) = CreateShell();

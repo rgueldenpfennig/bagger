@@ -6,7 +6,7 @@ import * as ui from './ui.js';
 
 const status = document.getElementById('status');
 const canvas = document.getElementById('game-canvas');
-ui.attach(document.getElementById('ui-overlay'), canvas);
+ui.attach(document.getElementById('ui-overlay'), canvas, document.getElementById('frame-rate'));
 
 if (!webgl.attach(canvas)) {
   status.textContent = 'This browser does not support WebGL2.';
@@ -34,18 +34,13 @@ webgl.setContextRestoredHandler(() => host.OnContextRestored());
 ui.setActivateHandler((screenId, itemId, option) => host.OnUiActivate(screenId, itemId, option));
 
 // Keyboard → C#. Keys are identified by KeyboardEvent.code (keyboard-layout independent).
-// While a screen is open C# does the navigation, so the browser must not also click the focused button
-// (Enter/Space) or move the DOM focus (Tab, arrows).
-const SCREEN_KEYS = new Set([
-  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter', 'NumpadEnter', 'Space', 'Escape',
-]);
+// When C# consumes a key (screen navigation, pause, F3), the browser must not act on it as well, e.g.
+// click the focused button (Enter/Space), move the DOM focus (Tab) or open find-next (F3).
 const onKey = (e, isDown) => {
   if (!e.code) {
     return; // e.g. IME composition or synthetic events without a physical key
   }
-  const wasOpen = ui.isOpen();
-  host.OnKey(e.code, isDown);
-  if ((wasOpen || ui.isOpen()) && SCREEN_KEYS.has(e.code)) {
+  if (host.OnKey(e.code, isDown)) {
     e.preventDefault();
   }
 };

@@ -47,7 +47,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   Input/                 InputBuffer, InputState (keys = KeyboardEvent.code strings)
   Graphics/              IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh, Camera, GlProjection,
                          SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
-  Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests
+  Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests; FrameRateCounter (F3 readout)
   States/                GameStateMachine (Boot → MainMenu → Playing ⇄ Paused) with observable transitions
   Ui/                    Screen system: ScreenStack, Screen + items, NavigationCommand, ScreenKeyMap,
                          ScreenViewModel (+ ScreenJson), UiPresenter (change detection)

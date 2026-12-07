@@ -15,12 +15,14 @@ public sealed class EngineSnapshotJsonTests
             GameState = GameState.Paused,
             Screens = ["pause"],
             FocusedItem = "resume",
+            ShowFrameRate = true,
+            FramesPerSecond = 59.5,
         };
 
         var json = EngineSnapshotJson.Serialize(snapshot);
 
         Assert.AreEqual(
-            """{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"],"drawCalls":2,"triangles":8204,"gameState":"Paused","screens":["pause"],"focusedItem":"resume"}""",
+            """{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"],"drawCalls":2,"triangles":8204,"gameState":"Paused","screens":["pause"],"focusedItem":"resume","showFrameRate":true,"framesPerSecond":59.5}""",
             json);
     }
 
@@ -29,7 +31,7 @@ public sealed class EngineSnapshotJsonTests
     {
         var json = EngineSnapshotJson.Serialize(new EngineSnapshot(0, 0, 1, 1, [], 0, 0));
 
-        Assert.EndsWith(""","gameState":"Boot","screens":[],"focusedItem":null}""", json);
+        Assert.EndsWith(""","gameState":"Boot","screens":[],"focusedItem":null,"showFrameRate":false,"framesPerSecond":0}""", json);
     }
 
     [TestMethod]
@@ -40,6 +42,8 @@ public sealed class EngineSnapshotJsonTests
             GameState = GameState.MainMenu,
             Screens = ["main-menu"],
             FocusedItem = "free-play",
+            ShowFrameRate = true,
+            FramesPerSecond = 30,
         };
 
         var copy = EngineSnapshotJson.Deserialize(EngineSnapshotJson.Serialize(original));
@@ -54,6 +58,8 @@ public sealed class EngineSnapshotJsonTests
         Assert.AreEqual(original.GameState, copy.GameState);
         CollectionAssert.AreEqual(original.Screens.ToArray(), copy.Screens.ToArray());
         Assert.AreEqual(original.FocusedItem, copy.FocusedItem);
+        Assert.AreEqual(original.ShowFrameRate, copy.ShowFrameRate);
+        Assert.AreEqual(original.FramesPerSecond, copy.FramesPerSecond);
     }
 
     [TestMethod]

@@ -121,3 +121,19 @@ canvas {
 .screen-options [aria-checked='true'] {
   background: #8a5a1c;
 }
+
+/* Debug frame-rate readout (F3); above the screen overlay and never in the way of clicks. */
+.frame-rate {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  background: rgb(0 0 0 / 0.6);
+  font: 1rem/1.2 ui-monospace, monospace;
+  pointer-events: none;
+}
+
+.frame-rate[hidden] {
+  display: none;
+}
