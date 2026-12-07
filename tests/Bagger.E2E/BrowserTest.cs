@@ -159,9 +159,12 @@ public sealed record EngineState(
     int Triangles,
     string GameState,
     IReadOnlyList<string> Screens,
-    string? FocusedItem)
+    string? FocusedItem,
+    bool ShowFrameRate,
+    double FramesPerSecond)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
-        $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem}";
+        $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
+        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#}";
 }

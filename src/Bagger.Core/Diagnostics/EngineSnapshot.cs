@@ -27,4 +27,10 @@ public sealed record EngineSnapshot(
 
     /// <summary>Id of the focused item on the top screen, or null when no screen (or no enabled item) is open.</summary>
     public string? FocusedItem { get; init; }
+
+    /// <summary>Whether the frame-rate readout is shown.</summary>
+    public bool ShowFrameRate { get; init; }
+
+    /// <summary>Rendered frames per second, measured whether or not the readout is shown.</summary>
+    public double FramesPerSecond { get; init; }
 }

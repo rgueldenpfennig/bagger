@@ -3,13 +3,18 @@
 // Focus, navigation and every decision live in C#; new screens need no changes here.
 
 let overlay = null;
+let frameRateReadout = null;
 let focusReturnTarget = null;
 let activateHandler = null;
 let model = null;
 
-/** Binds the renderer to its overlay element; `returnFocusTo` gets the focus when the last screen closes. */
-export function attach(overlayElement, returnFocusTo) {
+/**
+ * Binds the renderer to its overlay element; `returnFocusTo` gets the focus when the last screen closes.
+ * `frameRateElement` shows the debug frame-rate readout.
+ */
+export function attach(overlayElement, returnFocusTo, frameRateElement) {
   overlay = overlayElement;
+  frameRateReadout = frameRateElement;
   focusReturnTarget = returnFocusTo;
   overlay.addEventListener('click', onClick);
 }
@@ -22,6 +27,12 @@ export function setActivateHandler(handler) {
 /** True while a screen is shown. */
 export function isOpen() {
   return model !== null;
+}
+
+/** Shows `text` (e.g. "60 FPS") in the frame-rate readout; an empty string hides it. */
+export function setFrameRate(text) {
+  frameRateReadout.textContent = text;
+  frameRateReadout.hidden = text === '';
 }
 
 /** Shows the screen described by `json` (Bagger.Core.Ui.ScreenJson), or closes the overlay for `null`. */

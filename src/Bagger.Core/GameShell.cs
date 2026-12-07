@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Bagger.Core.Diagnostics;
 using Bagger.Core.Graphics;
 using Bagger.Core.States;
@@ -33,8 +34,13 @@ public sealed class GameShell
     /// <summary>Key that pauses while playing, in addition to <c>Escape</c>.</summary>
     public const string PauseKey = "KeyP";
 
+    /// <summary>Key that shows or hides the frame-rate readout, in every state.</summary>
+    public const string FrameRateKey = "F3";
+
     private readonly HashSet<string> _keysDown = new(StringComparer.Ordinal);
     private readonly UiPresenter _presenter;
+    private readonly FrameRateCounter _frameRate = new();
+    private string _lastFrameRateText = string.Empty;
 
     /// <summary>Creates a shell in <see cref="GameState.Boot"/>; call <see cref="Start"/> to show the main menu.</summary>
     public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null)
@@ -53,6 +59,9 @@ public sealed class GameShell
     /// <summary>The open screens.</summary>
     public ScreenStack Screens { get; } = new();
 
+    /// <summary>Whether the frame-rate readout is shown; toggled with <see cref="FrameRateKey"/>.</summary>
+    public bool ShowFrameRate { get; private set; }
+
     /// <summary>Leaves <see cref="GameState.Boot"/> and opens the main menu.</summary>
     public void Start()
     {
@@ -61,37 +70,67 @@ public sealed class GameShell
     }
 
     /// <summary>Handles one display frame (see <see cref="GameLoop.OnFrame"/>).</summary>
-    public void OnFrame(double timestampMs) => Loop.OnFrame(timestampMs);
+    public void OnFrame(double timestampMs)
+    {
+        _frameRate.AddFrame(timestampMs);
+        Loop.OnFrame(timestampMs);
+    }
 
     /// <summary>
-    /// Handles a key event (<c>KeyboardEvent.code</c>). While a modal screen is open, keys navigate it and
-    /// never reach the game. While playing, <c>Escape</c> and <c>KeyP</c> pause; other keys go to the game.
+    /// Handles a key event (<c>KeyboardEvent.code</c>). <see cref="FrameRateKey"/> toggles the frame-rate
+    /// readout in every state. While a modal screen is open, keys navigate it and never reach the game.
+    /// While playing, <c>Escape</c> and <c>KeyP</c> pause; other keys go to the game.
     /// </summary>
-    public void OnKey(string code, bool isDown)
+    /// <returns>
+    /// True when the shell consumed the key (screen navigation, pause, frame-rate toggle), so the host should
+    /// suppress the browser's default action, e.g. clicking the focused button or moving the DOM focus.
+    /// </returns>
+    public bool OnKey(string code, bool isDown)
     {
         ArgumentException.ThrowIfNullOrEmpty(code);
+        var shift = _keysDown.Contains("ShiftLeft") || _keysDown.Contains("ShiftRight");
         if (!isDown)
         {
             _keysDown.Remove(code);
-            if (!Screens.IsModalOpen)
+            if (code == FrameRateKey)
             {
-                Loop.OnKey(code, isDown: false);
+                return true;
             }
 
-            return;
+            if (Screens.IsModalOpen)
+            {
+                return ScreenKeyMap.TryMap(code, shift, out _);
+            }
+
+            Loop.OnKey(code, isDown: false);
+            return false;
         }
 
         // Browsers repeat keydown while a key is held; screens must tell repeats from presses.
         var isRepeat = !_keysDown.Add(code);
+        if (code == FrameRateKey)
+        {
+            if (!isRepeat)
+            {
+                ShowFrameRate = !ShowFrameRate;
+            }
+
+            return true;
+        }
+
         if (Screens.IsModalOpen)
         {
-            var shift = _keysDown.Contains("ShiftLeft") || _keysDown.Contains("ShiftRight");
-            if (ScreenKeyMap.TryMap(code, shift, out var command) && (!isRepeat || ScreenKeyMap.AllowsRepeat(command)))
+            if (!ScreenKeyMap.TryMap(code, shift, out var command))
+            {
+                return false;
+            }
+
+            if (!isRepeat || ScreenKeyMap.AllowsRepeat(command))
             {
                 Screens.Handle(command);
             }
 
-            return;
+            return true;
         }
 
         if (States.Current == GameState.Playing && code is "Escape" or PauseKey)
@@ -101,10 +140,11 @@ public sealed class GameShell
                 Pause();
             }
 
-            return;
+            return true;
         }
 
         Loop.OnKey(code, isDown: true);
+        return false;
     }
 
     /// <summary>
@@ -127,12 +167,34 @@ public sealed class GameShell
     /// <summary>Returns the serialized top-screen model when it changed since the last call (see <see cref="UiPresenter"/>).</summary>
     public bool TryTakeUiUpdate([NotNullWhen(true)] out string? json) => _presenter.TryTakeUpdate(out json);
 
+    /// <summary>
+    /// Returns the frame-rate readout text when it changed since the last call: e.g. <c>"60 FPS"</c>, or an
+    /// empty string when the readout is hidden. The value changes at most once per averaging window.
+    /// </summary>
+    public bool TryTakeFrameRateUpdate([NotNullWhen(true)] out string? text)
+    {
+        var current = !ShowFrameRate ? string.Empty
+            : _frameRate.FramesPerSecond > 0 ? string.Create(CultureInfo.InvariantCulture, $"{_frameRate.FramesPerSecond:0} FPS")
+            : "-- FPS";
+        if (current == _lastFrameRateText)
+        {
+            text = null;
+            return false;
+        }
+
+        _lastFrameRateText = current;
+        text = current;
+        return true;
+    }
+
     /// <summary>Captures diagnostic state for tests and debugging.</summary>
     public EngineSnapshot Snapshot() => Loop.Snapshot() with
     {
         GameState = States.Current,
         Screens = [.. Screens.Screens.Select(screen => screen.Id)],
         FocusedItem = Screens.Top?.FocusedItem?.Id,
+        ShowFrameRate = ShowFrameRate,
+        FramesPerSecond = _frameRate.FramesPerSecond,
     };
 
     private void StartFreePlay()

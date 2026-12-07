@@ -39,11 +39,13 @@ public static partial class GameHost
         PushUi();
     }
 
+    /// <summary>Returns true when the game consumed the key, so main.js suppresses the browser's default action.</summary>
     [JSExport]
-    public static void OnKey(string code, bool isDown)
+    public static bool OnKey(string code, bool isDown)
     {
-        Shell.OnKey(code, isDown);
+        var handled = Shell.OnKey(code, isDown);
         PushUi();
+        return handled;
     }
 
     /// <summary>Called when the window loses focus or the page becomes hidden.</summary>
@@ -69,12 +71,17 @@ public static partial class GameHost
     [JSExport]
     public static string GetStateJson() => EngineSnapshotJson.Serialize(Shell.Snapshot());
 
-    // One interop call, and only when the top screen's model changed.
+    // At most one interop call each, and only when the top screen's model or the frame-rate text changed.
     private static void PushUi()
     {
         if (Shell.TryTakeUiUpdate(out var json))
         {
             UiInterop.Render(json);
+        }
+
+        if (Shell.TryTakeFrameRateUpdate(out var frameRate))
+        {
+            UiInterop.SetFrameRate(frameRate);
         }
     }
 }
