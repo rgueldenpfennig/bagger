@@ -23,6 +23,9 @@ public abstract class BrowserTest
     /// <summary>Viewport used for new pages; override to test other sizes.</summary>
     protected virtual ViewportSize Viewport => new() { Width = 1280, Height = 720 };
 
+    /// <summary>Browser locale (<c>navigator.languages</c>) for new pages; picks the default language and units.</summary>
+    protected virtual string Locale => "en-US";
+
     [TestInitialize]
     public async Task OpenPageAsync()
     {
@@ -30,6 +33,7 @@ public abstract class BrowserTest
         {
             BaseURL = E2EEnvironment.BaseUrl.ToString(),
             ViewportSize = Viewport,
+            Locale = Locale,
         });
         Page = await _context.NewPageAsync();
         Page.Console += (_, message) =>
@@ -161,10 +165,12 @@ public sealed record EngineState(
     IReadOnlyList<string> Screens,
     string? FocusedItem,
     bool ShowFrameRate,
-    double FramesPerSecond)
+    double FramesPerSecond,
+    string Language,
+    string UnitSystem)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
-        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#}";
+        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem}";
 }
