@@ -36,6 +36,11 @@ PR** (roughly ≤ 1 day of work, ≤ ~500 changed lines excluding tests).
 - Make criteria verifiable by automated tests. Avoid "looks good" / "feels smooth" unless paired
   with a measurable proxy (frame time, step count, pixel color at a point, position after N steps).
 - Name keyboard inputs by `KeyboardEvent.code` (`KeyW`, `ArrowLeft`, `Space`).
+- **Text and units:** an issue that adds player-facing text asks for translation keys in every
+  supported language (English and German), with real trade terms in each and the source for them;
+  texts with values use placeholders. Quantities are specified in SI units and shown through the unit
+  formatter (metric and imperial); state which quantity each displayed value is (length, volume,
+  speed, mass, angle). See `AGENTS.md` rule 9 and `docs/game-design.md` section 7.
 - Respect the architecture in `AGENTS.md` (Core vs Web, determinism, `IGraphicsDevice`).
 - Labels: `feature`, `engine`, `rendering`, `gameplay`, `testing`, `tooling`, `bug`.
 - **Dependencies:** after creating an issue, record each prerequisite as a native *blocked by*

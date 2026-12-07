@@ -12,13 +12,15 @@ description: >
 
 ## Boot sequence (`src/Bagger.Web/wwwroot/main.js`)
 
-1. `webgl.attach(canvas)` creates the WebGL2 context.
-2. `dotnet.create()` loads the runtime; `setModuleImports('bagger/webgl', webgl)` and
-   `setModuleImports('bagger/ui', ui)` register the JS modules that C# `[JSImport]`s refer to by
-   module name.
+1. `webgl.attach(canvas)` creates the WebGL2 context (its result is passed to `GameHost.Start`).
+2. `dotnet.create()` loads the runtime; `setModuleImports('bagger/webgl', webgl)`,
+   `setModuleImports('bagger/ui', ui)` and `setModuleImports('bagger/storage', storage)` register the
+   JS modules that C# `[JSImport]`s refer to by module name.
 3. `getAssemblyExports(mainAssemblyName)` returns the `[JSExport]`s, e.g.
    `exports.Bagger.Web.GameHost.OnFrame(ts)` (namespace path + class + method).
-4. `runMain()` runs `Program.cs`, then `GameHost.Start()` opens the main menu (one `ui.render` call);
+4. `runMain()` runs `Program.cs`, then `GameHost.Start(navigator.languages, webGl2Supported)` loads the
+   settings (`localStorage` via `storage.js`, defaults from the languages) and opens the main menu
+   (one `ui.setPage` and one `ui.render` call); without WebGL2 it only shows a translated status;
    `requestAnimationFrame` drives `OnFrame`. Keys, focus loss and clicks on screen items go to
    `OnKey`, `OnFocusLost` and `OnUiActivate`. `GameHost` pushes the screen model to `ui.render` only
    when `UiPresenter` reports a change.
