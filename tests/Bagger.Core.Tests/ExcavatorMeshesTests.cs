@@ -1,0 +1,270 @@
+using System.Numerics;
+using Bagger.Core.Excavators;
+using Bagger.Core.Graphics;
+
+namespace Bagger.Core.Tests;
+
+[TestClass]
+public sealed class ExcavatorMeshesTests
+{
+    private const float Tolerance = 1e-4f;
+
+    public static IEnumerable<object[]> Components =>
+    [
+        [BuiltInParts.Tracked],
+        [BuiltInParts.Wheeled],
+        [BuiltInParts.House],
+        [BuiltInParts.Boom],
+        [BuiltInParts.Stick],
+        [BuiltInParts.Bucket],
+        [BuiltInParts.DitchBucket],
+    ];
+
+    [TestMethod]
+    [DynamicData(nameof(Components))]
+    public void Build_IsNonEmptyAndInsideTheDeclaredBounds(IExcavatorComponent component)
+    {
+        var mesh = ExcavatorMeshes.Build(component);
+
+        Assert.IsGreaterThan(0, mesh.TriangleCount);
+        AssertInside(mesh, component.Bounds, component.Id);
+        MeshAssert.HasUnitNormals(mesh);
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Components))]
+    public void Build_FillsTheDeclaredBoundsLengthwise(IExcavatorComponent component)
+    {
+        var mesh = ExcavatorMeshes.Build(component);
+
+        var (min, max) = Extent(mesh);
+
+        // The declared length (X) is what the mesh actually spans, so dimensions in the bounds are real.
+        Assert.AreEqual(component.Bounds.Size.X, max.X - min.X, 0.06f, component.Id);
+    }
+
+    [TestMethod]
+    public void Coupler_IsInsideTheStickCouplerBounds()
+    {
+        var mesh = ExcavatorMeshes.BuildCoupler(BuiltInParts.Stick);
+
+        Assert.IsGreaterThan(0, mesh.TriangleCount);
+        AssertInside(mesh, BuiltInParts.Stick.CouplerBounds, "coupler");
+    }
+
+    [TestMethod]
+    public void Bucket_HasTeethReachingTheCuttingEdge_DitchBucketHasNone()
+    {
+        var bucket = ExcavatorMeshes.Build(BuiltInParts.Bucket);
+        var ditch = ExcavatorMeshes.Build(BuiltInParts.DitchBucket);
+
+        Assert.AreEqual(BuiltInParts.Bucket.TipPosition.X, Positions(bucket).Where(p => p.Color == ExcavatorPalette.Dark).Max(p => p.Position.X), Tolerance);
+        Assert.AreEqual(BuiltInParts.Bucket.TeethCount, CountColor(bucket, ExcavatorPalette.Dark) / 18, "Each tooth is a wedge of 18 vertices.");
+        Assert.AreEqual(0, CountColor(ditch, ExcavatorPalette.Dark));
+        Assert.IsGreaterThan(Extent(bucket).Max.Z, Extent(ditch).Max.Z, "The ditch bucket is wider.");
+    }
+
+    [TestMethod]
+    public void Palette_YellowBodyDarkUndercarriageBlackTiresSteelToolGlassCab()
+    {
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.House), ExcavatorPalette.Body));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.House), ExcavatorPalette.Glass));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Tracked), ExcavatorPalette.Track));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Tracked), ExcavatorPalette.Undercarriage));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Wheeled), ExcavatorPalette.Tire));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Boom), ExcavatorPalette.Body));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.DitchBucket), ExcavatorPalette.Steel));
+    }
+
+    [TestMethod]
+    public void House_CabIsLeftFrontAndCounterweightIsAtTheRear()
+    {
+        var house = BuiltInParts.House;
+        var mesh = ExcavatorMeshes.Build(house);
+
+        var glass = Positions(mesh).Where(p => p.Color == ExcavatorPalette.Glass).Select(p => p.Position).ToArray();
+
+        Assert.IsTrue(glass.All(p => p.Z <= -house.Width / 2 + house.CabWidth + Tolerance), "The cab sits on the left (−Z).");
+        Assert.IsTrue(glass.All(p => p.X >= house.FrontLength - house.CabLength - Tolerance), "The cab sits at the front.");
+        Assert.AreEqual(-house.TailRadius, Extent(mesh).Min.X, Tolerance, "The counterweight ends the house at the rear.");
+    }
+
+    [TestMethod]
+    public void Wheeled_HasFourTires()
+    {
+        var mesh = ExcavatorMeshes.Build(BuiltInParts.Wheeled);
+
+        var tireCenters = Positions(mesh).Where(p => p.Color == ExcavatorPalette.Tire).Select(p => p.Position)
+            .GroupBy(p => (MathF.Sign(p.X), MathF.Sign(p.Z)));
+
+        Assert.AreEqual(WheeledUndercarriage.WheelCount, tireCenters.Count());
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void CylinderParts_FitTheStroke(int index)
+    {
+        var spec = new[] { BuiltInParts.Boom.BoomCylinder, BuiltInParts.Boom.StickCylinder, BuiltInParts.Stick.ToolCylinder }[index];
+
+        var barrel = Extent(ExcavatorMeshes.BuildBarrel(spec));
+        var rod = Extent(ExcavatorMeshes.BuildRod(spec));
+
+        Assert.AreEqual(ExcavatorMeshes.BarrelLength(spec), barrel.Max.Y - barrel.Min.Y, Tolerance);
+        Assert.AreEqual(ExcavatorMeshes.RodLength(spec), rod.Max.Y - rod.Min.Y, Tolerance);
+        Assert.IsLessThan(spec.RetractedLength, ExcavatorMeshes.BarrelLength(spec), "The barrel never reaches past the rod pin.");
+        Assert.IsLessThanOrEqualTo(spec.RetractedLength, ExcavatorMeshes.RodLength(spec), "The rod never pokes out behind the base pin.");
+        Assert.IsGreaterThan(spec.ExtendedLength, ExcavatorMeshes.BarrelLength(spec) + ExcavatorMeshes.RodLength(spec), "The rod stays in the barrel when extended.");
+        Assert.AreEqual(spec.BarrelRadius, barrel.Max.X, Tolerance);
+    }
+
+    [TestMethod]
+    public void Build_RejectsNullAndUnknownComponents()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorMeshes.Build((IExcavatorComponent)null!));
+        Assert.ThrowsExactly<NotSupportedException>(() => ExcavatorMeshes.Build(new UnknownTool()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorMeshes.Build((TrackedUndercarriage)null!));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorMeshes.Build((WheeledUndercarriage)null!));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorMeshes.Build((UpperStructure)null!));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorMeshes.Build((Boom)null!));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorMeshes.Build((Stick)null!));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorMeshes.BuildCoupler(null!));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorMeshes.BarrelLength(null!));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorMeshes.RodLength(null!));
+    }
+
+    internal static (Vector3 Min, Vector3 Max) Extent(Mesh mesh)
+    {
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        for (var i = 0; i < mesh.VertexCount; i++)
+        {
+            min = Vector3.Min(min, mesh.GetPosition(i));
+            max = Vector3.Max(max, mesh.GetPosition(i));
+        }
+
+        return (min, max);
+    }
+
+    private static void AssertInside(Mesh mesh, BoundingBox bounds, string what)
+    {
+        for (var i = 0; i < mesh.VertexCount; i++)
+        {
+            Assert.IsTrue(bounds.Contains(mesh.GetPosition(i), Tolerance), $"{what}: vertex {i} at {mesh.GetPosition(i)} is outside {bounds}.");
+        }
+    }
+
+    private static IEnumerable<(Vector3 Position, Vector3 Color)> Positions(Mesh mesh) =>
+        Enumerable.Range(0, mesh.VertexCount).Select(i => (mesh.GetPosition(i), mesh.GetColor(i)));
+
+    private static int CountColor(Mesh mesh, Vector3 color) => Positions(mesh).Count(p => p.Color == color);
+
+    private sealed class UnknownTool : ITool
+    {
+        public string Id => "unknown";
+
+        public string NameKey => "part.tool";
+
+        public ComponentKind Kind => ComponentKind.Tool;
+
+        public BoundingBox Bounds => default;
+
+        public IReadOnlyList<MountPoint> MountPoints => [];
+
+        public string CouplerClass => BuiltInParts.CouplerClass;
+
+        public float Width => 1;
+
+        public float Capacity => 0;
+
+        public Vector3 TipPosition => Vector3.UnitX;
+    }
+}
+
+[TestClass]
+public sealed class ExcavatorRendererTests
+{
+    private const int InstancesPerExcavator = 5 + 1 + (4 * 2); // parts, coupler, barrel + rod per cylinder
+
+    [TestMethod]
+    public void AddInstances_AddsEveryPartWithItsTransform()
+    {
+        var graphics = new FakeGraphicsDevice();
+        var excavator = new Excavator(ExcavatorDefinitionTests.Default(), default);
+        var batch = new InstanceBatch();
+
+        new ExcavatorRenderer().AddInstances(graphics, batch, excavator);
+
+        Assert.AreEqual(InstancesPerExcavator, batch.Count);
+        Assert.AreEqual(excavator.Transforms[ComponentKind.Undercarriage], batch.GetModelMatrix(0));
+        Assert.AreEqual(excavator.Transforms[ComponentKind.Tool], batch.GetModelMatrix(4));
+        Assert.AreEqual(excavator.Transforms[ComponentKind.Tool], batch.GetModelMatrix(5), "The coupler turns with the tool.");
+        Assert.AreEqual(12, graphics.Meshes.Count, "5 parts + coupler + a barrel and a rod per cylinder size (the boom pair shares theirs).");
+    }
+
+    [TestMethod]
+    public void AddInstances_CylindersRunFromPinToPin()
+    {
+        var graphics = new FakeGraphicsDevice();
+        var excavator = new Excavator(ExcavatorDefinitionTests.Default(), default);
+        var batch = new InstanceBatch();
+
+        new ExcavatorRenderer().AddInstances(graphics, batch, excavator);
+
+        for (var i = 0; i < 4; i++)
+        {
+            var cylinder = excavator.Transforms.Cylinders[i];
+            var barrel = batch.GetModelMatrix(6 + (2 * i));
+            var rod = batch.GetModelMatrix(7 + (2 * i));
+            var direction = Vector3.Normalize(cylinder.Rod - cylinder.Base);
+            JointTests.AssertVector(cylinder.Base, Vector3.Transform(Vector3.Zero, barrel));
+            JointTests.AssertVector(cylinder.Base + direction, Vector3.Transform(Vector3.UnitY, barrel), message: "The barrel points at the rod pin.");
+            JointTests.AssertVector(cylinder.Rod, Vector3.Transform(Vector3.Zero, rod));
+            JointTests.AssertVector(cylinder.Rod - direction, Vector3.Transform(Vector3.UnitY, rod), message: "The rod points at the base pin.");
+            Assert.AreEqual(1f, barrel.GetDeterminant(), 1e-4f, "Cylinder transforms are rigid.");
+        }
+    }
+
+    [TestMethod]
+    public void AddInstances_BuildsMeshesOncePerDeviceAndReusesThemAcrossRespawns()
+    {
+        var graphics = new FakeGraphicsDevice();
+        var renderer = new ExcavatorRenderer();
+        var batch = new InstanceBatch();
+        var bucket = new Excavator(ExcavatorDefinitionTests.Default(), default);
+        var ditch = new Excavator(ExcavatorDefinitionTests.Default(tool: BuiltInParts.DitchBucket), default);
+
+        renderer.AddInstances(graphics, batch, bucket);
+        renderer.AddInstances(graphics, batch, bucket);
+        renderer.AddInstances(graphics, batch, ditch);
+        renderer.AddInstances(graphics, batch, new Excavator(ExcavatorDefinitionTests.Default(), default));
+
+        Assert.AreEqual(13, graphics.Meshes.Count, "Only the ditch bucket was new.");
+        Assert.AreEqual(13, renderer.MeshCount);
+    }
+
+    [TestMethod]
+    public void AddInstances_RecreatesMeshesOnANewDevice()
+    {
+        var renderer = new ExcavatorRenderer();
+        var excavator = new Excavator(ExcavatorDefinitionTests.Default(), default);
+        renderer.AddInstances(new FakeGraphicsDevice(), new InstanceBatch(), excavator);
+        var other = new FakeGraphicsDevice();
+
+        renderer.AddInstances(other, new InstanceBatch(), excavator);
+
+        Assert.AreEqual(12, other.Meshes.Count);
+    }
+
+    [TestMethod]
+    public void AddInstances_RejectsNullArguments()
+    {
+        var renderer = new ExcavatorRenderer();
+        var excavator = new Excavator(ExcavatorDefinitionTests.Default(), default);
+
+        Assert.ThrowsExactly<ArgumentNullException>(() => renderer.AddInstances(null!, new InstanceBatch(), excavator));
+        Assert.ThrowsExactly<ArgumentNullException>(() => renderer.AddInstances(new FakeGraphicsDevice(), null!, excavator));
+        Assert.ThrowsExactly<ArgumentNullException>(() => renderer.AddInstances(new FakeGraphicsDevice(), new InstanceBatch(), null!));
+    }
+}
