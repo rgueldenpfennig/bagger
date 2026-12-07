@@ -85,16 +85,46 @@ public sealed class GameLoopTests
     }
 
     [TestMethod]
-    public void OnBlur_ReleasesHeldKeys()
+    public void ReleaseKeys_ReleasesHeldKeys()
     {
         var (loop, game, _) = CreateLoop();
         loop.OnFrame(0);
         loop.OnKey("KeyW", isDown: true);
 
-        loop.OnBlur();
+        loop.ReleaseKeys();
         loop.OnFrame(StepMs);
 
         Assert.IsEmpty(game.Updates[0].Input.Held);
+    }
+
+    [TestMethod]
+    public void NotSimulating_RendersWithoutUpdating()
+    {
+        var (loop, game, _) = CreateLoop();
+        loop.IsSimulating = false;
+
+        loop.OnFrame(0);
+        loop.OnFrame(5 * StepMs);
+
+        Assert.IsEmpty(game.Updates);
+        Assert.HasCount(2, game.Renders);
+        Assert.AreEqual(0, loop.Tick);
+        Assert.AreEqual(2, loop.Frame);
+    }
+
+    [TestMethod]
+    public void ResumingSimulation_DoesNotCatchUpOnSkippedTime()
+    {
+        var (loop, game, _) = CreateLoop();
+        loop.OnFrame(0);
+        loop.IsSimulating = false;
+        loop.OnFrame(5 * StepMs);
+
+        loop.IsSimulating = true;
+        loop.OnFrame(6 * StepMs);
+
+        Assert.HasCount(1, game.Updates);
+        Assert.AreEqual(1, loop.Tick);
     }
 
     [TestMethod]

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Bagger.Core.Diagnostics;
+using Bagger.Core.States;
 
 namespace Bagger.Core.Tests;
 
@@ -9,15 +10,37 @@ public sealed class EngineSnapshotJsonTests
     [TestMethod]
     public void Serialize_UsesCamelCaseContract()
     {
-        var json = EngineSnapshotJson.Serialize(new EngineSnapshot(3, 4, 800, 600, ["KeyW"], 2, 8204));
+        var snapshot = new EngineSnapshot(3, 4, 800, 600, ["KeyW"], 2, 8204)
+        {
+            GameState = GameState.Paused,
+            Screens = ["pause"],
+            FocusedItem = "resume",
+        };
 
-        Assert.AreEqual("""{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"],"drawCalls":2,"triangles":8204}""", json);
+        var json = EngineSnapshotJson.Serialize(snapshot);
+
+        Assert.AreEqual(
+            """{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"],"drawCalls":2,"triangles":8204,"gameState":"Paused","screens":["pause"],"focusedItem":"resume"}""",
+            json);
+    }
+
+    [TestMethod]
+    public void Serialize_WithoutScreens_HasEmptyListAndNullFocus()
+    {
+        var json = EngineSnapshotJson.Serialize(new EngineSnapshot(0, 0, 1, 1, [], 0, 0));
+
+        Assert.EndsWith(""","gameState":"Boot","screens":[],"focusedItem":null}""", json);
     }
 
     [TestMethod]
     public void Deserialize_RoundTrips()
     {
-        var original = new EngineSnapshot(10, 12, 1024, 768, ["ArrowUp", "Space"], 3, 99);
+        var original = new EngineSnapshot(10, 12, 1024, 768, ["ArrowUp", "Space"], 3, 99)
+        {
+            GameState = GameState.MainMenu,
+            Screens = ["main-menu"],
+            FocusedItem = "free-play",
+        };
 
         var copy = EngineSnapshotJson.Deserialize(EngineSnapshotJson.Serialize(original));
 
@@ -28,6 +51,9 @@ public sealed class EngineSnapshotJsonTests
         CollectionAssert.AreEqual(original.HeldKeys.ToArray(), copy.HeldKeys.ToArray());
         Assert.AreEqual(original.DrawCalls, copy.DrawCalls);
         Assert.AreEqual(original.Triangles, copy.Triangles);
+        Assert.AreEqual(original.GameState, copy.GameState);
+        CollectionAssert.AreEqual(original.Screens.ToArray(), copy.Screens.ToArray());
+        Assert.AreEqual(original.FocusedItem, copy.FocusedItem);
     }
 
     [TestMethod]

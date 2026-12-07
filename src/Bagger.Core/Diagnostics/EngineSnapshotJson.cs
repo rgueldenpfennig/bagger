@@ -16,6 +16,8 @@ public static class EngineSnapshotJson
         ?? throw new JsonException("Snapshot JSON was null.");
 }
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    UseStringEnumConverter = true)]
 [JsonSerializable(typeof(EngineSnapshot))]
 internal sealed partial class EngineSnapshotJsonContext : JsonSerializerContext;
