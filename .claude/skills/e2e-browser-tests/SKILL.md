@@ -51,6 +51,9 @@ Rules:
   `GameShell.Snapshot()` for game state and screens),
   unit-test the JSON contract in `EngineSnapshotJsonTests`, and mirror it in `EngineState`
   (`tests/Bagger.E2E/BrowserTest.cs`).
+- To check that something *happened* (a spawn, a tool change, a joint hitting its limit), look for
+  its game event in `recentEvents` (the last 32 delivered events as `{tick, type}`). Compare ticks
+  with a state read before the action, since older events of the same type may still be listed.
 - Give HTML elements `data-testid` attributes and select them with `GetByTestId`. Screens and items
   get theirs automatically: `screen-<id>` and `item-<screen>-<item>`.
 - Keys are `KeyboardEvent.code` values (`KeyW`, `ArrowLeft`, `Space`).

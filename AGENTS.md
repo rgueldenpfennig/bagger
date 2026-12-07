@@ -54,6 +54,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          UnitFormatter (SI → metric/imperial), UnitConversion, LocaleDefaults, Localizer
   Settings/              PlayerSettings (language, unit system), SettingsStore (JSON via IKeyValueStore)
   States/                GameStateMachine (Boot → MainMenu → Playing ⇄ Paused) with observable transitions
+  Simulation/            World (entities with stable ids, systems run in SystemPhase order), IGameSystem,
+                         GameEvents (typed struct events, delivered at the end of the tick) and the first events
   Ui/                    Screen system: ScreenStack, Screen + items (button, option group, text, note),
                          NavigationCommand, ScreenKeyMap, ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
   Excavators/            Modular excavator: components as data (records with mount points and joints),
@@ -65,8 +67,9 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   GameShell.cs           Owns loop, game state, settings and screens; routes input; defines main menu,
                          pause, settings and garage screens
   GameLoop.cs, IGame.cs  Host-independent loop driving an IGame (simulates only while Playing)
-  GameScene.cs           Current IGame: ground plane + the excavator driven through the KeyMap, its cameras;
+  GameScene.cs           Current IGame: a World with the excavator entity, ground plane and cameras;
                          respawns it from a catalog selection and cycles its tools
+  GameSceneSystems.cs    The scene's world systems: player input, machine, camera
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
                          ui.js is the generic screen renderer and the corner garage button,
                          storage.js wraps localStorage)
@@ -106,6 +109,15 @@ docs/game-design.md      Game vision, gameplay loop and planned systems (directi
    (`"Dig to {depth}"`). Quantities are stored and simulated in SI units (m, m³, m/s, kg, rad) and
    shown only through `UnitFormatter`, never formatted by hand. The app ships without ICU culture
    data (`InvariantGlobalization`), so never format numbers with `CultureInfo`; use `NumberFormatter`.
+10. **The world updates in one fixed order.** Simulation code is an `IGameSystem` of the scene's `World`,
+    which runs once per tick by `SystemPhase`: **input → machine → soil → objects → rules →
+    presentation** (systems of one phase run in the order they were added). Systems do not call each
+    other: they share the world's entities (stable `EntityId`s, iterated in id order) and talk through
+    game events. Events are `readonly record struct`s implementing `IGameEvent`, published into
+    `World.Events` and delivered to subscribers in publish order at the end of the tick; events
+    published while delivering wait for the next tick, and events raised between ticks (menus) are
+    delivered at the end of the next tick, or of the frame while the simulation is stopped. Publishing
+    must not allocate. The last 32 delivered events appear in `EngineSnapshot.RecentEvents`.
 
 ## Commands
 
