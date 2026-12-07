@@ -29,7 +29,7 @@ public sealed class CameraTests : BrowserTest
     [TestMethod]
     public async Task ArrowLeft_RotatesCamera()
     {
-        await OpenGameAsync();                       // waits for body[data-ready='true']
+        await OpenGameAsync();                       // boots, clicks "Free play", waits for Playing
         var before = await GetStateAsync();
 
         await Page.Keyboard.DownAsync("ArrowLeft");
@@ -41,13 +41,18 @@ public sealed class CameraTests : BrowserTest
 ```
 
 Rules:
+- The app boots into the main menu. `OpenGameAsync()` starts free play so the simulation runs;
+  use `OpenMainMenuAsync()` to test the menu itself. Snapshot fields `gameState`, `screens` and
+  `focusedItem` show where the player is.
 - **No fixed sleeps.** Poll engine state with `WaitForStateAsync`, or use Playwright's auto-waiting
   locators (`Page.GetByTestId(...)`).
 - Observe the game through `window.bagger.getState()` (`EngineSnapshot`). To expose new state:
-  add a property to `Bagger.Core.Diagnostics.EngineSnapshot`, fill it in `GameLoop.Snapshot()`,
+  add a property to `Bagger.Core.Diagnostics.EngineSnapshot`, fill it in `GameLoop.Snapshot()` (or
+  `GameShell.Snapshot()` for game state and screens),
   unit-test the JSON contract in `EngineSnapshotJsonTests`, and mirror it in `EngineState`
   (`tests/Bagger.E2E/BrowserTest.cs`).
-- Give HTML elements `data-testid` attributes and select them with `GetByTestId`.
+- Give HTML elements `data-testid` attributes and select them with `GetByTestId`. Screens and items
+  get theirs automatically: `screen-<id>` and `item-<screen>-<item>`.
 - Keys are `KeyboardEvent.code` values (`KeyW`, `ArrowLeft`, `Space`).
 - Tests run in parallel (method level); never share mutable state between tests.
 - Keep each test focused on one user-visible behavior; logic details belong in unit tests.
