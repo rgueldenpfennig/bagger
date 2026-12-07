@@ -41,6 +41,7 @@ merges it. CI (`.github/workflows/ci.yml`) builds, checks formatting, enforces c
 library, runs the browser tests, and uploads a playable build as an artifact.
 
 Agent and contributor instructions: [AGENTS.md](AGENTS.md).
+Where the game is heading: [docs/game-design.md](docs/game-design.md).
 
 ## Project structure
 
@@ -51,4 +52,5 @@ Agent and contributor instructions: [AGENTS.md](AGENTS.md).
 | `tests/Bagger.Core.Tests`| MSTest unit tests                                           |
 | `tests/Bagger.E2E`       | Playwright browser tests against the published app          |
 | `eng/`                   | Build/CI helper scripts                                     |
+| `docs/`                  | Game design concept (vision, gameplay loop, roadmap)        |
 | `.claude/skills/`        | Agent skills for this project                               |
