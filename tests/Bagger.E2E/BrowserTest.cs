@@ -173,12 +173,13 @@ public sealed record EngineState(
     string Language,
     string UnitSystem,
     bool MenuOpen,
-    ExcavatorState? Excavator)
+    ExcavatorState? Excavator,
+    string? CameraMode)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
-        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator}";
+        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode}";
 }
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.ExcavatorSnapshot.</summary>
@@ -189,7 +190,9 @@ public sealed record ExcavatorState(
     float Heading,
     JointsState Joints,
     PointState ToolTip,
-    int SpawnCount);
+    int SpawnCount,
+    float Speed,
+    PointState Velocity);
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.Point3.</summary>
 public sealed record PointState(float X, float Y, float Z);
