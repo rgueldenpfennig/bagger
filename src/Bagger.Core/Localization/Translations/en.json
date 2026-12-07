@@ -1,0 +1,21 @@
+{
+  "language.name": "English",
+  "number.decimalSeparator": ".",
+  "number.groupSeparator": ",",
+  "app.title": "Bagger",
+  "app.canvasLabel": "Bagger game",
+  "app.webGl2Unsupported": "This browser does not support WebGL2.",
+  "common.back": "Back",
+  "menu.settings": "Settings",
+  "mainMenu.freePlay": "Free play",
+  "pause.title": "Paused",
+  "pause.resume": "Resume",
+  "pause.mainMenu": "Main menu",
+  "settings.title": "Settings",
+  "settings.language": "Language",
+  "settings.units": "Units",
+  "settings.units.metric": "Metric",
+  "settings.units.imperial": "Imperial",
+  "debug.frameRate": "{fps} FPS",
+  "debug.frameRateUnknown": "-- FPS"
+}
