@@ -25,6 +25,13 @@ PR** (roughly ≤ 1 day of work, ≤ ~500 changed lines excluding tests).
 
 ## Guidelines
 
+- Start from `docs/game-design.md`: new issues should fit its pillars, input platforms and planned
+  systems (S1–S12). Refer to the system or section an issue implements in its Context. When the
+  maintainer makes a new product decision, add it to the decision log there (in a docs PR).
+- Gameplay and learning content must be realistic. Real-world facts shown to players (dimensions,
+  safety limits, colour codes) need a named source in the issue.
+- UI and input issues must cover keyboard, gamepad and touch, or say explicitly which are out of
+  scope.
 - One concern per issue; split "X and Y" features. Order issues so each builds on merged work.
 - Make criteria verifiable by automated tests. Avoid "looks good" / "feels smooth" unless paired
   with a measurable proxy (frame time, step count, pixel color at a point, position after N steps).

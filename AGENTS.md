@@ -14,6 +14,11 @@ The game is built iteratively. Requirements live in **GitHub issues**; each issu
 its own branch and delivered as a pull request that the maintainer reviews and merges. Do not invent
 gameplay that no issue asks for.
 
+The game's direction (vision, gameplay loop, learning goals, input platforms, planned systems,
+decision log) is described in [`docs/game-design.md`](docs/game-design.md). Read the sections
+relevant to your issue for context. It is **direction, not requirements**: issues win when they
+differ, and nothing from it is built without an issue.
+
 Planning metadata on GitHub:
 - **Dependencies** use GitHub's native *blocked by* relationship between issues (shown in the issue
   sidebar). They are the source of truth for ordering; issue bodies may mention them in prose too.
@@ -49,6 +54,7 @@ src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport])
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`)
+docs/game-design.md      Game vision, gameplay loop and planned systems (direction, not requirements)
 .claude/skills/          Project-specific agent skills (see "Skills" below)
 ```
 
