@@ -3,19 +3,21 @@
 // Focus, navigation and every decision live in C#; new screens need no changes here.
 
 let overlay = null;
+let canvasElement = null;
+let statusLine = null;
 let frameRateReadout = null;
-let focusReturnTarget = null;
 let activateHandler = null;
 let model = null;
 
 /**
- * Binds the renderer to its overlay element; `returnFocusTo` gets the focus when the last screen closes.
- * `frameRateElement` shows the debug frame-rate readout.
+ * Binds the renderer to its elements: the screen overlay, the game canvas (gets the focus when the last
+ * screen closes), the status line and the debug frame-rate readout.
  */
-export function attach(overlayElement, returnFocusTo, frameRateElement) {
+export function attach({ overlay: overlayElement, canvas, status, frameRate }) {
   overlay = overlayElement;
-  frameRateReadout = frameRateElement;
-  focusReturnTarget = returnFocusTo;
+  canvasElement = canvas;
+  statusLine = status;
+  frameRateReadout = frameRate;
   overlay.addEventListener('click', onClick);
 }
 
@@ -35,6 +37,17 @@ export function setFrameRate(text) {
   frameRateReadout.hidden = text === '';
 }
 
+/** Shows `text` in the status line; an empty string hides it. */
+export function setStatus(text) {
+  statusLine.textContent = text;
+}
+
+/** Sets the document language (`lang`) and the canvas's accessible name, both translated by C#. */
+export function setPage(language, canvasLabel) {
+  document.documentElement.lang = language;
+  canvasElement.setAttribute('aria-label', canvasLabel);
+}
+
 /** Shows the screen described by `json` (Bagger.Core.Ui.ScreenJson), or closes the overlay for `null`. */
 export function render(json) {
   const wasOpen = model !== null;
@@ -43,7 +56,7 @@ export function render(json) {
     overlay.hidden = true;
     overlay.replaceChildren();
     if (wasOpen) {
-      focusReturnTarget.focus({ preventScroll: true });
+      canvasElement.focus({ preventScroll: true });
     }
     return;
   }

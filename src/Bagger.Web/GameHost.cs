@@ -2,6 +2,8 @@ using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
 using Bagger.Core;
 using Bagger.Core.Diagnostics;
+using Bagger.Core.Localization;
+using Bagger.Core.Settings;
 using Bagger.Web.Interop;
 
 namespace Bagger.Web;
@@ -23,13 +25,28 @@ public static partial class GameHost
     private static WebGlGraphicsDevice Graphics =>
         _graphics ?? throw new InvalidOperationException("GameHost.Start has not been called.");
 
+    /// <summary>
+    /// Loads the player's settings (defaults from <paramref name="browserLanguages"/>, i.e.
+    /// <c>navigator.languages</c>) and starts the game. Without WebGL2 it only shows a translated message
+    /// and returns false.
+    /// </summary>
     [JSExport]
-    public static void Start()
+    public static bool Start(string[] browserLanguages, bool webGl2Supported)
     {
+        var store = new SettingsStore(new LocalStorageStore());
+        var settings = store.Load(browserLanguages);
+        if (!webGl2Supported)
+        {
+            UiInterop.SetStatus(Translations.For(settings.Language)[TextKeys.WebGl2Unsupported]);
+            return false;
+        }
+
+        settings.Changed += store.Save;
         _graphics = new WebGlGraphicsDevice();
-        _shell = new GameShell(new ReferenceScene(), _graphics);
+        _shell = new GameShell(new ReferenceScene(), _graphics, settings: settings);
         Shell.Start();
         PushUi();
+        return true;
     }
 
     [JSExport]
@@ -71,9 +88,15 @@ public static partial class GameHost
     [JSExport]
     public static string GetStateJson() => EngineSnapshotJson.Serialize(Shell.Snapshot());
 
-    // At most one interop call each, and only when the top screen's model or the frame-rate text changed.
+    // At most one interop call each, and only when the page texts, the top screen's model or the
+    // frame-rate text changed.
     private static void PushUi()
     {
+        if (Shell.TryTakePageUpdate(out var page))
+        {
+            UiInterop.SetPage(page.Language, page.CanvasLabel);
+        }
+
         if (Shell.TryTakeUiUpdate(out var json))
         {
             UiInterop.Render(json);

@@ -9,6 +9,11 @@
     <!-- Required by the [JSImport]/[JSExport] source generators. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!--
+      No ICU culture data: texts and numbers are formatted by Bagger.Core.Localization for the supported
+      languages, which keeps the ICU shard (icudt_*.dat) out of the download.
+    -->
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
