@@ -250,6 +250,7 @@ ordering.
 | **Phase 2b: Gamepad & touch** (starts after Phase 2) | #15 gamepad (S3), #16 touch controls (S3) |
 | **Phase 2c: Graphics polish** (starts after Phase 2b) | #23 smooth shading and hemispheric ambient light, #24 sun shadow map, #25 chamfered box and swept tube primitives, #26 hoses, chamfers and bolt heads |
 | **Phase 3: Tools & objective** | #8 grapple, #9 breaker, #10 job framework with stars and results, first job: trench (S6) |
+| *No milestone* (started by number, independent of the phases) | #30 automated releases with versions, #31 project website on GitHub Pages |
 
 Not filed yet, roughly in this order: saving (S7), machine guide and tutorial (S9), hazards and
 safety rules, seeded sites (S8), replays (S10), truck loading, operator challenges.
@@ -287,3 +288,6 @@ safety rules, seeded sites (S8), replays (S10), truck loading, operator challeng
 | 2026-12-07 | **Conventional Commits** for commit messages and PR titles. |
 | 2026-12-07 | **Multiple languages** (English and German first) and **metric and imperial units** as separate player settings; the simulation stays SI internally. The unit option is labelled **"Imperial"** in the game (the units are the US customary ones). Filed as #18, before #3. |
 | 2026-12-07 | **Graphics polish** (*Phase 2c*, #23–#26): the procedural low-poly decision stays, but round parts get smooth shading, the scene gets hemispheric ambient light and a sun shadow map (with self-shadowing), and components gain chamfers, hydraulic hoses and bolt heads. No textures or imported models. |
+| 2026-12-07 | **Releases and website:** every merged change to the game that passes CI becomes a release automatically (#30). The SemVer version is calculated from the Conventional Commit types of all non-merge commits, and the release gets a tag, notes and a zip. The public website (#31) is built with **Astro** and hosted on **GitHub Pages** (`rgueldenpfennig.github.io/bagger/`), in English and German, and always serves the latest release at `/play/`. No cookies, analytics or third-party requests. npm is allowed only for the site (`site/`). |
+| 2026-12-07 | **Full commit history is kept:** PRs may be merged with merge commits (or rebased); squash merging is not required. Every commit follows Conventional Commits, because every commit's type counts for the version. |
+| 2026-12-07 | **No legal pages (imprint, privacy statement) for now**, and no milestone for #30/#31. Constraint noted: GitHub Pages cannot set custom headers (COOP/COEP), so multi-threaded WebAssembly is not available while the game is hosted there. |
