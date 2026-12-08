@@ -193,12 +193,15 @@ public sealed record EngineState(
     double? SoilVolume,
     int ChunksRebuiltLastFrame,
     bool KeyHelpVisible,
-    AudioStateSnapshot Audio)
+    AudioStateSnapshot Audio,
+    double? ToolFill,
+    double? ToolCapacity,
+    bool IsCutting)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
-        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} level={Level} soil={SoilVolume} chunksRebuilt={ChunksRebuiltLastFrame} " +
+        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} level={Level} soil={SoilVolume} toolFill={ToolFill} toolCapacity={ToolCapacity} cutting={IsCutting} chunksRebuilt={ChunksRebuiltLastFrame} " +
         $"audio={Audio.State}/{Audio.OneShotsPlayed}/{Audio.OutputLevel:0.####} " +
         $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}] keyHelp={KeyHelpVisible}";
 }
