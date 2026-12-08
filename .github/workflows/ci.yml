@@ -49,6 +49,15 @@ jobs:
         with:
           global-json-file: global.json
 
+      # Restoring the packages from the cache is faster than downloading them from nuget.org. The key covers
+      # every file that names a package or its version, so a change there starts a fresh cache.
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'eng/*.cs') }}
+          restore-keys: nuget-${{ runner.os }}-
+
       - name: Check the version calculation
         run: dotnet run eng/next-version.cs -- --self-test
 
