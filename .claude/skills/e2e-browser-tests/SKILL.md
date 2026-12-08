@@ -51,6 +51,10 @@ Rules:
   `focusedItem` show where the player is.
 - **No fixed sleeps.** Poll engine state with `WaitForStateAsync`, or use Playwright's auto-waiting
   locators (`Page.GetByTestId(...)`).
+- After an action that navigates (a click or Enter on a link), assert the new URL with
+  `Assertions.Expect(Page).ToHaveURLAsync(...)` (website tests: `ExpectSitePageAsync`), not
+  `Page.WaitForURLAsync`: that checks the URL before it listens for the navigation, so a navigation
+  committing in between is missed and the test times out on a busy runner.
 - Observe the game through `window.bagger.getState()` (`EngineSnapshot`). To expose new state:
   add a property to `Bagger.Core.Diagnostics.EngineSnapshot`, fill it in `GameLoop.Snapshot()` (or
   `GameShell.Snapshot()` for game state and screens),

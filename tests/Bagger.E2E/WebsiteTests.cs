@@ -39,6 +39,18 @@ public abstract partial class WebsiteTest : BrowserTest
         });
     }
 
+    /// <summary>
+    /// Waits until the page has navigated to the site page <paramref name="path"/> (relative to <c>/bagger/</c>).
+    /// </summary>
+    /// <remarks>
+    /// Polls the page's URL instead of calling <c>Page.WaitForURLAsync</c> after the action: that checks the URL
+    /// and only then listens for the navigation, so a navigation committing in between (as on a busy CI runner)
+    /// is missed and the wait times out although the page is already there.
+    /// </remarks>
+    protected async Task ExpectSitePageAsync(string path) =>
+        await Assertions.Expect(Page).ToHaveURLAsync(new Uri(E2EEnvironment.SiteUrl, path).ToString(),
+            new PageAssertionsToHaveURLOptions { Timeout = 30_000 });
+
     /// <summary>The URL path of the current page, e.g. <c>/bagger/de/</c>.</summary>
     protected string CurrentPath => new Uri(Page.Url).AbsolutePath;
 
@@ -87,13 +99,13 @@ public sealed class WebsiteTests : WebsiteTest
         await OpenSiteAsync();
 
         await Page.GetByTestId("language-de").ClickAsync();
-        await Page.WaitForURLAsync("**/bagger/de/");
+        await ExpectSitePageAsync("de/");
         Assert.AreEqual("de", await Page.Locator("html").GetAttributeAsync("lang"));
         Assert.AreEqual("Jetzt spielen", (await Page.GetByTestId("play-now").TextContentAsync())?.Trim());
         Assert.AreEqual("page", await Page.GetByTestId("language-de").GetAttributeAsync("aria-current"));
 
         await Page.GetByTestId("language-en").ClickAsync();
-        await Page.WaitForURLAsync("**/bagger/");
+        await ExpectSitePageAsync("");
         Assert.AreEqual("en", await Page.Locator("html").GetAttributeAsync("lang"));
         Assert.AreEqual("Play now", (await Page.GetByTestId("play-now").TextContentAsync())?.Trim());
         AssertNoPageErrors();
@@ -171,7 +183,7 @@ public sealed class WebsiteTests : WebsiteTest
 
         Assert.AreEqual("play-now", await Page.EvaluateAsync<string?>("() => document.activeElement.dataset.testid"));
         await Page.Keyboard.PressAsync("Enter");
-        await Page.WaitForURLAsync("**/bagger/play/");
+        await ExpectSitePageAsync("play/");
         AssertNoPageErrors();
     }
 
