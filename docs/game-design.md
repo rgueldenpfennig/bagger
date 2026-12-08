@@ -234,8 +234,8 @@ Systems the jobs above rely on, in rough order of need. All rules live in `Bagge
 | S8 | **Seeded sites** | Terrain shape, objects and buried utilities generated from a seed, so jobs are reproducible and best results comparable. |
 | S9 | **Tutorial and learning content** | Guided first jobs built from the same goal pieces as jobs, plus the briefing texts, tips, machine guide and glossary from section 3. |
 | S10 | **Replays** | Record the per-tick input actions; deterministic replay reproduces a session exactly. Used for regression tests ("golden replays"), bug reports and later "ghost" runs. |
-| S11 | **Settings and developer tools** | Settings: input bindings, graphics quality, later volume. Developer tools: debug overlay, wireframe, in debug builds only. |
-| S12 | **Sound** (later) | Deferred; procedural sound vs. sound files is undecided. Prepared for by S5, so that an `IAudioDevice` can later react to events. |
+| S11 | **Settings and developer tools** | Settings: input bindings, graphics quality, volume (#42). Developer tools: debug overlay, wireframe, in debug builds only. |
+| S12 | **Sound** | Procedurally generated sounds behind `IAudioDevice`, like rendering behind `IGraphicsDevice`: Core synthesizes short clips once (like the procedural meshes), decides what plays from the machine state and game events (S5), and sends one batch of voice parameters (gain, pitch) per frame; a thin Web Audio module plays them. Audio is output only and never affects the simulation. No sound files for now; a recording could later replace a single clip without changing the API. Music is planned but not drafted yet. |
 | S13 | **Languages and units** | Translation tables with English fallback and a completeness test, language and unit-system settings, SI-to-display formatting (section 7). |
 
 ## 9. Roadmap
@@ -249,6 +249,7 @@ ordering.
 | **Phase 2: Digging** | #17 world, update order and game events (S4, S5), #5 soil terrain, #6 digging, #7 HUD and help |
 | **Phase 2b: Gamepad & touch** (starts after Phase 2) | #15 gamepad (S3), #16 touch controls (S3) |
 | **Phase 2c: Graphics polish** (starts after Phase 2b) | #23 smooth shading and hemispheric ambient light, #24 sun shadow map, #25 chamfered box and swept tube primitives, #26 hoses, chamfers and bolt heads |
+| **Phase 2d: Sound** (after Phase 2c by order; #41–#44 can run in parallel, as they do not need Phase 2) | #41 audio foundation and menu sounds (S12), #42 volume settings (S11), #43 engine, hydraulics and travel sounds, #44 travel alarm and horn, #45 digging sounds |
 | **Phase 3: Tools & objective** | #8 grapple, #9 breaker, #10 job framework with stars and results, first job: trench (S6) |
 | *No milestone* (started by number, independent of the phases) | #30 automated releases with versions, #31 project website on GitHub Pages |
 
@@ -260,8 +261,10 @@ safety rules, seeded sites (S8), replays (S10), truck loading, operator challeng
 - **Career mode:** an earthmoving company with money, machine purchases and upgrades (hydraulic
   speed, bigger buckets, engine), reputation unlocking new sites. The chapter/star structure above
   is designed so a career can be added on top later.
-- **Sound** (S12): engine hum whose pitch follows engine speed, hydraulics, soil, breaker; the
-  approach is undecided.
+- **Music** (S12): background music for menus and jobs, with its own
+  volume setting. Planned; to be drafted later.
+- **More sounds:** grapple and breaker sounds come with #8 and #9; spatial (3D-positioned) sound
+  and different soil types are not planned yet.
 - **More machines:** mini excavator, long-reach excavator, wheel loader, dump truck driving.
 - **Voxel soil** behind `ISoilVolume` (overhangs, tunnels).
 - **Physics:** stability and tipping (load charts are real learning content).
@@ -291,3 +294,4 @@ safety rules, seeded sites (S8), replays (S10), truck loading, operator challeng
 | 2026-12-07 | **Releases and website:** every merged change to the game that passes CI becomes a release automatically (#30). The SemVer version is calculated from the Conventional Commit types of all non-merge commits, and the release gets a tag, notes and a zip. The public website (#31) is built with **Astro** and hosted on **GitHub Pages** (`rgueldenpfennig.github.io/bagger/`), in English and German, and always serves the latest release at `/play/`. No cookies, analytics or third-party requests. npm is allowed only for the site (`site/`). |
 | 2026-12-07 | **Full commit history is kept:** PRs may be merged with merge commits (or rebased); squash merging is not required. Every commit follows Conventional Commits, because every commit's type counts for the version. |
 | 2026-12-07 | **No legal pages (imprint, privacy statement) for now**, and no milestone for #30/#31. Constraint noted: GitHub Pages cannot set custom headers (COOP/COEP), so multi-threaded WebAssembly is not available while the game is hosted there. |
+| 2026-12-08 | **Sound** (*Phase 2d*, #41–#45): sounds are **generated procedurally** in C# (no sound files), behind `IAudioDevice`, and never affect the simulation. The milestone comes after Phase 2c by order, but its issues that do not need Phase 2 may be worked on in parallel. The travel alarm and horn follow real site practice ([ISO 9533:2010](https://www.iso.org/standard/42250.html)). **Music** is planned and will be drafted later. |

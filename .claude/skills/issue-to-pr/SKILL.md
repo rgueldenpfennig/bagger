@@ -26,8 +26,9 @@ gh api repos/{owner}/{repo}/issues/<N>/dependencies/blocked_by \
   explicitly says to; then branch from the blocker's branch and note it in the PR.
 - "Pick up the next issue": choose the lowest-numbered open issue in the earliest open milestone
   whose blockers are all closed (`gh api 'repos/{owner}/{repo}/issues?state=open&milestone=<n>'`).
-  Milestone titles sort in work order (`Phase 1`, `Phase 2`, `Phase 2b`, `Phase 2c`, `Phase 3`, …), so
-  "earliest" means first by title, not by milestone number.
+  Milestone titles sort in work order (`Phase 1`, `Phase 2`, `Phase 2b`, `Phase 2c`, `Phase 2d`,
+  `Phase 3`, …), so "earliest" means first by title, not by milestone number. Issues from a later
+  milestone are started only when the user names them.
 
 - Extract the **acceptance criteria** and **test expectations**; they define the scope.
 - If something essential is ambiguous, ask (comment on the issue or ask the user) before coding.
