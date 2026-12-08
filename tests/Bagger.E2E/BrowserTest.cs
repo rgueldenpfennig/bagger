@@ -73,22 +73,31 @@ public abstract class BrowserTest
         }
     }
 
-    /// <summary>
-    /// Opens the app at <paramref name="path"/> (e.g. <c>"./?arg=--terrain=test-slope"</c>) and waits until the .NET
-    /// runtime has started and shows the main menu.
-    /// </summary>
-    protected async Task OpenMainMenuAsync(string path = "./")
+    /// <summary>Opens the app and waits until the .NET runtime has started and shows the main menu.</summary>
+    protected async Task OpenMainMenuAsync()
     {
-        await Page.GotoAsync(path);
+        await Page.GotoAsync("./");
         await Page.Locator("body[data-ready='true']").WaitForAsync(new LocatorWaitForOptions { Timeout = 60_000 });
     }
 
-    /// <summary>Opens the app at <paramref name="path"/> and starts free play from the main menu, so the simulation is running.</summary>
-    protected async Task OpenGameAsync(string path = "./")
+    /// <summary>Opens the app and starts free play from the main menu, so the simulation is running.</summary>
+    protected async Task OpenGameAsync()
     {
-        await OpenMainMenuAsync(path);
+        await OpenMainMenuAsync();
         await Page.GetByTestId("item-main-menu-free-play").ClickAsync();
         await WaitForStateAsync(s => s.GameState == "Playing");
+    }
+
+    /// <summary>
+    /// While playing, loads the level <paramref name="level"/> (e.g. <c>"test-slope"</c>) through the pause menu, the
+    /// way a player does, and waits until it is playing again.
+    /// </summary>
+    protected async Task<EngineState> LoadLevelAsync(string level)
+    {
+        await Page.Keyboard.PressAsync("Escape");
+        await Page.GetByTestId("item-pause-levels").ClickAsync();
+        await Page.GetByTestId($"item-levels-{level}").ClickAsync();
+        return await WaitForStateAsync(s => s.GameState == "Playing" && s.Level == level);
     }
 
     /// <summary>Reads the engine state via <c>window.bagger.getState()</c>.</summary>
@@ -180,13 +189,14 @@ public sealed record EngineState(
     string? CameraMode,
     string Version,
     IReadOnlyList<EventState> RecentEvents,
+    string? Level,
     double? SoilVolume,
     int ChunksRebuiltLastFrame)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
-        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} soil={SoilVolume} chunksRebuilt={ChunksRebuiltLastFrame} " +
+        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} level={Level} soil={SoilVolume} chunksRebuilt={ChunksRebuiltLastFrame} " +
         $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}]";
 }
 

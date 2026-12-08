@@ -84,7 +84,8 @@ public sealed class ControlsTests : BrowserTest
     public async Task Driving_ChangesThePicture_BecauseTheCameraFollows()
     {
         // Flat soil looks the same everywhere: the pit ahead gives the picture something that moves.
-        await OpenGameAsync("./?arg=--terrain=test-pit");
+        await OpenGameAsync();
+        await LoadLevelAsync("test-pit");
         (double X, double Y)[] ground = [.. from x in new[] { 0.05, 0.2, 0.3, 0.4, 0.8, 0.95 } from y in new[] { 0.35, 0.45, 0.55, 0.7, 0.82, 0.95 } select (x, y)];
         var before = await ReadPixelsAsync(ground);
 
