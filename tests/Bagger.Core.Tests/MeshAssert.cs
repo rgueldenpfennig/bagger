@@ -39,6 +39,26 @@ internal static class MeshAssert
     }
 
     /// <summary>
+    /// Each triangle's geometric normal points away from <paramref name="interior"/>, and its vertex normals lean
+    /// the same way (smooth shading: vertex normals differ from the face normal by less than 90°).
+    /// </summary>
+    public static void FacesOutward(Mesh mesh, Vector3 interior)
+    {
+        var indices = mesh.Indices;
+        for (var t = 0; t < mesh.TriangleCount; t++)
+        {
+            var (a, b, c) = (indices[3 * t], indices[(3 * t) + 1], indices[(3 * t) + 2]);
+            var pa = mesh.GetPosition(a);
+            var geometric = Vector3.Normalize(Vector3.Cross(mesh.GetPosition(b) - pa, mesh.GetPosition(c) - pa));
+            Assert.IsGreaterThan(0f, Vector3.Dot(geometric, pa - interior), $"Triangle {t} faces inward.");
+            foreach (var vertex in (int[])[a, b, c])
+            {
+                Assert.IsGreaterThan(0f, Vector3.Dot(geometric, mesh.GetNormal(vertex)), $"Triangle {t}: vertex {vertex} normal points inward.");
+            }
+        }
+    }
+
+    /// <summary>
     /// The surface is closed (watertight) and consistently oriented: every directed edge (by position)
     /// occurs exactly once and its reverse exactly once.
     /// </summary>
@@ -63,10 +83,19 @@ internal static class MeshAssert
         }
     }
 
+    /// <summary>Unit normals, flat shading, outward winding and a closed surface.</summary>
     public static void All(Mesh mesh, Vector3 interior)
     {
         HasUnitNormals(mesh);
         WindsOutward(mesh, interior);
+        IsClosed(mesh);
+    }
+
+    /// <summary>Unit normals, outward winding and a closed surface; vertex normals may be smoothed.</summary>
+    public static void AllSmooth(Mesh mesh, Vector3 interior)
+    {
+        HasUnitNormals(mesh);
+        FacesOutward(mesh, interior);
         IsClosed(mesh);
     }
 
