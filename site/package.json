@@ -1,0 +1,23 @@
+{
+  "name": "bagger-site",
+  "private": true,
+  "type": "module",
+  "description": "The Bagger website on GitHub Pages: home page in English and German, and the latest release at /play/.",
+  "engines": {
+    "node": "^26"
+  },
+  "scripts": {
+    "dev": "node scripts/fetch-game.mjs --if-missing && astro dev",
+    "build": "node scripts/fetch-game.mjs && astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "fetch-game": "node scripts/fetch-game.mjs"
+  },
+  "dependencies": {
+    "astro": "^7.4.14"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
+  }
+}

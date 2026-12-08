@@ -1,0 +1,68 @@
+---
+import { getAbsoluteLocaleUrl, getRelativeLocaleUrl } from 'astro:i18n';
+import { languages, toLang, useTranslations, type Lang } from '../i18n/ui';
+import '../styles/global.css';
+
+const lang = toLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const repositoryUrl = 'https://github.com/rgueldenpfennig/bagger';
+const others = Object.keys(languages) as Lang[];
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{t('site.title')}</title>
+    <meta name="description" content={t('site.description')} />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <link rel="canonical" href={getAbsoluteLocaleUrl(lang)} />
+    {others.map((l) => <link rel="alternate" hreflang={l} href={getAbsoluteLocaleUrl(l)} />)}
+    <link rel="alternate" hreflang="x-default" href={getAbsoluteLocaleUrl('en')} />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{t('nav.skip')}</a>
+    <header class="site-header">
+      <div class="wrap header-row">
+        <a class="brand" href={getRelativeLocaleUrl(lang)}>
+          <img src={`${base}favicon.svg`} alt="" width="28" height="28" />
+          Bagger
+        </a>
+        <nav aria-label={t('nav.language')}>
+          <ul class="language-switch" data-testid="language-switch">
+            {
+              others.map((l) => (
+                <li>
+                  <a
+                    href={getRelativeLocaleUrl(l)}
+                    lang={l}
+                    hreflang={l}
+                    aria-current={l === lang ? 'page' : undefined}
+                    data-testid={`language-${l}`}
+                  >
+                    {languages[l]}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          {t('footer.source')}{' '}
+          <a href={repositoryUrl} data-testid="github-link">{t('footer.github')}</a>{' · '}
+          <a href={`${repositoryUrl}/releases`}>{t('footer.releases')}</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
