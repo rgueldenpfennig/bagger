@@ -2,10 +2,24 @@ using System.Numerics;
 
 namespace Bagger.Core.Graphics;
 
+/// <summary>How the side wall of an extruded primitive (cylinder, prism) is shaded.</summary>
+public enum SideShading
+{
+    /// <summary>Every side face gets its own normal: crisp edges, right for angular parts (the default).</summary>
+    Flat,
+
+    /// <summary>
+    /// Each side-wall vertex gets the average of its two adjacent face normals, so the shader interpolates
+    /// a curved surface (round parts look round). The end caps stay flat.
+    /// </summary>
+    Smooth,
+}
+
 /// <summary>
-/// Builds flat-shaded, vertex-colored <see cref="Mesh"/>es from primitives (the procedural low-poly
-/// look). Every face gets its own vertices so normals are per face. All primitives are closed and wind
-/// counter-clockwise when seen from outside.
+/// Builds vertex-colored <see cref="Mesh"/>es from primitives (the procedural low-poly look). Faces are
+/// flat-shaded (every face gets its own vertices, so normals are per face) unless a primitive asks for
+/// <see cref="SideShading.Smooth"/> side walls. All primitives are closed and wind counter-clockwise when
+/// seen from outside.
 /// </summary>
 public sealed class MeshBuilder
 {
@@ -67,14 +81,20 @@ public sealed class MeshBuilder
         var hx = size.X / 2;
         var hy = size.Y / 2;
         ReadOnlySpan<Vector2> profile = [new(-hx, -hy), new(hx, -hy), new(hx, hy), new(-hx, hy)];
-        return AddExtrusion(profile, size.Z, Matrix4x4.CreateTranslation(center), color);
+        return AddExtrusion(profile, size.Z, Matrix4x4.CreateTranslation(center), color, SideShading.Flat);
     }
 
     /// <summary>
     /// Adds a cylinder whose axis is parallel to Y, approximated by a prism with
-    /// <paramref name="segments"/> side faces (6·n vertices, 4·n − 4 triangles).
+    /// <paramref name="segments"/> side faces (4·n − 4 triangles; 6·n vertices when flat, 4·n when smooth).
     /// </summary>
-    public MeshBuilder AddCylinder(Vector3 center, float radius, float height, int segments, Vector3 color)
+    /// <param name="center">Center of the cylinder.</param>
+    /// <param name="radius">Radius of the circle the profile's corners lie on.</param>
+    /// <param name="height">Length along Y.</param>
+    /// <param name="segments">Number of side faces (at least 3).</param>
+    /// <param name="color">Vertex color.</param>
+    /// <param name="sides"><see cref="SideShading.Smooth"/> gives radial side-wall normals (a round look).</param>
+    public MeshBuilder AddCylinder(Vector3 center, float radius, float height, int segments, Vector3 color, SideShading sides = SideShading.Flat)
     {
         RequirePositive(radius, nameof(radius));
         RequirePositive(height, nameof(height));
@@ -87,7 +107,7 @@ public sealed class MeshBuilder
             profile[i] = new Vector2(radius * MathF.Cos(angle), radius * MathF.Sin(angle));
         }
 
-        return AddExtrusion(profile, height, ZToYAxis * Matrix4x4.CreateTranslation(center), color);
+        return AddExtrusion(profile, height, ZToYAxis * Matrix4x4.CreateTranslation(center), color, sides);
     }
 
     /// <summary>
@@ -102,18 +122,26 @@ public sealed class MeshBuilder
         var hx = size.X / 2;
         var hy = size.Y / 2;
         ReadOnlySpan<Vector2> profile = [new(-hx, -hy), new(hx, -hy), new(-hx, hy)];
-        return AddExtrusion(profile, size.Z, Matrix4x4.CreateTranslation(center), color);
+        return AddExtrusion(profile, size.Z, Matrix4x4.CreateTranslation(center), color, SideShading.Flat);
     }
 
     /// <summary>
     /// Adds a prism: the convex <paramref name="profile"/> (in the XY plane, counter-clockwise seen from +Z)
     /// extruded along Z by <paramref name="depth"/>, centered on <paramref name="center"/>.
     /// </summary>
-    public MeshBuilder AddPrism(ReadOnlySpan<Vector2> profile, float depth, Vector3 center, Vector3 color)
+    /// <param name="profile">Convex profile, counter-clockwise seen from +Z.</param>
+    /// <param name="depth">Length along Z.</param>
+    /// <param name="center">Offset of the profile's origin and the middle of the extrusion.</param>
+    /// <param name="color">Vertex color.</param>
+    /// <param name="sides">
+    /// <see cref="SideShading.Smooth"/> averages the side-wall normals at each profile corner (radial for a
+    /// regular polygon around its center), for round parts approximated by a polygon.
+    /// </param>
+    public MeshBuilder AddPrism(ReadOnlySpan<Vector2> profile, float depth, Vector3 center, Vector3 color, SideShading sides = SideShading.Flat)
     {
         RequirePositive(depth, nameof(depth));
         RequireConvexCounterClockwise(profile);
-        return AddExtrusion(profile, depth, Matrix4x4.CreateTranslation(center), color);
+        return AddExtrusion(profile, depth, Matrix4x4.CreateTranslation(center), color, sides);
     }
 
     /// <summary>Creates the mesh from everything added so far. The builder can keep being used.</summary>
@@ -122,7 +150,7 @@ public sealed class MeshBuilder
     // Extrudes a convex CCW profile along local Z, then applies a rigid transform (rotation +
     // translation). Normals are computed from the transformed corners, so they stay correct and the
     // winding stays outward (a proper rotation keeps orientation).
-    private MeshBuilder AddExtrusion(ReadOnlySpan<Vector2> profile, float depth, Matrix4x4 transform, Vector3 color)
+    private MeshBuilder AddExtrusion(ReadOnlySpan<Vector2> profile, float depth, Matrix4x4 transform, Vector3 color, SideShading sides)
     {
         var n = profile.Length;
         var half = depth / 2;
@@ -134,16 +162,54 @@ public sealed class MeshBuilder
             back[i] = Vector3.Transform(new Vector3(profile[i], -half), transform);
         }
 
-        for (var i = 0; i < n; i++)
+        if (sides == SideShading.Smooth)
         {
-            var j = (i + 1) % n;
-            AddQuad(back[i], back[j], front[j], front[i], color);
+            AddSmoothSideWall(profile, front, back, transform, color);
+        }
+        else
+        {
+            for (var i = 0; i < n; i++)
+            {
+                var j = (i + 1) % n;
+                AddQuad(back[i], back[j], front[j], front[i], color);
+            }
         }
 
         AddPolygon(front, color);
         back.Reverse();
         AddPolygon(back, color);
         return this;
+    }
+
+    // One shared back/front vertex pair per profile corner, so neighboring side faces share their normals.
+    // A corner's normal is the average of the outward normals of the two profile edges meeting there.
+    private void AddSmoothSideWall(ReadOnlySpan<Vector2> profile, ReadOnlySpan<Vector3> front, ReadOnlySpan<Vector3> back, Matrix4x4 transform, Vector3 color)
+    {
+        var n = profile.Length;
+        var first = VertexCount;
+        for (var i = 0; i < n; i++)
+        {
+            var previous = OutwardEdgeNormal(profile[(i + n - 1) % n], profile[i]);
+            var next = OutwardEdgeNormal(profile[i], profile[(i + 1) % n]);
+            var local = Vector2.Normalize(previous + next);
+            var normal = Vector3.Normalize(Vector3.TransformNormal(new Vector3(local, 0), transform));
+            AddVertex(back[i], normal, color);
+            AddVertex(front[i], normal, color);
+        }
+
+        for (var i = 0; i < n; i++)
+        {
+            var j = (i + 1) % n;
+            int backI = first + (2 * i), frontI = backI + 1, backJ = first + (2 * j), frontJ = backJ + 1;
+            _indices.AddRange([backI, backJ, frontJ, backI, frontJ, frontI]);
+        }
+    }
+
+    // Outward normal of the edge from → to of a counter-clockwise profile (the edge direction turned clockwise).
+    private static Vector2 OutwardEdgeNormal(Vector2 from, Vector2 to)
+    {
+        var edge = Vector2.Normalize(to - from);
+        return new Vector2(edge.Y, -edge.X);
     }
 
     private void AddVertex(Vector3 position, Vector3 normal, Vector3 color)

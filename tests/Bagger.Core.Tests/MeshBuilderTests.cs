@@ -109,6 +109,119 @@ public sealed class MeshBuilderTests
     }
 
     [TestMethod]
+    [DataRow(3)]
+    [DataRow(24)]
+    [DataRow(100)]
+    public void AddCylinder_Smooth_SharesSideVerticesAndKeepsTheTriangles(int segments)
+    {
+        var mesh = new MeshBuilder().AddCylinder(Vector3.Zero, 0.5f, 2f, segments, Red, SideShading.Smooth).Build();
+
+        Assert.AreEqual(4 * segments, mesh.VertexCount, "2·n shared side vertices + n per cap.");
+        Assert.AreEqual((4 * segments) - 4, mesh.TriangleCount, "Same triangles as the flat cylinder.");
+    }
+
+    [TestMethod]
+    [DataRow(3)]
+    [DataRow(24)]
+    [DataRow(100)]
+    public void AddCylinder_Smooth_IsClosedAndOutward(int segments)
+    {
+        var center = new Vector3(-1, 0.5f, 2);
+
+        var mesh = new MeshBuilder().AddCylinder(center, 0.5f, 2f, segments, Red, SideShading.Smooth).Build();
+
+        MeshAssert.AllSmooth(mesh, center);
+    }
+
+    [TestMethod]
+    public void AddCylinder_Smooth_SideNormalsAreUnitRadialAndCapsStayFlat()
+    {
+        var center = new Vector3(1, 2, 3);
+        const float Radius = 0.5f;
+        const float Height = 2f;
+
+        var mesh = new MeshBuilder().AddCylinder(center, Radius, Height, 24, Red, SideShading.Smooth).Build();
+
+        var side = 0;
+        for (var i = 0; i < mesh.VertexCount; i++)
+        {
+            var offset = mesh.GetPosition(i) - center;
+            var normal = mesh.GetNormal(i);
+            Assert.AreEqual(1f, normal.Length(), 1e-5f, $"Vertex {i}: unit normal.");
+            if (i < 2 * 24)
+            {
+                side++;
+                var radial = Vector3.Normalize(new Vector3(offset.X, 0, offset.Z));
+                Assert.IsLessThan(1e-5f, Vector3.Distance(radial, normal), $"Side vertex {i}: normal {normal} is not radial {radial}.");
+            }
+            else
+            {
+                var expected = MathF.Sign(offset.Y) * Vector3.UnitY;
+                Assert.AreEqual(Height / 2, MathF.Abs(offset.Y), 1e-5f, $"Cap vertex {i} lies on a cap.");
+                Assert.AreEqual(expected, normal, $"Cap vertex {i}: the caps stay flat.");
+            }
+        }
+
+        Assert.AreEqual(48, side);
+    }
+
+    [TestMethod]
+    public void AddCylinder_Flat_IsStillTheDefault()
+    {
+        var flat = new MeshBuilder().AddCylinder(Vector3.Zero, 0.5f, 2f, 12, Red).Build();
+        var explicitFlat = new MeshBuilder().AddCylinder(Vector3.Zero, 0.5f, 2f, 12, Red, SideShading.Flat).Build();
+
+        CollectionAssert.AreEqual(explicitFlat.Vertices.ToArray(), flat.Vertices.ToArray());
+        MeshAssert.All(flat, Vector3.Zero);
+    }
+
+    [TestMethod]
+    public void AddPrism_Smooth_RoundProfileOffCenterGetsNormalsRadialToItsCenter()
+    {
+        // A round part as ExcavatorMeshes builds it: a regular polygon around a 2D center, extruded along Z.
+        var circle = new Vector2(2, 1);
+        Vector2[] profile = [.. Enumerable.Range(0, 24).Select(i => circle + (0.3f * new Vector2(MathF.Cos(i * MathF.PI / 12), MathF.Sin(i * MathF.PI / 12))))];
+        var offset = new Vector3(0, 0, 4);
+
+        var mesh = new MeshBuilder().AddPrism(profile, 0.5f, offset, Red, SideShading.Smooth).Build();
+
+        MeshAssert.AllSmooth(mesh, new Vector3(circle, 0) + offset);
+        for (var i = 0; i < 2 * profile.Length; i++)
+        {
+            var p = mesh.GetPosition(i);
+            var radial = Vector3.Normalize(new Vector3(new Vector2(p.X, p.Y) - circle, 0));
+            Assert.IsLessThan(1e-5f, Vector3.Distance(radial, mesh.GetNormal(i)), $"Side vertex {i}.");
+        }
+
+        for (var i = 2 * profile.Length; i < mesh.VertexCount; i++)
+        {
+            Assert.AreEqual(1f, MathF.Abs(mesh.GetNormal(i).Z), 1e-6f, $"Cap vertex {i} is flat (±Z).");
+        }
+    }
+
+    [TestMethod]
+    public void AddPrism_Smooth_CornerNormalIsTheAverageOfItsTwoFaces()
+    {
+        // Right triangle: at the corner (0, 0) the faces point −Y (bottom edge) and −X (left edge).
+        Vector2[] triangle = [new(0, 0), new(1, 0), new(0, 1)];
+
+        var mesh = new MeshBuilder().AddPrism(triangle, 1f, Vector3.Zero, Red, SideShading.Smooth).Build();
+
+        var expected = Vector3.Normalize(new Vector3(-1, -1, 0));
+        Assert.IsLessThan(1e-6f, Vector3.Distance(expected, mesh.GetNormal(0)), "Back vertex of corner 0.");
+        Assert.IsLessThan(1e-6f, Vector3.Distance(expected, mesh.GetNormal(1)), "Front vertex of corner 0.");
+        MeshAssert.AllSmooth(mesh, new Vector3(0.25f, 0.25f, 0));
+    }
+
+    [TestMethod]
+    public void AddPrism_Smooth_StillRejectsClockwiseProfiles()
+    {
+        Vector2[] clockwise = [new(0, 0), new(0, 1), new(1, 0)];
+
+        Assert.ThrowsExactly<ArgumentException>(() => new MeshBuilder().AddPrism(clockwise, 1, Vector3.Zero, Red, SideShading.Smooth));
+    }
+
+    [TestMethod]
     public void AddWedge_Has18VerticesAnd8Triangles()
     {
         var mesh = new MeshBuilder().AddWedge(Vector3.Zero, Vector3.One, Red).Build();
