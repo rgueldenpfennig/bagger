@@ -12,6 +12,8 @@
   <ItemGroup>
     <!-- Build-order dependency only; the app is consumed as published static files. -->
     <ProjectReference Include="..\..\src\Bagger.Web\Bagger.Web.csproj" ReferenceOutputAssembly="false" />
+    <!-- SoundLabTests compares the sound lab (tools/sound-lab) with the real synthesizer. -->
+    <ProjectReference Include="..\..\src\Bagger.Core\Bagger.Core.csproj" />
   </ItemGroup>
 
   <Target Name="PublishBaggerWeb" AfterTargets="Build">
