@@ -67,7 +67,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   Simulation/            World (entities with stable ids, systems run in SystemPhase order), IGameSystem,
                          GameEvents (typed struct events, delivered at the end of the tick) and the first events
   Soil/                  ISoilVolume (representation-neutral soil: surface/solid/raycast queries, Remove with
-                         IToolShape (OrientedBox, Capsule), Deposit, TotalVolume, dirty chunks); HeightfieldSoil
+                         IToolShape (OrientedBox, Capsule), Deposit, Settle(budget) to the angle of repose,
+                         TotalVolume, dirty chunks); HeightfieldSoil
                          (the only class that knows it is a grid), ISoilMesher + HeightfieldMesher (smooth
                          normals, SoilColors by depth), SoilRenderer (re-meshes at most N dirty chunks per frame),
                          TestTerrains (the levels flat, test-slope, test-pit; chosen in the pause screen's level menu)
@@ -78,17 +79,20 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          NavigationCommand, ScreenFeedback (what a key, click or hover did), ScreenKeyMap, ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
   Excavators/            Modular excavator: components as data (records with mount points and joints),
                          ExcavatorDefinition (validated assembly), BuiltInParts, PartsCatalog,
-                         ExcavatorKinematics (forward kinematics), Excavator (pose, joints, motion, tool change),
+                         ExcavatorKinematics (forward kinematics), Excavator (pose, joints, motion, tool change,
+                         digging), ToolLoad (a tool's soil: cut, hold, dump; rules in DigTuning; tools give their
+                         cutting shape as ToolDigging),
                          Motion (arcade kinematic drive and joint model; tuning lives in the components),
                          PlayArea (keeps the undercarriage on the soil), VehicleGrounding (height, pitch and
                          roll from the soil under the footprint), ExcavatorCamera (chase and cab views),
-                         ExcavatorMeshes + ExcavatorRenderer (procedural meshes, built once per device)
+                         ExcavatorMeshes + ExcavatorRenderer (procedural meshes, built once per device; the soil
+                         in the bucket scales with its fill)
   GameShell.cs           Owns loop, game state, settings and screens; routes input; defines main menu,
                          pause, settings, level and garage screens
   GameLoop.cs, IGame.cs  Host-independent loop driving an IGame (simulates only while Playing)
   GameScene.cs           Current IGame: a World with the excavator entity, the soil and cameras;
                          respawns it from a catalog selection and cycles its tools
-  GameSceneSystems.cs    The scene's world systems: player input, machine, camera
+  GameSceneSystems.cs    The scene's world systems: player input, machine, digging and soil settling, camera
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
                          ui.js is the generic screen renderer (mouse hover focuses items) and the corner garage
                          button, hud.js shows the HUD and key help, storage.js wraps localStorage, audio.js plays
@@ -149,7 +153,8 @@ tools/sound-lab/         Dev tool: tune SynthParameters by ear in the browser, c
 11. **Gameplay code talks to soil only through `ISoilVolume`.** Queries and edits are in world space
     (meters) with world-space tool shapes; grid indices, height arrays and chunk sizes stay inside
     `HeightfieldSoil` and its mesher, so the soil can later be backed by voxels. Simulate in SI units:
-    volumes in m³.
+    volumes in m³. Moving soil conserves it: what a tool removes it holds, what it dumps it deposits, and
+    settling (`Settle`, a fixed budget per tick) only moves soil, so soil + tool volume stays constant.
 
 ## Commands
 
