@@ -26,7 +26,7 @@ PR** (roughly ≤ 1 day of work, ≤ ~500 changed lines excluding tests).
 ## Guidelines
 
 - Start from `docs/game-design.md`: new issues should fit its pillars, input platforms and planned
-  systems (S1–S12). Refer to the system or section an issue implements in its Context. When the
+  systems (S1–S13). Refer to the system or section an issue implements in its Context. When the
   maintainer makes a new product decision, add it to the decision log there (in a docs PR).
 - Gameplay and learning content must be realistic. Real-world facts shown to players (dimensions,
   safety limits, colour codes) need a named source in the issue.
