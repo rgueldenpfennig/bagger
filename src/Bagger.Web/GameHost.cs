@@ -3,6 +3,7 @@ using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
 using Bagger.Core;
 using Bagger.Core.Diagnostics;
+using Bagger.Core.Input;
 using Bagger.Core.Localization;
 using Bagger.Core.Settings;
 using Bagger.Web.Interop;
@@ -54,10 +55,14 @@ public static partial class GameHost
         return true;
     }
 
+    /// <summary>
+    /// Called by main.js once per animation frame with the gamepad's reading from gamepad.js (empty when there is none;
+    /// see <see cref="GamepadState.FromValues"/>), so the pad costs no extra interop call.
+    /// </summary>
     [JSExport]
-    public static void OnFrame(double timestampMs)
+    public static void OnFrame(double timestampMs, [JSMarshalAs<JSType.Array<JSType.Number>>] double[] gamepad)
     {
-        Shell.OnFrame(timestampMs);
+        Shell.OnFrame(timestampMs, GamepadState.FromValues(gamepad));
         PushUi();
     }
 

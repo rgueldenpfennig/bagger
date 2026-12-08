@@ -1,11 +1,12 @@
 // Boots the .NET WebAssembly runtime and wires the browser (WebGL canvas, UI overlay, HUD, audio, keyboard,
-// focus, animation frames) to the C# game shell. Keep this file thin: game logic belongs in C# (Bagger.Core).
+// gamepad, focus, animation frames) to the C# game shell. Keep this file thin: game logic belongs in C# (Bagger.Core).
 import { dotnet } from './_framework/dotnet.js';
 import * as webgl from './webgl.js';
 import * as ui from './ui.js';
 import * as hud from './hud.js';
 import * as storage from './storage.js';
 import * as audio from './audio.js';
+import * as gamepad from './gamepad.js';
 
 // All player-facing text comes translated from C#; only "Loading…" in index.html is shown before .NET runs.
 const canvas = document.getElementById('game-canvas');
@@ -79,9 +80,10 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// Animation frames → C#. The C# loop converts timestamps into fixed simulation steps.
+// Animation frames → C#, each with the gamepad's reading (polled here, not in a timer). The C# loop converts
+// timestamps into fixed simulation steps.
 const frame = (timestamp) => {
-  host.OnFrame(timestamp);
+  host.OnFrame(timestamp, gamepad.poll());
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
