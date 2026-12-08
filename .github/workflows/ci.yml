@@ -33,6 +33,9 @@ jobs:
     name: Build & test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read # the release notes link each commit to the pull request that merged it
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       release: ${{ steps.version.outputs.release }}
@@ -53,9 +56,8 @@ jobs:
         id: version
         env:
           DRY_RUN: ${{ inputs.dry-run }}
-          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
-          dotnet run eng/next-version.cs -- --notes "$RUNNER_TEMP/release-notes.md" --repo-url "$REPO_URL" | tee "$RUNNER_TEMP/next-version.txt"
+          dotnet run eng/next-version.cs | tee "$RUNNER_TEMP/next-version.txt"
           next=$(sed -n 's/^version=//p' "$RUNNER_TEMP/next-version.txt")
           previous=$(sed -n 's/^previous-tag=//p' "$RUNNER_TEMP/next-version.txt")
           commits=$(sed -n 's/^commits=//p' "$RUNNER_TEMP/next-version.txt")
@@ -82,12 +84,46 @@ jobs:
 
           {
             echo "version=$version"
+            echo "previous-tag=$previous"
             echo "tag=v$next"
             echo "release=$release"
             echo "publish=$publish"
           } >> "$GITHUB_OUTPUT"
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "### Version $version (release: $release, publish: $publish)" >> "$GITHUB_STEP_SUMMARY"
+
+      # Rebase merges leave no trace of the pull request in main's history, but GitHub knows it. A failed
+      # lookup only costs that entry its link (with a warning); it never stops the release.
+      - name: Look up the pull requests of the release
+        if: steps.version.outputs.release == 'true'
+        continue-on-error: true # without the map the notes fall back to merge commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous-tag }}
+        run: |
+          map="$RUNNER_TEMP/pull-requests.tsv"
+          : > "$map"
+          for sha in $(git log --no-merges --format=%H "${PREVIOUS_TAG:+$PREVIOUS_TAG..}HEAD"); do
+            if number=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" \
+                --jq '[.[] | select(.merged_at != null and .base.ref == "main") | .number] | min // empty'); then
+              if [[ -n "$number" ]]; then
+                printf '%s\t%s\n' "$sha" "$number" >> "$map"
+              fi
+            else
+              echo "::warning::Could not look up the pull request of $sha; its release-note entry is linked without it."
+              printf '\n> [!WARNING]\n> Could not look up the pull request of `%s`; its release-note entry is linked without it.\n\n' \
+                "$sha" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          echo "Found the pull requests of $(wc -l < "$map") commit(s)."
+
+      - name: Write the release notes
+        if: steps.version.outputs.release == 'true'
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: >
+          dotnet run eng/next-version.cs -- --notes "$RUNNER_TEMP/release-notes.md" --repo-url "$REPO_URL"
+          --pull-requests "$RUNNER_TEMP/pull-requests.tsv"
 
       - name: Install WebAssembly workload
         run: dotnet workload install wasm-tools
