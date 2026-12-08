@@ -19,6 +19,7 @@ public static partial class GameHost
 {
     private static GameShell? _shell;
     private static WebGlGraphicsDevice? _graphics;
+    private static WebAudioDevice? _audio;
 
     private static GameShell Shell =>
         _shell ?? throw new InvalidOperationException("GameHost.Start has not been called.");
@@ -46,7 +47,8 @@ public static partial class GameHost
         _graphics = new WebGlGraphicsDevice();
         var scene = new GameScene();
         var version = BuildVersion.ToDisplay(typeof(GameHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
-        _shell = new GameShell(scene, _graphics, settings: settings, scene: scene, version: version);
+        _audio = new WebAudioDevice();
+        _shell = new GameShell(scene, _graphics, settings: settings, scene: scene, version: version, audio: _audio);
         Shell.Start();
         PushUi();
         return true;
@@ -95,6 +97,10 @@ public static partial class GameHost
     /// <summary>Called by webgl.js after <c>webglcontextrestored</c>: recreates all GPU meshes.</summary>
     [JSExport]
     public static void OnContextRestored() => Graphics.RestoreResources();
+
+    /// <summary>Called by audio.js when the audio state changes (first user gesture, hidden or visible tab, failure).</summary>
+    [JSExport]
+    public static void OnAudioStateChanged(string state) => _audio?.OnStateChanged(state);
 
     [JSExport]
     public static string GetStateJson() => EngineSnapshotJson.Serialize(Shell.Snapshot());

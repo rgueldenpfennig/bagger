@@ -1,0 +1,167 @@
+// Web Audio primitives imported by C# (Bagger.Web.Interop.AudioInterop). Keep it low-level: what plays and
+// when is decided in C# (Bagger.Core.Audio); this module only creates buffers and nodes and applies parameters.
+//
+// Browsers only start audio from inside a user gesture, so the AudioContext is created (and resumed) in the
+// first click, tap or key press; before that the state is 'locked' and nothing is attempted. While the tab is
+// hidden the context is suspended. State changes are reported to C# through the handler set with
+// setStateHandler. Float data arrives as raw IEEE-754 bits in Int32 MemoryViews (interop cannot marshal
+// Span<float>), as in webgl.js.
+
+const FLOATS_PER_VOICE = 3; // clip id, gain, pitch
+// The level is measured over the last 8192 samples (~0.18 s). Browsers render audio in bursts (headless Chromium
+// in ~60 ms ones), so a shorter window would miss a short click between two frames.
+const LEVEL_SAMPLES = 8192;
+const GESTURES = ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown', 'keyup'];
+
+let state = 'unavailable';
+let stateHandler = null;
+let context = null;
+let master = null;
+let analyser = null;
+
+/** clip id (assigned by C#) → AudioBuffer */
+const clips = new Map();
+
+let voiceBits = new Int32Array(16 * FLOATS_PER_VOICE);
+let voiceFloats = new Float32Array(voiceBits.buffer);
+const levelSamples = new Float32Array(LEVEL_SAMPLES);
+
+/** Prepares audio; it starts with the first user gesture. Returns false when the browser has no Web Audio. */
+export function attach() {
+  if (typeof globalThis.AudioContext !== 'function') {
+    return false;
+  }
+
+  state = 'locked';
+  for (const type of GESTURES) {
+    window.addEventListener(type, unlock, { capture: true });
+  }
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  return true;
+}
+
+/** 'locked', 'running', 'suspended' or 'unavailable'. */
+export function getState() {
+  return state;
+}
+
+/** C# is told about every state change after this call. */
+export function setStateHandler(handler) {
+  stateHandler = handler;
+}
+
+/** Stores a mono clip (float bits) under `id`, replacing an earlier one. */
+export function loadClip(id, sampleRate, sampleBits) {
+  if (!context) {
+    return;
+  }
+  const samples = new Float32Array(sampleBits.slice().buffer);
+  const buffer = context.createBuffer(1, samples.length, sampleRate);
+  buffer.copyToChannel(samples, 0);
+  clips.set(id, buffer);
+}
+
+/**
+ * The per-frame call: starts every voice (clip id, gain, pitch as float bits) and returns the RMS level of the
+ * master output.
+ */
+export function submit(bits) {
+  if (!context) {
+    return 0;
+  }
+  if (bits.length > voiceBits.length) {
+    voiceBits = new Int32Array(bits.length * 2);
+    voiceFloats = new Float32Array(voiceBits.buffer);
+  }
+  bits.copyTo(voiceBits);
+
+  for (let i = 0; i < bits.length; i += FLOATS_PER_VOICE) {
+    const buffer = clips.get(voiceFloats[i]);
+    if (!buffer) {
+      continue;
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = voiceFloats[i + 2];
+    const gain = context.createGain();
+    gain.gain.value = voiceFloats[i + 1];
+    source.connect(gain).connect(master);
+    source.onended = () => gain.disconnect();
+    source.start();
+  }
+
+  analyser.getFloatTimeDomainData(levelSamples);
+  let sum = 0;
+  for (const sample of levelSamples) {
+    sum += sample * sample;
+  }
+  return Math.sqrt(sum / levelSamples.length);
+}
+
+function setState(next) {
+  if (next !== state) {
+    state = next;
+    stateHandler?.(state);
+  }
+}
+
+// Runs inside a user gesture, so resume() is allowed. Keys like Escape are no user activation in every
+// browser: then the context stays suspended and the next gesture tries again.
+function unlock() {
+  try {
+    if (!context) {
+      context = new AudioContext();
+      master = context.createGain();
+      analyser = context.createAnalyser();
+      analyser.fftSize = LEVEL_SAMPLES;
+      master.connect(analyser).connect(context.destination);
+      context.addEventListener('statechange', onContextStateChange);
+    }
+    // Without user activation the promise stays pending or rejects with NotAllowedError: still locked.
+    context.resume().then(onContextStateChange, (error) => {
+      if (error?.name !== 'NotAllowedError') {
+        fail();
+      }
+    });
+  } catch {
+    fail();
+  }
+}
+
+function onContextStateChange() {
+  switch (context?.state) {
+    case undefined:
+      break;
+    case 'running':
+      for (const type of GESTURES) {
+        window.removeEventListener(type, unlock, { capture: true });
+      }
+      setState('running');
+      break;
+    case 'closed':
+      fail();
+      break;
+    default: // 'suspended' (and Safari's 'interrupted')
+      setState(state === 'locked' ? 'locked' : 'suspended');
+      break;
+  }
+}
+
+function onVisibilityChange() {
+  if (state !== 'running' && state !== 'suspended') {
+    return;
+  }
+  const hidden = document.visibilityState === 'hidden';
+  (hidden ? context.suspend() : context.resume()).catch(fail);
+}
+
+function fail() {
+  for (const type of GESTURES) {
+    window.removeEventListener(type, unlock, { capture: true });
+  }
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+  context?.close().catch(() => {});
+  context = null;
+  clips.clear();
+  setState('unavailable');
+}
