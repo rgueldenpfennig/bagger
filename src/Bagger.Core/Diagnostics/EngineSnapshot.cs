@@ -1,3 +1,4 @@
+using Bagger.Core.Audio;
 using Bagger.Core.Excavators;
 using Bagger.Core.Localization;
 using Bagger.Core.Simulation;
@@ -69,4 +70,7 @@ public sealed record EngineSnapshot(
 
     /// <summary>Whether the key help panel is shown.</summary>
     public bool KeyHelpVisible { get; init; }
+
+    /// <summary>The sound output; <see cref="AudioState.Unavailable"/> when the game has no audio device.</summary>
+    public AudioSnapshot Audio { get; init; } = AudioSnapshot.Unavailable;
 }

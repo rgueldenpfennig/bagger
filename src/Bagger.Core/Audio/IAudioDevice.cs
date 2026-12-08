@@ -1,0 +1,50 @@
+namespace Bagger.Core.Audio;
+
+/// <summary>
+/// The sound output as seen by game code, like <see cref="Graphics.IGraphicsDevice"/> for rendering. Implemented
+/// with Web Audio in Bagger.Web and with fakes in unit tests. Audio is output only: nothing it reports may feed
+/// back into the simulation.
+/// </summary>
+/// <remarks>
+/// Clips are loaded once (<see cref="LoadClip"/>); each frame, <see cref="Submit"/> sends every new voice in one
+/// call. Call neither while the device is not <see cref="AudioState.Running"/> (<see cref="SoundPlayer"/> does
+/// this): before the first user gesture no sound may even be attempted.
+/// </remarks>
+public interface IAudioDevice
+{
+    /// <summary>Whether the device can play sound now. May change between frames (user gesture, hidden tab).</summary>
+    AudioState State { get; }
+
+    /// <summary>Makes <paramref name="clip"/> playable by its id. Loading an id again replaces the clip.</summary>
+    void LoadClip(SoundClip clip);
+
+    /// <summary>
+    /// Starts every voice of <paramref name="batch"/> (sent to the backend in one call, also when it is empty) and
+    /// returns the RMS level of the master output, measured at the same time; 0 for silence.
+    /// </summary>
+    double Submit(AudioBatch batch);
+}
+
+/// <summary>An <see cref="IAudioDevice"/> without output: always <see cref="AudioState.Unavailable"/>.</summary>
+public sealed class SilentAudioDevice : IAudioDevice
+{
+    /// <summary>The shared instance.</summary>
+    public static SilentAudioDevice Instance { get; } = new();
+
+    private SilentAudioDevice()
+    {
+    }
+
+    /// <inheritdoc/>
+    public AudioState State => AudioState.Unavailable;
+
+    /// <inheritdoc/>
+    public void LoadClip(SoundClip clip) => ArgumentNullException.ThrowIfNull(clip);
+
+    /// <inheritdoc/>
+    public double Submit(AudioBatch batch)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        return 0;
+    }
+}

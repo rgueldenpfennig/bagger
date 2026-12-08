@@ -469,4 +469,21 @@ public sealed class ScreenStackTests
         Assert.ThrowsExactly<InvalidOperationException>(() => stack.ReplaceAll(_ => null!));
         Assert.ThrowsExactly<InvalidOperationException>(() => stack.ReplaceAll(_ => elsewhere));
     }
+
+    [TestMethod]
+    public void Handle_RaisesNavigatedOnlyWhenTheCommandDidSomething()
+    {
+        var stack = new ScreenStack();
+        var navigated = new List<NavigationCommand>();
+        stack.Navigated += navigated.Add;
+        stack.Handle(NavigationCommand.Down); // no screen
+        stack.Push(Menu("s", Button("a"), Button("b")));
+
+        stack.Handle(NavigationCommand.Down);
+        stack.Handle(NavigationCommand.Left); // a button has no options
+        stack.Handle(NavigationCommand.Confirm);
+        stack.Handle(NavigationCommand.Back); // closes the screen
+
+        CollectionAssert.AreEqual(new[] { NavigationCommand.Down, NavigationCommand.Confirm, NavigationCommand.Back }, navigated);
+    }
 }
