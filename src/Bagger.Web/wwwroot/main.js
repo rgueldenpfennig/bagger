@@ -52,8 +52,9 @@ webgl.setContextRestoredHandler(() => host.OnContextRestored());
 // Audio state changes (unlocked, tab hidden or shown, failure) → C#.
 audio.setStateHandler((state) => host.OnAudioStateChanged(state));
 
-// Clicks and taps on screen items and the garage button → C#.
+// Clicks and taps on screen items and the garage button, and the mouse moving onto items → C#.
 ui.setActivateHandler((screenId, itemId, option) => host.OnUiActivate(screenId, itemId, option));
+ui.setHoverHandler((screenId, itemId) => host.OnUiHover(screenId, itemId));
 ui.setGarageHandler(() => host.OnGarageButton());
 
 // Keyboard → C#. Keys are identified by KeyboardEvent.code (keyboard-layout independent).

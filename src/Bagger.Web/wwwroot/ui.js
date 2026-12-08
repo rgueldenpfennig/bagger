@@ -1,5 +1,6 @@
 // Generic screen renderer imported by C# (Bagger.Web.Interop.UiInterop). Display only: it draws the
-// top screen's view model (computed in Bagger.Core.Ui) as an HTML overlay and reports clicks/taps back.
+// top screen's view model (computed in Bagger.Core.Ui) as an HTML overlay and reports clicks/taps and the
+// mouse moving onto items back.
 // Focus, navigation and every decision live in C#; new screens need no changes here.
 
 let overlay = null;
@@ -8,6 +9,8 @@ let statusLine = null;
 let frameRateReadout = null;
 let garageButton = null;
 let activateHandler = null;
+let hoverHandler = null;
+let lastPointer = null;
 let garageHandler = null;
 let model = null;
 
@@ -22,12 +25,18 @@ export function attach({ overlay: overlayElement, canvas, status, frameRate, gar
   frameRateReadout = frameRate;
   garageButton = garage;
   overlay.addEventListener('click', onClick);
+  overlay.addEventListener('pointermove', onPointerMove);
   garageButton.addEventListener('click', () => garageHandler?.());
 }
 
 /** `handler(screenId, itemId, option)` receives clicks and taps; `option` is -1 for buttons. */
 export function setActivateHandler(handler) {
   activateHandler = handler;
+}
+
+/** `handler(screenId, itemId)` receives the item the mouse moved onto, unless it already has the focus. */
+export function setHoverHandler(handler) {
+  hoverHandler = handler;
 }
 
 /** `handler()` receives clicks and taps on the corner garage button. */
@@ -146,6 +155,7 @@ function optionGroup(item, focused) {
     'aria-labelledby': labelId,
     'aria-disabled': String(!item.enabled),
     'data-testid': `item-${model.id}-${item.id}`,
+    'data-item': item.id,
     'data-focused': String(focused),
   });
   const label = element('span', { id: labelId, class: 'screen-options-label' });
@@ -180,6 +190,19 @@ function onClick(event) {
   }
   const option = target.dataset.option === undefined ? -1 : Number(target.dataset.option);
   activateHandler(model.id, target.dataset.item, option);
+}
+
+// Only real mouse (or pen) movement counts: re-rendering under a resting pointer can fire pointer events too,
+// which would pull the focus back from the keyboard. Touch has no hover.
+function onPointerMove(event) {
+  if (event.pointerType === 'touch' || (lastPointer && lastPointer.x === event.clientX && lastPointer.y === event.clientY)) {
+    return;
+  }
+  lastPointer = { x: event.clientX, y: event.clientY };
+  const target = event.target.closest('[data-item]');
+  if (target && model && hoverHandler && target.dataset.item !== model.focusedItem) {
+    hoverHandler(model.id, target.dataset.item);
+  }
 }
 
 function element(tag, attributes) {

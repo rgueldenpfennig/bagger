@@ -175,14 +175,12 @@ public sealed class AudioTests
     }
 
     [TestMethod]
-    [DataRow(NavigationCommand.Up, MenuSounds.TickClipId)]
-    [DataRow(NavigationCommand.Down, MenuSounds.TickClipId)]
-    [DataRow(NavigationCommand.Left, MenuSounds.TickClipId)]
-    [DataRow(NavigationCommand.Right, MenuSounds.TickClipId)]
-    [DataRow(NavigationCommand.Confirm, MenuSounds.ClickClipId)]
-    [DataRow(NavigationCommand.Back, MenuSounds.BackClipId)]
-    public void MenuSounds_ClipFor_MapsEveryCommand(NavigationCommand command, int clipId) =>
-        Assert.AreEqual(clipId, MenuSounds.ClipFor(command));
+    [DataRow(ScreenFeedback.FocusMoved, MenuSounds.TickClipId)]
+    [DataRow(ScreenFeedback.OptionChanged, MenuSounds.TickClipId)]
+    [DataRow(ScreenFeedback.Confirmed, MenuSounds.ClickClipId)]
+    [DataRow(ScreenFeedback.Back, MenuSounds.BackClipId)]
+    public void MenuSounds_ClipFor_MapsEveryFeedback(ScreenFeedback feedback, int clipId) =>
+        Assert.AreEqual(clipId, MenuSounds.ClipFor(feedback));
 
     [TestMethod]
     [DataRow("ArrowDown", MenuSounds.TickClipId)]
@@ -237,6 +235,19 @@ public sealed class AudioTests
         shell.OnFrame(0);
 
         CollectionAssert.AreEqual(new[] { MenuSounds.ClickClipId }, audio.PlayedClips.ToArray());
+    }
+
+    [TestMethod]
+    public void Shell_HoveredItem_TakesTheFocusAndTicksOnce()
+    {
+        var (shell, audio) = CreateShell();
+
+        shell.FocusItem(GameShell.MainMenuScreenId, GameShell.SettingsItemId);
+        shell.FocusItem(GameShell.MainMenuScreenId, GameShell.SettingsItemId); // still on the same item
+        shell.OnFrame(0);
+
+        Assert.AreEqual(GameShell.SettingsItemId, shell.Snapshot().FocusedItem);
+        CollectionAssert.AreEqual(new[] { MenuSounds.TickClipId }, audio.PlayedClips.ToArray());
     }
 
     [TestMethod]

@@ -28,11 +28,10 @@ public sealed class ScreenStack
     public long Version { get; private set; }
 
     /// <summary>
-    /// Raised after <see cref="Handle"/> when the command did something (focus or option moved, item confirmed,
-    /// back), e.g. to play a menu sound for every input device that navigates. A click or tap that activates an
-    /// item (<see cref="Activate"/>) counts as <see cref="NavigationCommand.Confirm"/>.
+    /// Raised when <see cref="Handle"/>, <see cref="Activate"/> or <see cref="FocusItem"/> did something on the top
+    /// screen, e.g. to play a menu sound for every input device. Commands and clicks that change nothing raise nothing.
     /// </summary>
-    public event Action<NavigationCommand>? Navigated;
+    public event Action<ScreenFeedback>? Feedback;
 
     /// <summary>Opens <paramref name="screen"/> on top.</summary>
     /// <exception cref="InvalidOperationException">The screen is already on a stack.</exception>
@@ -123,7 +122,13 @@ public sealed class ScreenStack
             Pop();
         }
 
-        Navigated?.Invoke(command);
+        Feedback?.Invoke(command switch
+        {
+            NavigationCommand.Up or NavigationCommand.Down => ScreenFeedback.FocusMoved,
+            NavigationCommand.Left or NavigationCommand.Right => ScreenFeedback.OptionChanged,
+            NavigationCommand.Confirm => ScreenFeedback.Confirmed,
+            _ => ScreenFeedback.Back,
+        });
         return true;
     }
 
@@ -142,7 +147,31 @@ public sealed class ScreenStack
             return false;
         }
 
-        Navigated?.Invoke(NavigationCommand.Confirm);
+        Feedback?.Invoke(ScreenFeedback.Confirmed);
+        return true;
+    }
+
+    /// <summary>
+    /// Focuses an item of the top screen because the pointer moved onto it (mouse hover). Items of a screen that is
+    /// no longer on top, unknown and disabled items are ignored. Returns true if the focus moved.
+    /// </summary>
+    /// <param name="screenId">Screen the hovered item belongs to.</param>
+    /// <param name="itemId">The hovered item.</param>
+    public bool FocusItem(string screenId, string itemId)
+    {
+        var top = Top;
+        if (top is null || top.Id != screenId)
+        {
+            return false;
+        }
+
+        var before = top.FocusedItem;
+        if (!top.Focus(itemId) || ReferenceEquals(before, top.FocusedItem))
+        {
+            return false;
+        }
+
+        Feedback?.Invoke(ScreenFeedback.FocusMoved);
         return true;
     }
 

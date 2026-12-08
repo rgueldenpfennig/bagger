@@ -4,8 +4,8 @@ namespace Bagger.Core.Audio;
 
 /// <summary>
 /// The sounds of screen navigation: a short tick when the focus or an option moves, a click on Confirm and a lower
-/// click on Back. They follow <see cref="NavigationCommand"/>s (see <see cref="ScreenStack.Navigated"/>), so every
-/// input device that navigates screens gets them; a clicked or tapped item clicks like Confirm.
+/// click on Back. They follow <see cref="ScreenFeedback"/> (see <see cref="ScreenStack.Feedback"/>), so every input
+/// device that navigates screens gets them: keys, clicks and taps, the mouse moving onto an item.
 /// </summary>
 public static class MenuSounds
 {
@@ -35,11 +35,11 @@ public static class MenuSounds
         SoundSynth.CreateClip(BackClipId, BackClick, sampleRate),
     ];
 
-    /// <summary>The clip a navigation command plays when it did something.</summary>
-    public static int ClipFor(NavigationCommand command) => command switch
+    /// <summary>The clip that a navigation plays.</summary>
+    public static int ClipFor(ScreenFeedback feedback) => feedback switch
     {
-        NavigationCommand.Confirm => ClickClipId,
-        NavigationCommand.Back => BackClipId,
+        ScreenFeedback.Confirmed => ClickClipId,
+        ScreenFeedback.Back => BackClipId,
         _ => TickClipId,
     };
 }
