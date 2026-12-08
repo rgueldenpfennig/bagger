@@ -112,6 +112,17 @@ public sealed class GameSceneTests
     }
 
     [TestMethod]
+    public void Lighting_HasASkyAboveADarkerGroundBounce()
+    {
+        var lighting = new GameScene().Lighting;
+
+        Assert.IsTrue(Vector3.Max(lighting.SkyColor, lighting.GroundColor) == lighting.SkyColor && lighting.SkyColor != lighting.GroundColor, "The ground bounce is darker than the sky in every channel.");
+        Assert.IsGreaterThan(lighting.SkyColor.X, lighting.SkyColor.Z, "The sky is slightly blue.");
+        Assert.IsGreaterThan(lighting.Ambient(-Vector3.UnitY).Y, lighting.Ambient(Vector3.UnitX).Y, "Sides get more ambient than undersides.");
+        Assert.IsGreaterThan(lighting.Ambient(Vector3.UnitX).Y, lighting.Ambient(Vector3.UnitY).Y, "Sides get less ambient than tops.");
+    }
+
+    [TestMethod]
     public void Render_RebuildsNoChunkWhileTheSoilIsUnchanged()
     {
         var graphics = new FakeGraphicsDevice();

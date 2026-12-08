@@ -107,11 +107,16 @@ public sealed class GameScene : IGame
     /// <summary>The active camera view.</summary>
     public CameraMode CameraMode => CameraRig.Mode;
 
-    /// <summary>Sun from the upper left front (behind the camera), plus ambient light so shaded faces stay readable.</summary>
+    /// <summary>
+    /// Sun from the upper left front (behind the camera), plus hemispheric ambient light so shaded faces stay
+    /// readable: a cool sky from above and a darker, warm bounce from the soil below, so faces turned away from
+    /// the sun still differ by orientation.
+    /// </summary>
     public SceneLighting Lighting { get; } = new(
         lightDirection: new Vector3(-0.5f, -1f, 0.4f),
         lightColor: new Vector3(0.65f),
-        ambientColor: new Vector3(0.35f));
+        skyColor: new Vector3(0.36f, 0.38f, 0.42f),
+        groundColor: new Vector3(0.18f, 0.16f, 0.13f));
 
     /// <summary>
     /// Replaces the excavator with a new one built from <paramref name="selection"/>, at the spawn point with

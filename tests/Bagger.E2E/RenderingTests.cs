@@ -3,14 +3,15 @@ namespace Bagger.E2E;
 [TestClass]
 public sealed class RenderingTests : BrowserTest
 {
-    // Expected colors = vertex color × (ambient + light · max(0, n · −lightDirection)), see
-    // GameScene: ambient 0.35, light 0.65, light direction normalize(−0.5, −1, 0.4).
+    // Expected colors = vertex color × (hemispheric ambient + light · max(0, n · −lightDirection)), see
+    // GameScene: sky (0.36, 0.38, 0.42), light 0.65, light direction normalize(−0.5, −1, 0.4).
     // The chase camera looks at the excavator from behind and above. BodyProbe is where the top of the engine hood
     // (an upward face at about (−1.2, 2.2, −0.6), behind the cab) appears on a 1280 × 720 canvas. Upward faces get
-    // n · −l = 0.842 → factor 0.897, the flat soil too (smooth normals point straight up there).
+    // the sky as ambient and n · −l = 0.842 → factor (0.907, 0.927, 0.967), the flat soil too (its smooth normals
+    // point straight up there).
     private static readonly (double X, double Y) BodyProbe = (0.5101, 0.5644);
-    private static readonly int[] BodyTop = [217, 165, 23, 255];       // (0.95, 0.72, 0.10) × 0.897
-    private static readonly int[] Grass = [92, 126, 55, 255];          // SoilColors.Grass (0.40, 0.55, 0.24) × 0.897
+    private static readonly int[] BodyTop = [220, 170, 25, 255];       // (0.95, 0.72, 0.10) × factor
+    private static readonly int[] Grass = [93, 130, 59, 255];          // SoilColors.Grass (0.40, 0.55, 0.24) × factor
 
     private const int Tolerance = 3;
 
@@ -139,7 +140,7 @@ public sealed class RenderingTests : BrowserTest
             """);
 
         Assert.AreEqual("Unknown mesh id 99999.", error);
-        AssertColor([229, 0, 0, 255], (await ReadPixelsAsync((0.5, 0.95)))[0], Tolerance, "Red soil after the update");
+        AssertColor([231, 0, 0, 255], (await ReadPixelsAsync((0.5, 0.95)))[0], Tolerance, "Red soil after the update"); // 1 × (0.36 + 0.547)
         Assert.AreEqual(0, (await GetStateAsync()).ChunksRebuiltLastFrame, "C# did not rebuild anything.");
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }

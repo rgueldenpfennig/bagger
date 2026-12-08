@@ -9,8 +9,8 @@ namespace Bagger.Web.Interop;
 [SupportedOSPlatform("browser")]
 internal sealed class WebGlGraphicsDevice : IGraphicsDevice
 {
-    // View-projection (16) + light direction (3) + light color (3) + ambient (3).
-    private const int FrameFloats = 25;
+    // View-projection (16) + light direction (3) + light color (3) + sky (3) + ground (3).
+    private const int FrameFloats = 28;
 
     private readonly MeshRegistry _meshes = new();
     private readonly float[] _frame = new float[FrameFloats];
@@ -58,7 +58,8 @@ internal sealed class WebGlGraphicsDevice : IGraphicsDevice
         MemoryMarshal.Write(MemoryMarshal.AsBytes(frame), view * projection);
         lighting.LightDirection.CopyTo(frame[16..]);
         lighting.LightColor.CopyTo(frame[19..]);
-        lighting.AmbientColor.CopyTo(frame[22..]);
+        lighting.SkyColor.CopyTo(frame[22..]);
+        lighting.GroundColor.CopyTo(frame[25..]);
         WebGlInterop.BeginFrame(MemoryMarshal.Cast<float, int>(frame));
     }
 

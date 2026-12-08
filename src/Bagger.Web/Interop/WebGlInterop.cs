@@ -40,7 +40,7 @@ internal static partial class WebGlInterop
     [JSImport("deleteMesh", Module)]
     internal static partial void DeleteMesh(int handle);
 
-    /// <param name="frameBits">View-projection matrix (16), light direction (3), light color (3), ambient (3) as raw float bits.</param>
+    /// <param name="frameBits">View-projection matrix (16), light direction (3), light color (3), sky (3), ground (3) as raw float bits.</param>
     [JSImport("beginFrame", Module)]
     internal static partial void BeginFrame([JSMarshalAs<JSType.MemoryView>] Span<int> frameBits);
 
