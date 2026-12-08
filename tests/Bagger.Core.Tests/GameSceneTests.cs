@@ -12,6 +12,7 @@ public sealed class GameSceneTests
 {
     private const int ExcavatorInstances = 5 + 1 + 8;
     private const int SoilChunks = 8 * 8;
+    private const int SoilTriangles = SoilChunks * 32 * 32 * 2;
 
     [TestMethod]
     public void NewScene_SpawnsTrackedWithBucketAtTheSpawnPoint()
@@ -109,6 +110,28 @@ public sealed class GameSceneTests
 
         Assert.AreEqual(SoilChunks + ExcavatorInstances, graphics.LastFrameStats.DrawCalls);
         Assert.AreEqual(SoilChunks, scene.ChunksRebuiltLastFrame);
+    }
+
+    [TestMethod]
+    [DataRow("tracked", 1540, 1232)]
+    [DataRow("wheeled", 1396, 976)]
+    public void Render_RoundPartsAddABoundedNumberOfTrianglesAndNoDrawCalls(string undercarriage, int facetedTriangles, int added)
+    {
+        // Round parts went from 12 to 24 segments (wheels and the slewing ring from 16), cylinders and the exhaust
+        // from 8 to 16. A prism of n segments has 4n − 4 triangles, so each part grows by 4 × the added segments:
+        // common:  boom 3 + stick 3 + coupler 1 rounds × 48, exhaust 32, 4 cylinders × (barrel + rod) × 32 = 624;
+        // tracked: 12 sprockets, idlers and rollers × 48 + slewing ring 32 = 608;
+        // wheeled: 4 tires × 32 + 4 hubs × 48 + slewing ring 32 = 352.
+        // Smooth side walls share vertices but keep the triangles, and every part is still one mesh (one draw call).
+        var graphics = new FakeGraphicsDevice();
+        var scene = new GameScene();
+        Assert.IsTrue(scene.TryRespawn(new ExcavatorSelection(undercarriage, "bucket"), out _));
+
+        scene.Render(graphics, alpha: 0);
+
+        Assert.AreEqual(SoilChunks + ExcavatorInstances, graphics.LastFrameStats.DrawCalls, "Draw calls are unchanged.");
+        Assert.AreEqual(SoilTriangles + facetedTriangles + added, graphics.LastFrameStats.Triangles);
+        Assert.IsLessThan(0.01, (double)added / SoilTriangles, "The frame grows by less than 1 %.");
     }
 
     [TestMethod]
