@@ -74,5 +74,11 @@
   "key.delete": "Del",
   "key.shift": "Shift",
   "key.control": "Ctrl",
-  "key.alt": "Alt"
+  "key.alt": "Alt",
+  "pad.left-stick": "Left stick {direction}",
+  "pad.right-stick": "Right stick {direction}",
+  "pad.dpad": "D-pad {direction}",
+  "pad.back": "Back",
+  "pad.start": "Start",
+  "pad.home": "Home"
 }

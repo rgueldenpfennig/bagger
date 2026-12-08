@@ -1,4 +1,5 @@
 using Bagger.Core.Diagnostics;
+using Bagger.Core.Input;
 using Bagger.Core.Localization;
 using Bagger.Core.Settings;
 using Bagger.Core.States;
@@ -231,8 +232,7 @@ public sealed class GameShellTests
         Assert.IsEmpty(shell.Snapshot().HeldKeys);
         Press(shell, "Escape");
         shell.OnFrame(StepMs);
-        Assert.IsEmpty(game.Updates[^1].Input.Held);
-        Assert.IsEmpty(game.Updates[^1].Input.Pressed);
+        Assert.AreEqual(ActionFrame.None, game.Updates[^1].Input);
     }
 
     [TestMethod]
@@ -256,8 +256,9 @@ public sealed class GameShellTests
         shell.OnKey("KeyW", isDown: false);
         shell.OnFrame(2 * StepMs);
 
-        Assert.IsTrue(game.Updates[0].Input.WasPressed("KeyW"));
-        Assert.IsFalse(game.Updates[1].Input.IsHeld("KeyW"));
+        Assert.IsTrue(game.Updates[0].Input.WasPressed(ControlAction.DriveForward));
+        Assert.AreEqual(1f, game.Updates[0].Input.Drive);
+        Assert.IsFalse(game.Updates[1].Input.IsHeld(ControlAction.DriveForward));
     }
 
     [TestMethod]
@@ -317,8 +318,7 @@ public sealed class GameShellTests
         {
             var (a, b) = (straightGame.Updates[i], pausedGame.Updates[i]);
             Assert.AreEqual(a.Time, b.Time);
-            CollectionAssert.AreEquivalent(a.Input.Held.ToArray(), b.Input.Held.ToArray(), $"Held keys at tick {i}");
-            CollectionAssert.AreEquivalent(a.Input.Pressed.ToArray(), b.Input.Pressed.ToArray(), $"Pressed keys at tick {i}");
+            Assert.AreEqual(a.Input, b.Input, $"Actions at tick {i}");
         }
     }
 

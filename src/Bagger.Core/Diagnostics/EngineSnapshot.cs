@@ -1,5 +1,6 @@
 using Bagger.Core.Audio;
 using Bagger.Core.Excavators;
+using Bagger.Core.Input;
 using Bagger.Core.Localization;
 using Bagger.Core.Simulation;
 using Bagger.Core.States;
@@ -82,4 +83,10 @@ public sealed record EngineSnapshot(
 
     /// <summary>The sound output; <see cref="AudioState.Unavailable"/> when the game has no audio device.</summary>
     public AudioSnapshot Audio { get; init; } = AudioSnapshot.Unavailable;
+
+    /// <summary>The device that last produced input; the key help shows its bindings.</summary>
+    public InputDevice ActiveInputDevice { get; init; }
+
+    /// <summary>Whether a gamepad with the standard mapping is connected.</summary>
+    public bool GamepadConnected { get; init; }
 }

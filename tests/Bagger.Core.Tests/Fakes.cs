@@ -87,11 +87,11 @@ internal sealed class FakeGraphicsDevice(int width = 640, int height = 480) : IG
 
 internal sealed class RecordingGame : IGame
 {
-    public List<(GameTime Time, InputState Input)> Updates { get; } = [];
+    public List<(GameTime Time, ActionFrame Input)> Updates { get; } = [];
 
     public List<double> Renders { get; } = [];
 
-    public void Update(GameTime time, InputState input) => Updates.Add((time, input));
+    public void Update(GameTime time, in ActionFrame actions) => Updates.Add((time, actions));
 
     public void Render(IGraphicsDevice graphics, double alpha) => Renders.Add(alpha);
 }

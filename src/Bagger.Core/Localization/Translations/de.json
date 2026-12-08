@@ -74,5 +74,11 @@
   "key.delete": "Entf",
   "key.shift": "Umschalt",
   "key.control": "Strg",
-  "key.alt": "Alt"
+  "key.alt": "Alt",
+  "pad.left-stick": "Linker Stick {direction}",
+  "pad.right-stick": "Rechter Stick {direction}",
+  "pad.dpad": "Steuerkreuz {direction}",
+  "pad.back": "Back",
+  "pad.start": "Start",
+  "pad.home": "Home"
 }

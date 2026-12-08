@@ -17,13 +17,14 @@ namespace Bagger.Core;
 
 /// <summary>
 /// The application around the simulation: owns the <see cref="GameLoop"/>, the
-/// <see cref="GameStateMachine"/> and the <see cref="ScreenStack"/>, routes keyboard input either to the
+/// <see cref="GameStateMachine"/> and the <see cref="ScreenStack"/>, routes keyboard and gamepad input either to the
 /// open screen or to the game, and defines the main-menu, pause, settings and garage screens. All their texts
 /// come from the translation tables of the current <see cref="PlayerSettings"/>; when a setting changes,
 /// every open screen is rebuilt in the new language. Confirming a screen item plays the <see cref="MenuSounds"/> click.
 /// Host-independent; the web host only forwards browser events here. Next to the screens it presents two non-modal
 /// layers: the HUD with the machine's values and the key help panel generated from the active device's bindings; both
 /// are hidden while a modal screen is open.
+/// The last device that produced input (keyboard or gamepad) is the <see cref="ActiveDevice"/>.
 /// </summary>
 public sealed class GameShell
 {
@@ -88,6 +89,10 @@ public sealed class GameShell
     private readonly UiPresenter _presenter;
     private readonly FrameRateCounter _frameRate = new();
     private readonly HudPresenter _hud = new();
+    private readonly GamepadNavigation _navigation = new();
+    private readonly List<NavigationCommand> _navigationCommands = new(4);
+    private readonly KeyboardBindings _keyboardBindings;
+    private readonly GamepadBindings _gamepadBindings;
     private static readonly UnitSystem[] UnitSystemChoices = [UnitSystem.Metric, UnitSystem.Imperial];
 
     private readonly GameScene? _scene;
@@ -96,6 +101,8 @@ public sealed class GameShell
     private double _lastFrameMs;
     private bool _keyHelpOn = true;
     private Localizer? _hudTextsLocale;
+    private IInputBindings? _hudTextsBindings;
+    private GamepadState _gamepad = GamepadState.Disconnected;
 
     // The garage's pending choice (catalog indices) and the errors of the last failed respawn; kept here so
     // the screen survives a rebuild in another language.
@@ -115,15 +122,18 @@ public sealed class GameShell
     /// </param>
     /// <param name="version">The game's version as players see it (see <see cref="BuildVersion.ToDisplay"/>); defaults to <see cref="BuildVersion.Unknown"/>.</param>
     /// <param name="audio">Where sound goes; defaults to <see cref="SilentAudioDevice"/> (no sound). Audio never affects the simulation.</param>
-    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null, KeyMap? keyMap = null, string? version = null, IAudioDevice? audio = null)
+    /// <param name="gamepadMap">How the gamepad controls the game; defaults to <see cref="GamepadMap.Default"/>.</param>
+    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null, KeyMap? keyMap = null, string? version = null, IAudioDevice? audio = null, GamepadMap? gamepadMap = null)
     {
         Sound = new SoundPlayer(audio ?? SilentAudioDevice.Instance, MenuSounds.CreateClips());
         Screens.Feedback += OnScreenFeedback;
         Version = version ?? BuildVersion.Unknown;
         _scene = scene;
         KeyMap = keyMap ?? scene?.KeyMap ?? KeyMap.Default;
-        ActiveBindings = new KeyboardBindings(KeyMap);
-        Loop = new GameLoop(game, graphics, timestep) { IsSimulating = false };
+        GamepadMap = gamepadMap ?? GamepadMap.Default;
+        _keyboardBindings = new KeyboardBindings(KeyMap);
+        _gamepadBindings = new GamepadBindings(GamepadMap);
+        Loop = new GameLoop(game, graphics, timestep, KeyMap) { IsSimulating = false };
         _presenter = new UiPresenter(Screens);
         Settings = settings ?? new PlayerSettings(Translations.FallbackLanguage, UnitSystem.Metric);
         Locale = new Localizer(Settings.Language, Settings.UnitSystem);
@@ -152,11 +162,23 @@ public sealed class GameShell
     /// <summary>The game's version, shown in the main menu and the snapshot.</summary>
     public string Version { get; }
 
-    /// <summary>The keys of the shell's actions (garage, pause, key help).</summary>
+    /// <summary>The keys of every action; the shell handles garage, pause and key help, the loop the others.</summary>
     public KeyMap KeyMap { get; }
 
-    /// <summary>The bindings of the active input device, which the key help panel lists (the keyboard for now).</summary>
-    public IInputBindings ActiveBindings { get; }
+    /// <summary>The gamepad inputs of every action; the shell handles garage, pause and key help, the loop the others.</summary>
+    public GamepadMap GamepadMap { get; }
+
+    /// <summary>
+    /// The device that last produced input: a key going down makes it the keyboard, a gamepad button going down or a
+    /// stick or trigger leaving its dead zone the gamepad. Disconnecting the active gamepad makes it the keyboard.
+    /// </summary>
+    public InputDevice ActiveDevice { get; private set; } = InputDevice.Keyboard;
+
+    /// <summary>Whether a gamepad with the standard mapping is connected (as of the last frame).</summary>
+    public bool GamepadConnected => _gamepad.IsConnected;
+
+    /// <summary>The bindings of the <see cref="ActiveDevice"/>, which the key help panel lists.</summary>
+    public IInputBindings ActiveBindings => ActiveDevice == InputDevice.Gamepad ? _gamepadBindings : _keyboardBindings;
 
     /// <summary>
     /// Whether the key help panel is shown: it is toggled on (as on first load) with the <see cref="ControlAction.KeyHelp"/>
@@ -185,13 +207,23 @@ public sealed class GameShell
         Screens.Push(CreateMainMenu());
     }
 
+    /// <summary>Handles one display frame without a gamepad (see <see cref="OnFrame(double, GamepadState)"/>).</summary>
+    public void OnFrame(double timestampMs) => OnFrame(timestampMs, GamepadState.Disconnected);
+
     /// <summary>
-    /// Handles one display frame (see <see cref="GameLoop.OnFrame"/>). While the simulation is stopped (menus,
-    /// pause), game events raised by the menus are delivered at the end of the frame instead of a tick. The
-    /// frame's sounds go to the audio device last, in one call.
+    /// Handles one display frame (see <see cref="GameLoop.OnFrame"/>) with this frame's reading of the gamepad
+    /// (<see cref="GamepadState.Disconnected"/> when there is none). While a modal screen is open, the gamepad navigates
+    /// it (see <see cref="GamepadNavigation"/>; the <see cref="ControlAction.Garage"/> inputs also close the garage) and
+    /// never reaches the game. While playing, the <see cref="ControlAction.Pause"/> inputs pause, the
+    /// <see cref="ControlAction.Garage"/> inputs open the garage, the <see cref="ControlAction.KeyHelp"/> inputs show or
+    /// hide the key help, and the gamepad's actions go to the game, merged with the keyboard's. While the simulation is
+    /// stopped (menus, pause), game events raised by the menus are delivered at the end of the frame instead of a tick.
+    /// The frame's sounds go to the audio device last, in one call.
     /// </summary>
-    public void OnFrame(double timestampMs)
+    public void OnFrame(double timestampMs, GamepadState gamepad)
     {
+        ArgumentNullException.ThrowIfNull(gamepad);
+        HandleGamepad(gamepad, timestampMs);
         _lastFrameMs = timestampMs;
         _frameRate.AddFrame(timestampMs);
         Loop.OnFrame(timestampMs);
@@ -237,6 +269,7 @@ public sealed class GameShell
 
         // Browsers repeat keydown while a key is held; screens must tell repeats from presses.
         var isRepeat = !_keysDown.Add(code);
+        ActiveDevice = InputDevice.Keyboard;
         if (code == FrameRateKey)
         {
             if (!isRepeat)
@@ -388,19 +421,21 @@ public sealed class GameShell
     }
 
     /// <summary>
-    /// Returns the serialized <see cref="HudTexts"/> (HUD labels and key help panel) when the language changed since
-    /// the last call; the first call always returns them.
+    /// Returns the serialized <see cref="HudTexts"/> (HUD labels and key help panel) when the language or the active
+    /// device changed since the last call; the first call always returns them.
     /// </summary>
     public bool TryTakeHudTextsUpdate([NotNullWhen(true)] out string? json)
     {
-        if (ReferenceEquals(_hudTextsLocale, Locale))
+        var bindings = ActiveBindings;
+        if (ReferenceEquals(_hudTextsLocale, Locale) && ReferenceEquals(_hudTextsBindings, bindings))
         {
             json = null;
             return false;
         }
 
         _hudTextsLocale = Locale;
-        json = HudJson.Serialize(HudTexts.Create(Locale.Text, ActiveBindings));
+        _hudTextsBindings = bindings;
+        json = HudJson.Serialize(HudTexts.Create(Locale.Text, bindings));
         return true;
     }
 
@@ -445,6 +480,8 @@ public sealed class GameShell
         ChunksRebuiltLastFrame = _scene?.ChunksRebuiltLastFrame ?? 0,
         KeyHelpVisible = KeyHelpVisible,
         Audio = Sound.Snapshot(),
+        ActiveInputDevice = ActiveDevice,
+        GamepadConnected = GamepadConnected,
     };
 
     /// <summary>A player-readable, translated description of why an excavator could not be assembled.</summary>
@@ -468,6 +505,62 @@ public sealed class GameShell
         ComponentKind.Stick => TextKeys.PartStick,
         _ => TextKeys.PartTool,
     };
+
+    // Screens first (navigation, closing the garage), else the shell's own actions; the rest goes to the game, which
+    // gets nothing from the gamepad while a screen is open.
+    private void HandleGamepad(GamepadState gamepad, double timestampMs)
+    {
+        var previous = _gamepad;
+        _gamepad = gamepad;
+        if (GamepadMap.HasActivity(previous, gamepad))
+        {
+            ActiveDevice = InputDevice.Gamepad;
+        }
+        else if (!gamepad.IsConnected && ActiveDevice == InputDevice.Gamepad)
+        {
+            ActiveDevice = InputDevice.Keyboard;
+        }
+
+        var modal = Screens.IsModalOpen;
+        _navigationCommands.Clear();
+        _navigation.Update(previous, gamepad, timestampMs, modal, _navigationCommands);
+        if (modal)
+        {
+            if (GamepadMap.WasPressed(ControlAction.Garage, previous, gamepad) && Screens.Top?.Id == GarageScreenId)
+            {
+                Screens.Pop();
+            }
+            else
+            {
+                foreach (var command in _navigationCommands)
+                {
+                    if (!Screens.IsModalOpen)
+                    {
+                        break;
+                    }
+
+                    Screens.Handle(command);
+                }
+            }
+        }
+        else if (States.Current == GameState.Playing)
+        {
+            if (GamepadMap.WasPressed(ControlAction.Pause, previous, gamepad))
+            {
+                Pause();
+            }
+            else if (GamepadMap.WasPressed(ControlAction.Garage, previous, gamepad))
+            {
+                OpenGarage();
+            }
+            else if (GamepadMap.WasPressed(ControlAction.KeyHelp, previous, gamepad))
+            {
+                _keyHelpOn = !_keyHelpOn;
+            }
+        }
+
+        Loop.SetActions(IsInPlay ? GamepadMap.Read(previous, gamepad) : ActionFrame.None);
+    }
 
     // Only Playing simulates; every transition is also a game event of the scene's world.
     private void OnTransitioned(GameStateTransition transition)

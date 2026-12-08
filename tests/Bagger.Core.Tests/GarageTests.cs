@@ -1,4 +1,5 @@
 using Bagger.Core.Excavators;
+using Bagger.Core.Input;
 using Bagger.Core.Localization;
 using Bagger.Core.Settings;
 using Bagger.Core.States;
@@ -134,7 +135,7 @@ public sealed class GarageTests
         Assert.IsNull(shell.Snapshot().Excavator);
         shell.OnFrame(0);
         shell.OnFrame(StepMs);
-        Assert.IsTrue(game.Updates.Single().Input.IsHeld("KeyM"));
+        Assert.IsTrue(game.Updates.Single().Input.IsHeld(ControlAction.Garage));
     }
 
     [TestMethod]
@@ -150,8 +151,8 @@ public sealed class GarageTests
 
         Assert.IsEmpty(shell.Snapshot().HeldKeys);
         var update = game.Updates.Single();
-        Assert.IsFalse(update.Input.IsHeld("KeyW"));
-        Assert.IsFalse(update.Input.IsHeld("KeyA"));
+        Assert.IsFalse(update.Input.IsHeld(ControlAction.DriveForward));
+        Assert.IsFalse(update.Input.IsHeld(ControlAction.TurnLeft));
     }
 
     [TestMethod]

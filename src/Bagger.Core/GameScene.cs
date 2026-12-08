@@ -11,7 +11,7 @@ namespace Bagger.Core;
 
 /// <summary>
 /// The playable scene: 64 m × 64 m of deformable soil (<see cref="Soil"/>) with the excavator the player drives and
-/// operates through the <see cref="KeyMap"/>, seen by a chase or cab camera. The excavator sits on the soil's surface
+/// operates through device-neutral actions (keyboard, gamepad), seen by a chase or cab camera. The excavator sits on the soil's surface
 /// and cannot leave it. It can be respawned with another configuration from the <see cref="PartsCatalog"/>, and its
 /// tool can be changed in place.
 /// The excavator is an entity of the scene's <see cref="World"/>, whose systems update it every tick: player input,
@@ -50,7 +50,7 @@ public sealed class GameScene : IGame
         _soilRenderer = new SoilRenderer(Soil, mesher);
         Excavator = Spawn(Catalog.Build(Catalog.DefaultSelection));
         CameraRig = new ExcavatorCamera(Excavator);
-        _input = new PlayerInputSystem(KeyMap);
+        _input = new PlayerInputSystem();
         World.AddSystem(_input);
         World.AddSystem(new MachineSystem(this));
         World.AddSystem(new DiggingSystem(this));
@@ -193,12 +193,11 @@ public sealed class GameScene : IGame
         };
     }
 
-    /// <summary>Advances one step: the <see cref="World"/> reads <paramref name="input"/> through the <see cref="KeyMap"/>.</summary>
-    public void Update(GameTime time, InputState input)
-    {
-        _input.SetKeys(input);
-        World.Update(time);
-    }
+    /// <summary>Advances one step under the keys of <paramref name="input"/>, read through the <see cref="KeyMap"/>.</summary>
+    public void Update(GameTime time, InputState input) => Update(time, KeyMap.Read(input));
+
+    /// <summary>Advances one step under the device-neutral <paramref name="actions"/> (see <see cref="Update(GameTime, in ControlInput)"/>).</summary>
+    public void Update(GameTime time, in ActionFrame actions) => Update(time, actions.Controls);
 
     /// <summary>
     /// Advances one step under device-neutral <paramref name="controls"/>: the <see cref="World"/> runs its systems
