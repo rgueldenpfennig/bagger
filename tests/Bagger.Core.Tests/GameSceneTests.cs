@@ -2,6 +2,7 @@ using System.Numerics;
 using Bagger.Core.Excavators;
 using Bagger.Core.Graphics;
 using Bagger.Core.Input;
+using Bagger.Core.Soil;
 using Bagger.Core.Timing;
 
 namespace Bagger.Core.Tests;
@@ -10,6 +11,7 @@ namespace Bagger.Core.Tests;
 public sealed class GameSceneTests
 {
     private const int ExcavatorInstances = 5 + 1 + 8;
+    private const int SoilChunks = 8 * 8;
 
     [TestMethod]
     public void NewScene_SpawnsTrackedWithBucketAtTheSpawnPoint()
@@ -89,7 +91,7 @@ public sealed class GameSceneTests
     }
 
     [TestMethod]
-    public void Render_DrawsGroundAndExcavatorInOneSortedBatch()
+    public void Render_DrawsSoilChunksAndExcavatorInOneSortedBatch()
     {
         var graphics = new FakeGraphicsDevice();
         var scene = new GameScene();
@@ -97,11 +99,45 @@ public sealed class GameSceneTests
         scene.Render(graphics, alpha: 0);
 
         var (meshes, models) = graphics.Draws.Single();
-        Assert.HasCount(1 + ExcavatorInstances, meshes);
+        Assert.HasCount(SoilChunks + ExcavatorInstances, meshes);
         CollectionAssert.AreEqual(meshes.Order().ToArray(), meshes, "Sorted by mesh.");
-        Assert.AreEqual(64 * 64 * 2, graphics.Meshes[meshes[0]].TriangleCount, "The ground is created first.");
-        Assert.AreEqual(Matrix4x4.Identity, models[0]);
-        Assert.AreEqual(1 + ExcavatorInstances, graphics.LastFrameStats.DrawCalls);
+        for (var i = 0; i < SoilChunks; i++)
+        {
+            Assert.AreEqual(32 * 32 * 2, graphics.Meshes[meshes[i]].TriangleCount, "The soil chunks are created first.");
+            Assert.AreEqual(Matrix4x4.Identity, models[i]);
+        }
+
+        Assert.AreEqual(SoilChunks + ExcavatorInstances, graphics.LastFrameStats.DrawCalls);
+        Assert.AreEqual(SoilChunks, scene.ChunksRebuiltLastFrame);
+    }
+
+    [TestMethod]
+    public void Render_RebuildsNoChunkWhileTheSoilIsUnchanged()
+    {
+        var graphics = new FakeGraphicsDevice();
+        var scene = new GameScene();
+        scene.Render(graphics, alpha: 0);
+
+        scene.Render(graphics, alpha: 0);
+
+        Assert.AreEqual(0, scene.ChunksRebuiltLastFrame);
+        Assert.IsEmpty(graphics.UpdatedMeshes);
+    }
+
+    [TestMethod]
+    public void Render_ReuploadsTheChunksAnEditChanged()
+    {
+        var graphics = new FakeGraphicsDevice();
+        var scene = new GameScene();
+        scene.Render(graphics, alpha: 0);
+        var chunkMeshes = graphics.Draws[0].Meshes[..SoilChunks];
+
+        scene.Soil.Deposit(new Vector3(4, 0, 4), 0.5);
+        scene.Render(graphics, alpha: 0);
+
+        Assert.AreEqual(1, scene.ChunksRebuiltLastFrame, "(4, 4) lies inside chunk (4, 4) of 8 × 8.");
+        Assert.AreEqual(chunkMeshes[(4 * 8) + 4], graphics.UpdatedMeshes.Single());
+        CollectionAssert.AreEqual(graphics.Draws[0].Meshes, graphics.Draws[1].Meshes, "Handles stay the same.");
     }
 
     [TestMethod]
@@ -143,8 +179,8 @@ public sealed class GameSceneTests
 
         scene.Render(other, alpha: 0);
 
-        Assert.AreEqual(1 + 12, other.Meshes.Count);
-        Assert.AreEqual(1 + ExcavatorInstances, other.LastFrameStats.DrawCalls);
+        Assert.AreEqual(SoilChunks + 12, other.Meshes.Count);
+        Assert.AreEqual(SoilChunks + ExcavatorInstances, other.LastFrameStats.DrawCalls);
     }
 
     [TestMethod]
@@ -165,31 +201,40 @@ public sealed class GameSceneTests
     }
 
     [TestMethod]
-    public void GroundMesh_Is64MetersSquareAtYZeroFacingUp()
+    public void Soil_IsAFlat64MeterSquareOverTheFloorByDefault()
     {
-        var ground = GameScene.CreateGroundMesh();
+        var scene = new GameScene();
 
-        Assert.AreEqual(64 * 64 * 4, ground.VertexCount);
-        for (var i = 0; i < ground.VertexCount; i++)
-        {
-            var p = ground.GetPosition(i);
-            Assert.AreEqual(0f, p.Y);
-            Assert.IsTrue(p.X is >= -32 and <= 32 && p.Z is >= -32 and <= 32, $"Vertex {i} outside the plane: {p}");
-            Assert.AreEqual(Vector3.UnitY, ground.GetNormal(i));
-        }
+        Assert.IsInstanceOfType<HeightfieldSoil>(scene.Soil);
+        Assert.AreEqual(new BoundingBox(new Vector3(-32, -4, -32), new Vector3(32, 0, 32)), scene.Soil.Bounds);
+        Assert.AreEqual(64.0 * 64 * 4, scene.Soil.TotalVolume, 1e-6);
+        Assert.AreEqual(GameScene.GroundSize, scene.Soil.Bounds.Size.X);
     }
 
     [TestMethod]
-    public void GroundMesh_AlternatesColorsPerMeter()
+    public void NewScene_WithASoilOtherThanAHeightfield_NeedsAMesher()
     {
-        var ground = GameScene.CreateGroundMesh();
+        var soil = new FlatSoil();
 
-        // Quads are emitted x-major, z-minor; 4 vertices per 1 m cell.
-        Assert.AreEqual(GameScene.GroundColorA, ground.GetColor(0));
-        Assert.AreEqual(GameScene.GroundColorB, ground.GetColor(4));
-        Assert.AreEqual(GameScene.GroundColorB, ground.GetColor(64 * 4));
-        Assert.AreEqual(GameScene.GroundColorA, ground.GetColor((64 * 4) + 4));
-        Assert.AreEqual(1f, ground.GetPosition(4).Z - ground.GetPosition(0).Z, 1e-6f);
+        Assert.ThrowsExactly<ArgumentException>(() => new GameScene(soil: soil));
+        Assert.AreSame(soil, new GameScene(soil: soil, mesher: new HeightfieldMesher(new HeightfieldSoil())).Soil);
+    }
+
+    [TestMethod]
+    public void NewScene_OnTheSlopeTerrain_SpawnsOnTheGroundAndFlat()
+    {
+        var scene = new GameScene(soil: TestTerrains.Create(TestTerrain.TestSlope));
+
+        Assert.AreEqual(GameScene.SpawnPose, scene.Excavator.Pose, "The spawn point is flat, before the ramp.");
+    }
+
+    [TestMethod]
+    public void NewScene_OnRaisedGround_SpawnsOnTheSurface()
+    {
+        var scene = new GameScene(soil: new HeightfieldSoil(surface: static (_, _) => 1.5f));
+
+        Assert.AreEqual(1.5f, scene.Excavator.Pose.Position.Y, 1e-5f);
+        Assert.AreEqual(1.5f, scene.Snapshot().Position.Y, 1e-5f);
     }
 
     [TestMethod]

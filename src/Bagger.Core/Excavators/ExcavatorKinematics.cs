@@ -2,13 +2,23 @@ using System.Numerics;
 
 namespace Bagger.Core.Excavators;
 
-/// <summary>Where the excavator stands: the ground point under the undercarriage's center and its heading.</summary>
+/// <summary>
+/// Where the excavator stands: the ground point under the undercarriage's center, its heading and how it tilts on
+/// uneven ground.
+/// </summary>
 /// <param name="Position">World position of the undercarriage origin (on the ground), in meters.</param>
 /// <param name="Heading">Yaw about +Y in radians; 0 faces +X, positive turns left (counter-clockwise seen from above).</param>
 public readonly record struct VehiclePose(Vector3 Position, float Heading)
 {
-    /// <summary>Undercarriage frame → world.</summary>
-    public Matrix4x4 Transform => Matrix4x4.CreateRotationY(Heading) * Matrix4x4.CreateTranslation(Position);
+    /// <summary>Tilt about the vehicle's sideways axis in radians; positive raises the front.</summary>
+    public float Pitch { get; init; }
+
+    /// <summary>Tilt about the vehicle's forward axis in radians; positive lowers the right side.</summary>
+    public float Roll { get; init; }
+
+    /// <summary>Undercarriage frame → world: roll, then pitch, then heading, then the position.</summary>
+    public Matrix4x4 Transform =>
+        Matrix4x4.CreateRotationX(Roll) * Matrix4x4.CreateRotationZ(Pitch) * Matrix4x4.CreateRotationY(Heading) * Matrix4x4.CreateTranslation(Position);
 }
 
 /// <summary>World positions of a cylinder's pins.</summary>

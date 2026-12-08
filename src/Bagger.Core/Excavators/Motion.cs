@@ -87,7 +87,8 @@ public static class ExcavatorMotion
 
     /// <summary>
     /// Moves <paramref name="pose"/> along the arc given by the drive's speed and yaw rate for <paramref name="dt"/>
-    /// seconds. Following the chord of the arc keeps constant-speed circles exactly round.
+    /// seconds. Following the chord of the arc keeps constant-speed circles exactly round. The height and tilt stay as
+    /// they are (see <see cref="VehicleGrounding"/>).
     /// </summary>
     public static VehiclePose Advance(VehiclePose pose, DriveState drive, float dt)
     {
@@ -95,7 +96,7 @@ public static class ExcavatorMotion
         var half = turn / 2;
         var chord = drive.Speed * dt * (half == 0 ? 1f : MathF.Sin(half) / half);
         var direction = Forward(pose.Heading + half);
-        return new(pose.Position + (direction * chord), JointDefinition.Wrap(pose.Heading + turn));
+        return pose with { Position = pose.Position + (direction * chord), Heading = JointDefinition.Wrap(pose.Heading + turn) };
     }
 
     /// <summary>The ground direction a vehicle with <paramref name="heading"/> faces (0 → +X, positive turns left).</summary>

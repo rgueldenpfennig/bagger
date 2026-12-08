@@ -35,4 +35,10 @@ public sealed record ExcavatorSnapshot(
 
     /// <summary>World velocity of the undercarriage origin in m/s.</summary>
     public Point3 Velocity { get; init; } = new(0, 0, 0);
+
+    /// <summary>Tilt about the sideways axis in radians; positive when the front is higher.</summary>
+    public float Pitch { get; init; }
+
+    /// <summary>Tilt about the forward axis in radians; positive when the right side is lower.</summary>
+    public float Roll { get; init; }
 }

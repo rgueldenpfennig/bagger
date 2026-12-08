@@ -35,7 +35,8 @@ internal sealed class PlayerInputSystem(KeyMap keyMap) : IGameSystem
 }
 
 /// <summary>
-/// The <see cref="SystemPhase.Machine"/> system: changes the scene's tool on request, then moves the excavator and
+/// The <see cref="SystemPhase.Machine"/> system: changes the scene's tool on request, then moves the excavator over the
+/// soil and
 /// raises <see cref="JointLimitReached"/> for every joint that came to rest against a limit this tick.
 /// </summary>
 internal sealed class MachineSystem(GameScene scene) : IGameSystem
@@ -54,7 +55,7 @@ internal sealed class MachineSystem(GameScene scene) : IGameSystem
 
         var excavator = scene.Excavator;
         var before = excavator.Joints;
-        excavator.Update(controls, (float)time.StepSeconds, GameScene.PlayArea);
+        excavator.Update(controls, (float)time.StepSeconds, GameScene.PlayArea, scene.Soil);
         var after = excavator.Joints;
         foreach (var kind in JointKinds)
         {
