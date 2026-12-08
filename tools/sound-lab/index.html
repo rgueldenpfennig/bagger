@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bagger sound lab</title>
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<h1>Bagger sound lab</h1>
+<p class="hint">
+  Tune the game's synthesized sounds by ear. The lab renders them exactly as
+  <code>Bagger.Core.Audio.SoundSynth</code> does (48&nbsp;kHz). Move a slider and release it to hear the sound,
+  or press <kbd>Play</kbd> (keys <kbd>1</kbd>–<kbd>9</kbd>). Then copy the C# at the bottom into the game.
+  Your changes are kept in this browser. See <code>README.md</code>.
+</p>
+
+<div class="toolbar">
+  <label class="master">Master volume <input id="master" type="range" min="0" max="1" step="0.01" value="0.8"><output id="master-out">0.8</output></label>
+  <button id="reset-all" type="button">Reset all to the C# values</button>
+</div>
+
+<div class="sounds" id="sounds"></div>
+
+<h2>C# to paste</h2>
+<p class="hint">Replace the matching properties in the files named in the comments.</p>
+<pre id="csharp" data-testid="csharp"></pre>
+<button id="copy" type="button">Copy</button>
+
+<script src="synth.js"></script>
+<script src="sounds.js"></script>
+<script src="lab.js"></script>
+</body>
+</html>
