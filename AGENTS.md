@@ -47,7 +47,8 @@ Planning metadata on GitHub:
 src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or Web APIs.
   Timing/                FixedTimestep, GameTime
   Input/                 InputBuffer, InputState (keys = KeyboardEvent.code strings); KeyMap (actions → keys,
-                         plain data) and ControlInput (per-step analog axes in [−1, 1]); game code reads actions only
+                         plain data) and ControlInput (per-step analog axes in [−1, 1]); game code reads actions only;
+                         IInputBindings (the active device's bindings as players see them; KeyboardBindings + KeyLabels)
   Graphics/              IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh, Camera, GlProjection,
                          SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
   Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests; FrameRateCounter (F3 readout);
@@ -63,6 +64,9 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          (the only class that knows it is a grid), ISoilMesher + HeightfieldMesher (smooth
                          normals, SoilColors by depth), SoilRenderer (re-meshes at most N dirty chunks per frame),
                          TestTerrains (the levels flat, test-slope, test-pit; chosen in the pause screen's level menu)
+  Hud/                   Non-modal HUD and key help panel (next to the screens, like the F3 readout): HudModel
+                         (formatted values, compared to push only changes), HudPresenter (throttles gauges), KeyHelp
+                         (help table generated from IInputBindings), HudTexts + HudJson (labels and table for hud.js)
   Ui/                    Screen system: ScreenStack, Screen + items (button, option group, text, note),
                          NavigationCommand, ScreenKeyMap, ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
   Excavators/            Modular excavator: components as data (records with mount points and joints),
@@ -80,7 +84,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   GameSceneSystems.cs    The scene's world systems: player input, machine, camera
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
                          ui.js is the generic screen renderer and the corner garage button,
-                         storage.js wraps localStorage)
+                         hud.js shows the HUD and key help, storage.js wraps localStorage)
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`): coverage
