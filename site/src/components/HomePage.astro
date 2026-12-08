@@ -1,0 +1,74 @@
+---
+import { Image } from 'astro:assets';
+import { toLang, useTranslations } from '../i18n/ui';
+import { formatReleaseDate, getRelease } from '../lib/release';
+import screenshot from '../assets/screenshot-free-play.png';
+
+const lang = toLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const release = getRelease();
+const playUrl = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}play/`;
+const readmeUrl = 'https://github.com/rgueldenpfennig/bagger#controls';
+---
+
+<section class="hero" aria-labelledby="title">
+  <div class="wrap hero-grid">
+    <div class="hero-text">
+      <h1 id="title" data-testid="site-title">Bagger</h1>
+      <p class="tagline">{t('hero.tagline')}</p>
+      <p>{t('hero.intro')}</p>
+      <p class="play">
+        <a class="play-button" href={playUrl} data-testid="play-now">{t('hero.play')}</a>
+        <span class="play-note">{t('hero.playNote')}</span>
+      </p>
+      <p class="release" data-testid="release" data-version={release.version}>
+        <strong data-testid="release-version">{t('release.version', { version: release.version })}</strong>,{' '}
+        <time datetime={release.publishedAt}>{t('release.date', { date: formatReleaseDate(release, lang) })}</time>
+        <br />
+        <a href={release.url} data-testid="release-notes">{t('release.notes')}</a>
+      </p>
+    </div>
+    <figure class="screenshot">
+      <Image
+        src={screenshot}
+        alt={t('screenshot.alt')}
+        widths={[480, 800, 1200]}
+        sizes="(min-width: 960px) 560px, 100vw"
+        format="webp"
+        quality={75}
+        loading="eager"
+        fetchpriority="high"
+      />
+      <figcaption>{t('screenshot.caption')}</figcaption>
+    </figure>
+  </div>
+</section>
+
+<div class="wrap content">
+  <section aria-labelledby="about">
+    <h2 id="about">{t('about.heading')}</h2>
+    <p>{t('about.realistic')}</p>
+    <p>{t('about.growing')}</p>
+  </section>
+
+  <section aria-labelledby="how">
+    <h2 id="how">{t('how.heading')}</h2>
+    <ul>
+      <li>{t('how.drive')}</li>
+      <li>{t('how.arm')}</li>
+      <li>{t('how.swing')}</li>
+      <li>{t('how.more')}</li>
+    </ul>
+    <p><a href={readmeUrl}>{t('how.keys')}</a></p>
+  </section>
+
+  <section aria-labelledby="needs">
+    <h2 id="needs">{t('needs.heading')}</h2>
+    <ul>
+      <li>{t('needs.browser')}</li>
+      <li>{t('needs.keyboard')}</li>
+      <li>{t('needs.planned')}</li>
+    </ul>
+    <p>{t('needs.privacy')}</p>
+  </section>
+</div>
