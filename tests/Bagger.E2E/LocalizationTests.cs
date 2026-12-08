@@ -102,7 +102,8 @@ public sealed class SettingsTests : BrowserTest
         await OpenGameAsync();
         await Page.Keyboard.PressAsync("Escape");
         await WaitForStateAsync(s => s.GameState == "Paused" && s.FocusedItem == "resume");
-        await Page.Keyboard.PressAsync("ArrowDown");
+        await Page.Keyboard.PressAsync("ArrowDown"); // Levels
+        await Page.Keyboard.PressAsync("ArrowDown"); // Settings
         await Page.Keyboard.PressAsync("Enter");
         await WaitForStateAsync(s => s.Screens.SequenceEqual(new[] { "pause", "settings" }) && s.FocusedItem == "language");
 

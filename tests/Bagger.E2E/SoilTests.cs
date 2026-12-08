@@ -1,3 +1,5 @@
+using Microsoft.Playwright;
+
 namespace Bagger.E2E;
 
 [TestClass]
@@ -7,7 +9,7 @@ public sealed class SoilTests : BrowserTest
     private const float SlopePitch = 0.1974f;        // atan(0.2), TestTerrains.SlopeGrade
 
     [TestMethod]
-    public async Task DefaultTerrain_IsFlatSoilThatRebuildsNoChunkWhileUnchanged()
+    public async Task DefaultLevel_IsFlatSoilThatRebuildsNoChunkWhileUnchanged()
     {
         await OpenGameAsync();
 
@@ -16,6 +18,7 @@ public sealed class SoilTests : BrowserTest
         var state = await GetStateAsync();
 
         Assert.AreEqual(0, state.ChunksRebuiltLastFrame);
+        Assert.AreEqual("flat", state.Level);
         Assert.AreEqual(FlatVolume, state.SoilVolume!.Value, 1e-6);
         Assert.AreEqual(0f, state.Excavator!.Pitch);
         Assert.AreEqual(0f, state.Excavator.Roll);
@@ -24,10 +27,38 @@ public sealed class SoilTests : BrowserTest
     }
 
     [TestMethod]
-    public async Task SlopeTerrain_PitchesTheExcavatorUpAfterDrivingOntoTheSlope()
+    public async Task LevelMenu_ListsTheLevelsAndLoadsTheChosenOne()
     {
-        await OpenGameAsync("./?arg=--terrain=test-slope");
-        var start = await GetStateAsync();
+        await OpenGameAsync();
+        await Page.Keyboard.DownAsync("KeyW");
+        await WaitForStateAsync(s => s.Excavator!.Position.X > 1);
+        await Page.Keyboard.UpAsync("KeyW");
+        await Page.Keyboard.PressAsync("Escape");
+        await Page.GetByTestId("item-pause-levels").ClickAsync();
+
+        var menu = await WaitForStateAsync(s => s.Screens.Count == 2 && s.Screens[1] == "levels");
+        Assert.AreEqual("flat", menu.FocusedItem, "The loaded level is focused.");
+        foreach (var level in new[] { "flat", "test-slope", "test-pit", "back" })
+        {
+            await Assertions.Expect(Page.GetByTestId($"item-levels-{level}")).ToBeVisibleAsync();
+        }
+
+        await Page.Keyboard.PressAsync("ArrowDown");
+        await Page.Keyboard.PressAsync("Enter");
+
+        var state = await WaitForStateAsync(s => s.GameState == "Playing" && s.Level == "test-slope");
+        Assert.IsEmpty(state.Screens);
+        Assert.AreEqual(new PointState(0, 0, 0), state.Excavator!.Position, "Respawned at the spawn point.");
+        Assert.AreEqual(2, state.Excavator.SpawnCount);
+        await WaitForStateAsync(s => s.Frame > state.Frame + 2 && s.ChunksRebuiltLastFrame == 0);
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task SlopeLevel_PitchesTheExcavatorUpAfterDrivingOntoTheSlope()
+    {
+        await OpenGameAsync();
+        var start = await LoadLevelAsync("test-slope");
         Assert.AreEqual(0f, start.Excavator!.Pitch, "The spawn point is flat.");
         Assert.IsGreaterThan(FlatVolume, start.SoilVolume!.Value, "The ramp and plateau add soil.");
 
@@ -42,10 +73,10 @@ public sealed class SoilTests : BrowserTest
     }
 
     [TestMethod]
-    public async Task PitTerrain_PitchesTheExcavatorDownIntoThePit()
+    public async Task PitLevel_PitchesTheExcavatorDownIntoThePit()
     {
-        await OpenGameAsync("./?arg=--terrain=test-pit");
-        Assert.IsLessThan(FlatVolume, (await GetStateAsync()).SoilVolume!.Value, "The pit is dug out.");
+        await OpenGameAsync();
+        Assert.IsLessThan(FlatVolume, (await LoadLevelAsync("test-pit")).SoilVolume!.Value, "The pit is dug out.");
 
         await Page.Keyboard.DownAsync("KeyW");
 

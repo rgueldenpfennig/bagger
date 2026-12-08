@@ -89,6 +89,8 @@ public sealed class ScreenTests : BrowserTest
         await WaitForStateAsync(s => s.GameState == "Paused" && s.FocusedItem == "resume");
 
         await Page.Keyboard.PressAsync("ArrowDown");
+        await WaitForStateAsync(s => s.FocusedItem == "levels");
+        await Page.Keyboard.PressAsync("ArrowDown");
         await WaitForStateAsync(s => s.FocusedItem == "settings");
         await Page.Keyboard.PressAsync("ArrowDown");
         await WaitForStateAsync(s => s.FocusedItem == "main-menu");
@@ -166,7 +168,7 @@ public sealed class SmallScreenTests : BrowserTest
         await Page.Keyboard.PressAsync("Escape");
         await WaitForStateAsync(s => s.GameState == "Paused");
 
-        foreach (var testId in new[] { "item-pause-resume", "item-pause-settings", "item-pause-main-menu" })
+        foreach (var testId in new[] { "item-pause-resume", "item-pause-levels", "item-pause-settings", "item-pause-main-menu" })
         {
             var box = await Page.GetByTestId(testId).BoundingBoxAsync();
             Assert.IsNotNull(box, testId);
