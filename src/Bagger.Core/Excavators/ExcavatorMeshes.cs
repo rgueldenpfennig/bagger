@@ -44,7 +44,11 @@ public static class ExcavatorMeshes
     /// <summary>How far the rod stays inside the barrel when the cylinder is fully extended (meters).</summary>
     public const float RodOverlap = 0.1f;
 
-    private const int RoundSegments = 12;
+    /// <summary>Side faces of round parts: wheels, sprockets, idlers, rollers, pin bosses and the slewing ring.</summary>
+    public const int RoundSegments = 24;
+
+    /// <summary>Side faces of thin tubes: hydraulic cylinder barrels and rods, the exhaust.</summary>
+    public const int CylinderSegments = 16;
 
     /// <summary>Builds the mesh of <paramref name="component"/>.</summary>
     /// <exception cref="NotSupportedException">No mesh builder exists for the component's type.</exception>
@@ -130,7 +134,7 @@ public static class ExcavatorMeshes
         const float RingThickness = 0.12f;
         var bodyTop = tracked.SlewingRingHeight - RingThickness;
         AddBox(builder, new Vector3(-halfLength * 0.5f, height * 0.45f, -(tracked.TrackGauge - tracked.ShoeWidth) / 2), new Vector3(halfLength * 0.5f, bodyTop, (tracked.TrackGauge - tracked.ShoeWidth) / 2), ExcavatorPalette.Undercarriage);
-        builder.AddCylinder(new Vector3(0, bodyTop + (RingThickness / 2), 0), 0.95f, RingThickness, 16, ExcavatorPalette.Dark);
+        builder.AddCylinder(new Vector3(0, bodyTop + (RingThickness / 2), 0), 0.95f, RingThickness, RoundSegments, ExcavatorPalette.Dark, SideShading.Smooth);
         return builder.Build();
     }
 
@@ -152,11 +156,11 @@ public static class ExcavatorMeshes
         foreach (var center in wheeled.WheelCenters)
         {
             var side = MathF.Sign(center.Z);
-            AddRound(builder, new Vector2(center.X, center.Y), wheeled.WheelRadius, wheeled.WheelWidth - (2 * HubDepth), center.Z, ExcavatorPalette.Tire, segments: 16);
+            AddRound(builder, new Vector2(center.X, center.Y), wheeled.WheelRadius, wheeled.WheelWidth - (2 * HubDepth), center.Z, ExcavatorPalette.Tire);
             AddRound(builder, new Vector2(center.X, center.Y), wheeled.WheelRadius * 0.5f, HubDepth, center.Z + (side * ((wheeled.WheelWidth / 2) - (HubDepth / 2))), ExcavatorPalette.Steel);
         }
 
-        builder.AddCylinder(new Vector3(0, chassisTop + (RingThickness / 2), 0), 0.95f, RingThickness, 16, ExcavatorPalette.Dark);
+        builder.AddCylinder(new Vector3(0, chassisTop + (RingThickness / 2), 0), 0.95f, RingThickness, RoundSegments, ExcavatorPalette.Dark, SideShading.Smooth);
         return builder.Build();
     }
 
@@ -176,7 +180,7 @@ public static class ExcavatorMeshes
         AddBox(builder, new Vector3(counterweightFront, deck, -halfWidth), new Vector3(cabRear, hoodTop, halfWidth), ExcavatorPalette.Body);
         AddBox(builder, new Vector3(cabRear, deck, 0.5f), new Vector3(house.FrontLength, deck + (house.EngineHoodHeight * 0.75f), halfWidth), ExcavatorPalette.Body);
         AddBox(builder, new Vector3(house.BoomPin.X - 0.3f, deck, -0.3f), new Vector3(MathF.Min(house.BoomPin.X + 0.3f, house.FrontLength), house.BoomPin.Y, 0.3f), ExcavatorPalette.Body);
-        builder.AddCylinder(new Vector3(counterweightFront + 0.5f, hoodTop + 0.2f, halfWidth * 0.5f), 0.06f, 0.4f, 8, ExcavatorPalette.Dark);
+        builder.AddCylinder(new Vector3(counterweightFront + 0.5f, hoodTop + 0.2f, halfWidth * 0.5f), 0.06f, 0.4f, CylinderSegments, ExcavatorPalette.Dark, SideShading.Smooth);
 
         // Cab: yellow lower body, tinted glass, yellow roof.
         var cabRight = -halfWidth + house.CabWidth;
@@ -255,14 +259,14 @@ public static class ExcavatorMeshes
     public static Mesh BuildBarrel(CylinderSpec spec)
     {
         var length = BarrelLength(spec);
-        return new MeshBuilder().AddCylinder(new Vector3(0, length / 2, 0), spec.BarrelRadius, length, 8, ExcavatorPalette.Body).Build();
+        return new MeshBuilder().AddCylinder(new Vector3(0, length / 2, 0), spec.BarrelRadius, length, CylinderSegments, ExcavatorPalette.Body, SideShading.Smooth).Build();
     }
 
     /// <summary>The piston rod: a chrome rod from the rod pin along +Y.</summary>
     public static Mesh BuildRod(CylinderSpec spec)
     {
         var length = RodLength(spec);
-        return new MeshBuilder().AddCylinder(new Vector3(0, length / 2, 0), spec.RodRadius, length, 8, ExcavatorPalette.Chrome).Build();
+        return new MeshBuilder().AddCylinder(new Vector3(0, length / 2, 0), spec.RodRadius, length, CylinderSegments, ExcavatorPalette.Chrome, SideShading.Smooth).Build();
     }
 
     // Side plates, a shell of plates along every profile edge except the opening, and optional teeth.
@@ -313,17 +317,17 @@ public static class ExcavatorMeshes
         builder.AddPrism(profile, depth, new Vector3(0, 0, z), color);
     }
 
-    // A round part whose axis is parallel to Z (pin boss, wheel, roller).
-    private static void AddRound(MeshBuilder builder, Vector2 center, float radius, float depth, float z, Vector3 color, int segments = RoundSegments)
+    // A round part whose axis is parallel to Z (pin boss, wheel, roller): smooth side wall, flat faces.
+    private static void AddRound(MeshBuilder builder, Vector2 center, float radius, float depth, float z, Vector3 color)
     {
-        Span<Vector2> profile = stackalloc Vector2[segments];
-        for (var i = 0; i < segments; i++)
+        Span<Vector2> profile = stackalloc Vector2[RoundSegments];
+        for (var i = 0; i < RoundSegments; i++)
         {
-            var angle = 2 * MathF.PI * i / segments;
+            var angle = 2 * MathF.PI * i / RoundSegments;
             profile[i] = center + new Vector2(radius * MathF.Cos(angle), radius * MathF.Sin(angle));
         }
 
-        builder.AddPrism(profile, depth, new Vector3(0, 0, z), color);
+        builder.AddPrism(profile, depth, new Vector3(0, 0, z), color, SideShading.Smooth);
     }
 
     private static void AddBox(MeshBuilder builder, Vector3 min, Vector3 max, Vector3 color) =>

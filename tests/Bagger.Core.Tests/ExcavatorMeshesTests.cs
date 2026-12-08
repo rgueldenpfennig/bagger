@@ -121,6 +121,56 @@ public sealed class ExcavatorMeshesTests
     }
 
     [TestMethod]
+    public void SegmentCounts_RoundPartsAtLeast24CylindersAtLeast16()
+    {
+        Assert.IsGreaterThanOrEqualTo(24, ExcavatorMeshes.RoundSegments);
+        Assert.IsGreaterThanOrEqualTo(16, ExcavatorMeshes.CylinderSegments);
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void CylinderParts_AreSmoothTubesWithCylinderSegments(int index)
+    {
+        var spec = new[] { BuiltInParts.Boom.BoomCylinder, BuiltInParts.Boom.StickCylinder, BuiltInParts.Stick.ToolCylinder }[index];
+
+        foreach (var mesh in (Mesh[])[ExcavatorMeshes.BuildBarrel(spec), ExcavatorMeshes.BuildRod(spec)])
+        {
+            Assert.AreEqual((4 * ExcavatorMeshes.CylinderSegments) - 4, mesh.TriangleCount);
+            Assert.AreEqual(4 * ExcavatorMeshes.CylinderSegments, mesh.VertexCount, "Smooth side walls share their vertices.");
+            for (var i = 0; i < 2 * ExcavatorMeshes.CylinderSegments; i++)
+            {
+                var p = mesh.GetPosition(i);
+                var radial = Vector3.Normalize(new Vector3(p.X, 0, p.Z));
+                Assert.IsLessThan(Tolerance, Vector3.Distance(radial, mesh.GetNormal(i)), $"Side vertex {i} has a radial normal.");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Wheeled_TiresAreSmoothRoundPartsWithFlatFaces()
+    {
+        var wheeled = BuiltInParts.Wheeled;
+        var mesh = ExcavatorMeshes.Build(wheeled);
+        var center = wheeled.WheelCenters[0];
+
+        var tire = Positions(mesh).Select((p, i) => (p.Position, p.Color, Normal: mesh.GetNormal(i)))
+            .Where(v => v.Color == ExcavatorPalette.Tire && Vector2.Distance(new Vector2(v.Position.X, v.Position.Y), new Vector2(center.X, center.Y)) < wheeled.WheelRadius + Tolerance && MathF.Sign(v.Position.Z) == MathF.Sign(center.Z))
+            .ToArray();
+
+        var side = tire.Where(v => MathF.Abs(v.Normal.Z) < Tolerance).ToArray();
+        var faces = tire.Where(v => MathF.Abs(MathF.Abs(v.Normal.Z) - 1) < Tolerance).ToArray();
+        Assert.HasCount(2 * ExcavatorMeshes.RoundSegments, side, "One shared vertex pair per segment on the tread.");
+        Assert.HasCount(2 * ExcavatorMeshes.RoundSegments, faces, "Both flat faces.");
+        foreach (var v in side)
+        {
+            var radial = Vector3.Normalize(new Vector3(v.Position.X - center.X, v.Position.Y - center.Y, 0));
+            Assert.IsLessThan(Tolerance, Vector3.Distance(radial, v.Normal), "The tread's normals point away from the axle.");
+        }
+    }
+
+    [TestMethod]
     public void Build_RejectsNullAndUnknownComponents()
     {
         Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorMeshes.Build((IExcavatorComponent)null!));
