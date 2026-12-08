@@ -11,9 +11,10 @@ An arcade 3D excavator simulation for the browser, written in C# and compiled to
 > on deformable soil terrain, and a main menu, pause screen (`Escape` or `P` pauses), settings screen
 > (English/German, metric/imperial units) and garage (`M` or the corner button) to respawn the
 > excavator with another configuration. The pause screen's **Levels** menu switches between flat
-> ground, a test slope and a test pit. `F3` shows or hides the frame rate. The excavator can be
-> driven and operated on 64 m × 64 m of soil, and it tilts with the ground under its tracks or
-> wheels (see Controls below).
+> ground, a test slope and a test pit. `F3` shows or hides the frame rate. A HUD shows the tool,
+> ground speed and camera view, and a key table in the lower right corner lists all controls
+> (`H` shows or hides it). The excavator can be driven and operated on 64 m × 64 m of soil, and
+> it tilts with the ground under its tracks or wheels (see Controls below).
 > Gameplay is defined and delivered issue by issue.
 
 ## Controls
@@ -32,6 +33,7 @@ All functions work at the same time; the right-hand cluster works like a joystic
 | Camera: chase / cab           | `C`                                        |
 | Garage                        | `M`                                        |
 | Pause / back                  | `Escape`, `P`                              |
+| Show / hide the key table     | `H`                                        |
 
 ## Quick start
 
