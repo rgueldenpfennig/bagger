@@ -7,11 +7,10 @@ public sealed class RenderingTests : BrowserTest
     // GameScene: ambient 0.35, light 0.65, light direction normalize(−0.5, −1, 0.4).
     // The chase camera looks at the excavator from behind and above. BodyProbe is where the top of the engine hood
     // (an upward face at about (−1.2, 2.2, −0.6), behind the cab) appears on a 1280 × 720 canvas. Upward faces get
-    // n · −l = 0.842 → factor 0.897, the ground too.
+    // n · −l = 0.842 → factor 0.897, the flat soil too (smooth normals point straight up there).
     private static readonly (double X, double Y) BodyProbe = (0.5101, 0.5644);
     private static readonly int[] BodyTop = [217, 165, 23, 255];       // (0.95, 0.72, 0.10) × 0.897
-    private static readonly int[] GroundLight = [126, 108, 76, 255];    // (0.55, 0.47, 0.33) × 0.897
-    private static readonly int[] GroundDark = [114, 96, 67, 255];      // (0.50, 0.42, 0.29) × 0.897
+    private static readonly int[] Grass = [92, 126, 55, 255];          // SoilColors.Grass (0.40, 0.55, 0.24) × 0.897
 
     private const int Tolerance = 3;
 
@@ -106,6 +105,45 @@ public sealed class RenderingTests : BrowserTest
         Assert.IsGreaterThan("Failed to link shader program: ".Length, message.Trim().Length, "The driver's info log should be part of the message.");
     }
 
+    [TestMethod]
+    public async Task UpdateMesh_ReplacesTheVertexDataOfTheSoilChunks()
+    {
+        await OpenGameAsync();
+        AssertGround((await ReadPixelsAsync((0.5, 0.95)))[0]);
+
+        // The soil's 64 chunk meshes are created first (handles 1–64, chunk order by Z then X). Re-upload each with
+        // the same flat grid in red, through the same webgl.js module instance the game uses.
+        var error = await Page.EvaluateAsync<string>("""
+            async () => {
+              const webgl = await import(new URL('webgl.js', document.baseURI).href);
+              const n = 33, spacing = 0.25;
+              for (let k = 0; k < 64; k++) {
+                const cx = k % 8, cz = Math.floor(k / 8);
+                const floats = new Float32Array(n * n * 9);
+                for (let row = 0, o = 0; row < n; row++) {
+                  for (let column = 0; column < n; column++, o += 9) {
+                    const x = -32 + (cx * 32 + column) * spacing, z = -32 + (cz * 32 + row) * spacing;
+                    floats.set([x, 0, z, 0, 1, 0, 1, 0, 0], o);
+                  }
+                }
+                const bits = new Int32Array(floats.buffer);
+                webgl.updateMesh(k + 1, { byteLength: bits.byteLength, slice: () => bits });
+              }
+              try {
+                webgl.updateMesh(99999, { byteLength: 0, slice: () => new Int32Array(0) });
+                return 'no error';
+              } catch (e) {
+                return e.message;
+              }
+            }
+            """);
+
+        Assert.AreEqual("Unknown mesh id 99999.", error);
+        AssertColor([229, 0, 0, 255], (await ReadPixelsAsync((0.5, 0.95)))[0], Tolerance, "Red soil after the update");
+        Assert.AreEqual(0, (await GetStateAsync()).ChunksRebuiltLastFrame, "C# did not rebuild anything.");
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
     // Calls webgl.js createProgram (the same module instance the game uses) and returns the error message.
     private async Task<string> CreateProgramAsync(string vertexBody, string fragmentBody) =>
         await Page.EvaluateAsync<string>("""
@@ -120,16 +158,6 @@ public sealed class RenderingTests : BrowserTest
             }
             """, new[] { vertexBody, fragmentBody });
 
-    // The probe may land on either checker color (or the blend at a cell border).
-    private static void AssertGround(int[] actual)
-    {
-        for (var i = 0; i < 4; i++)
-        {
-            var low = Math.Min(GroundLight[i], GroundDark[i]) - Tolerance;
-            var high = Math.Max(GroundLight[i], GroundDark[i]) + Tolerance;
-            Assert.IsTrue(
-                actual[i] >= low && actual[i] <= high,
-                $"Ground (bottom of screen): channel {i} = {actual[i]} not in [{low}, {high}]; pixel [{string.Join(", ", actual)}].");
-        }
-    }
+    // The untouched soil surface is grass-colored.
+    private static void AssertGround(int[] actual) => AssertColor(Grass, actual, Tolerance, "Soil (bottom of screen)");
 }
