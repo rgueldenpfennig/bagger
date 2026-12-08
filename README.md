@@ -95,4 +95,5 @@ Where the game is heading: [docs/game-design.md](docs/game-design.md).
 | `eng/`                   | Build/CI helper scripts (coverage gate, next version)       |
 | `docs/`                  | Game design concept (vision, gameplay loop, roadmap)        |
 | `site/`                  | The website (Astro) on GitHub Pages, see [AGENTS.md](AGENTS.md#website) |
+| `tools/sound-lab/`       | Dev tool to tune the synthesized sounds by ear, see its [README](tools/sound-lab/README.md) |
 | `.claude/skills/`        | Agent skills for this project                               |
