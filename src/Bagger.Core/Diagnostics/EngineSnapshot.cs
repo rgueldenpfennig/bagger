@@ -55,6 +55,12 @@ public sealed record EngineSnapshot(
     /// <summary>The game's version as the main menu shows it, e.g. <c>"0.2.0"</c> or <c>"0.3.0-dev+abc1234"</c>.</summary>
     public string Version { get; init; } = BuildVersion.Unknown;
 
+    /// <summary>The volume of all soil in m³, or null when the game has no soil.</summary>
+    public double? SoilVolume { get; init; }
+
+    /// <summary>Soil chunk meshes built in the last rendered frame; 0 while the soil does not change.</summary>
+    public int ChunksRebuiltLastFrame { get; init; }
+
     /// <summary>The last delivered game events (at most 32), oldest first; empty when the game has no world.</summary>
     public IReadOnlyList<EventRecord> RecentEvents { get; init; } = [];
 }

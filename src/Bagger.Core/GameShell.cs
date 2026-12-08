@@ -350,6 +350,8 @@ public sealed class GameShell
         CameraMode = _scene?.CameraMode,
         Version = Version,
         RecentEvents = _scene?.World.Events.GetRecent() ?? [],
+        SoilVolume = _scene?.Soil.TotalVolume,
+        ChunksRebuiltLastFrame = _scene?.ChunksRebuiltLastFrame ?? 0,
     };
 
     /// <summary>A player-readable, translated description of why an excavator could not be assembled.</summary>

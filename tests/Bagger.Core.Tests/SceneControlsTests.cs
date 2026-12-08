@@ -172,6 +172,33 @@ public sealed class SceneControlsTests
     }
 
     [TestMethod]
+    public void Shell_Snapshot_ReportsTheSoilAndRebuildsNoChunkWhileNothingChanges()
+    {
+        var (shell, scene) = CreatePlayingShell();
+        var time = 0.0;
+        RunFrames(shell, ref time, 1);
+        Assert.AreEqual(64, shell.Snapshot().ChunksRebuiltLastFrame, "The first frame builds every chunk.");
+
+        RunFrames(shell, ref time, 3);
+        var snapshot = shell.Snapshot();
+
+        Assert.AreEqual(0, snapshot.ChunksRebuiltLastFrame);
+        Assert.AreEqual(64.0 * 64 * 4, snapshot.SoilVolume);
+        Assert.AreEqual(scene.Soil.TotalVolume, snapshot.SoilVolume);
+        Assert.AreEqual(0f, snapshot.Excavator!.Pitch);
+        Assert.AreEqual(0f, snapshot.Excavator.Roll);
+    }
+
+    [TestMethod]
+    public void Shell_WithoutAScene_HasNoSoil()
+    {
+        var shell = new GameShell(new RecordingGame(), new FakeGraphicsDevice());
+
+        Assert.IsNull(shell.Snapshot().SoilVolume);
+        Assert.AreEqual(0, shell.Snapshot().ChunksRebuiltLastFrame);
+    }
+
+    [TestMethod]
     public void PlayArea_IsTheGroundPlane()
     {
         Assert.AreEqual(GameScene.GroundSize, GameScene.PlayArea.Size);

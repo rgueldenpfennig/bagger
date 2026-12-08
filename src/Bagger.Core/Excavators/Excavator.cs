@@ -1,5 +1,6 @@
 using System.Numerics;
 using Bagger.Core.Input;
+using Bagger.Core.Soil;
 
 namespace Bagger.Core.Excavators;
 
@@ -71,10 +72,17 @@ public sealed class Excavator
     public void SetJoint(JointKind kind, float angle) => Joints = _joints.With(kind, angle);
 
     /// <summary>
-    /// Advances the excavator by <paramref name="dt"/> seconds under <paramref name="input"/>: every joint and the
-    /// drive ease toward the commanded speeds, and the undercarriage stops at the edge of <paramref name="area"/>.
+    /// Puts the excavator straight onto <paramref name="ground"/> (e.g. after spawning): its height and tilt follow the
+    /// surface under the undercarriage (see <see cref="VehicleGrounding.Fit"/>).
     /// </summary>
-    public void Update(in ControlInput input, float dt, PlayArea area)
+    public void SettleOn(ISoilVolume ground) => Pose = VehicleGrounding.Fit(_pose, Definition.Undercarriage.Bounds, ground);
+
+    /// <summary>
+    /// Advances the excavator by <paramref name="dt"/> seconds under <paramref name="input"/>: every joint and the
+    /// drive ease toward the commanded speeds, the undercarriage stops at the edge of <paramref name="area"/>, and
+    /// its height and tilt follow <paramref name="ground"/> (without ground they stay as they are).
+    /// </summary>
+    public void Update(in ControlInput input, float dt, PlayArea area, ISoilVolume? ground = null)
     {
         var joints = _joints;
         var speeds = _jointSpeeds;
@@ -87,6 +95,11 @@ public sealed class Excavator
 
         var drive = ExcavatorMotion.StepDrive(Definition.Undercarriage, Drive, input.Drive, input.Turn, dt);
         var pose = area.Confine(ExcavatorMotion.Advance(_pose, drive, dt), Definition.Undercarriage.Bounds, out var blocked);
+        if (ground is not null)
+        {
+            pose = VehicleGrounding.Follow(pose, Definition.Undercarriage.Bounds, ground, dt);
+        }
+
         if (blocked)
         {
             // Tracks may keep spinning on the spot; wheels cannot turn without rolling.
