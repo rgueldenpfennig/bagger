@@ -233,4 +233,22 @@ public static class TextKeys
 
     /// <summary>Name of an alt key.</summary>
     public const string KeyAlt = "key.alt";
+
+    /// <summary>A left-stick direction in the key help; <c>{direction}</c> is an arrow.</summary>
+    public const string PadLeftStick = "pad.left-stick";
+
+    /// <summary>A right-stick direction in the key help; <c>{direction}</c> is an arrow.</summary>
+    public const string PadRightStick = "pad.right-stick";
+
+    /// <summary>A D-pad direction in the key help; <c>{direction}</c> is an arrow.</summary>
+    public const string PadDPad = "pad.dpad";
+
+    /// <summary>Name of the gamepad's Back/View button.</summary>
+    public const string PadBack = "pad.back";
+
+    /// <summary>Name of the gamepad's Start/Menu button.</summary>
+    public const string PadStart = "pad.start";
+
+    /// <summary>Name of the gamepad's center (vendor) button.</summary>
+    public const string PadHome = "pad.home";
 }

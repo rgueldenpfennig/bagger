@@ -1,3 +1,4 @@
+using Bagger.Core.Input;
 using Bagger.Core.Timing;
 
 namespace Bagger.Core.Tests;
@@ -67,21 +68,68 @@ public sealed class GameLoopTests
     }
 
     [TestMethod]
-    public void KeyEvents_AreDeliveredToNextStep()
+    public void KeyEvents_AreDeliveredToNextStepAsActions()
     {
         var (loop, game, _) = CreateLoop();
         loop.OnFrame(0);
 
-        loop.OnKey("Space", isDown: true);
+        loop.OnKey("KeyT", isDown: true);
         loop.OnFrame(StepMs);
         loop.OnFrame(2 * StepMs);
-        loop.OnKey("Space", isDown: false);
+        loop.OnKey("KeyT", isDown: false);
         loop.OnFrame(3 * StepMs);
 
-        Assert.IsTrue(game.Updates[0].Input.WasPressed("Space"));
-        Assert.IsTrue(game.Updates[1].Input.IsHeld("Space"));
-        Assert.IsFalse(game.Updates[1].Input.WasPressed("Space"));
-        Assert.IsFalse(game.Updates[2].Input.IsHeld("Space"));
+        Assert.IsTrue(game.Updates[0].Input.WasPressed(ControlAction.ChangeTool));
+        Assert.IsTrue(game.Updates[1].Input.IsHeld(ControlAction.ChangeTool));
+        Assert.IsFalse(game.Updates[1].Input.WasPressed(ControlAction.ChangeTool));
+        Assert.IsFalse(game.Updates[2].Input.IsHeld(ControlAction.ChangeTool));
+    }
+
+    [TestMethod]
+    public void HeldKey_GivesAFullAxis()
+    {
+        var (loop, game, _) = CreateLoop();
+        loop.OnFrame(0);
+
+        loop.OnKey("KeyW", isDown: true);
+        loop.OnFrame(StepMs);
+
+        Assert.AreEqual(1f, game.Updates[0].Input.Drive);
+    }
+
+    [TestMethod]
+    public void SetActions_AreMergedWithTheKeyboard_LargerAbsoluteValueWins()
+    {
+        var (loop, game, _) = CreateLoop();
+        loop.OnFrame(0);
+        loop.OnKey("KeyQ", isDown: true); // swing left: +1
+
+        loop.SetActions(new ActionFrame(Drive: -0.4f, Turn: 0, Swing: -0.5f, Boom: 0.3f, Stick: 0, Tool: 0, ActionSet.Empty, ActionSet.Empty));
+        loop.OnFrame(StepMs);
+
+        var input = game.Updates[0].Input;
+        Assert.AreEqual(1f, input.Swing, "The key's full deflection beats the half stick.");
+        Assert.AreEqual(-0.4f, input.Drive);
+        Assert.AreEqual(0.3f, input.Boom);
+    }
+
+    [TestMethod]
+    public void SetActions_HeldAxesLastUntilChanged_PressedOnlyForOneStep()
+    {
+        var (loop, game, _) = CreateLoop();
+        loop.OnFrame(0);
+        var pressed = ActionSet.Empty.With(ControlAction.CameraMode);
+
+        loop.SetActions(new ActionFrame(0.5f, 0, 0, 0, 0, 0, pressed, pressed));
+        loop.OnFrame(0.5 * StepMs); // no step in this frame: the press waits for the next one
+        loop.SetActions(new ActionFrame(0.5f, 0, 0, 0, 0, 0, pressed, ActionSet.Empty));
+        loop.OnFrame(2 * StepMs);
+
+        Assert.HasCount(2, game.Updates);
+        Assert.IsTrue(game.Updates[0].Input.WasPressed(ControlAction.CameraMode));
+        Assert.IsFalse(game.Updates[1].Input.WasPressed(ControlAction.CameraMode));
+        Assert.IsTrue(game.Updates[1].Input.IsHeld(ControlAction.CameraMode));
+        Assert.AreEqual(0.5f, game.Updates[1].Input.Drive);
     }
 
     [TestMethod]
@@ -94,7 +142,21 @@ public sealed class GameLoopTests
         loop.ReleaseKeys();
         loop.OnFrame(StepMs);
 
-        Assert.IsEmpty(game.Updates[0].Input.Held);
+        Assert.IsTrue(game.Updates[0].Input.Held.IsEmpty);
+    }
+
+    [TestMethod]
+    public void ReleaseKeys_AlsoReleasesOtherDevicesActions()
+    {
+        var (loop, game, _) = CreateLoop();
+        loop.OnFrame(0);
+        var pressed = ActionSet.Empty.With(ControlAction.ChangeTool);
+        loop.SetActions(new ActionFrame(1, 0, 0, 0, 0, 0, pressed, pressed));
+
+        loop.ReleaseKeys();
+        loop.OnFrame(StepMs);
+
+        Assert.AreEqual(ActionFrame.None, game.Updates[0].Input);
     }
 
     [TestMethod]

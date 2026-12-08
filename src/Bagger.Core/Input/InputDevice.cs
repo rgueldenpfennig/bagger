@@ -5,4 +5,7 @@ public enum InputDevice
 {
     /// <summary>A keyboard, read through a <see cref="KeyMap"/>.</summary>
     Keyboard,
+
+    /// <summary>A gamepad with the browser's <c>standard</c> mapping, read through a <see cref="GamepadMap"/>.</summary>
+    Gamepad,
 }

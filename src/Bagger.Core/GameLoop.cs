@@ -8,6 +8,8 @@ namespace Bagger.Core;
 /// <summary>
 /// Host-independent game loop: turns frame timestamps into fixed simulation steps, feeds buffered
 /// input to the <see cref="IGame"/>, and renders once per frame. Contains no browser-specific code.
+/// Each step's input is one <see cref="ActionFrame"/>: the keyboard (read through the <see cref="KeyMap"/>) merged
+/// with the frame of the other devices (see <see cref="SetActions"/>).
 /// </summary>
 public sealed class GameLoop
 {
@@ -15,16 +17,24 @@ public sealed class GameLoop
     private readonly IGraphicsDevice _graphics;
     private readonly FixedTimestep _timestep;
     private readonly InputBuffer _input = new();
+    private readonly KeyMap _keyMap;
+    private ActionFrame _actions;
+    private ActionSet _pendingPressed;
     private double? _lastTimestampMs;
 
     /// <summary>Creates a loop that drives <paramref name="game"/> and renders to <paramref name="graphics"/>.</summary>
-    public GameLoop(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null)
+    /// <param name="game">The game to drive.</param>
+    /// <param name="graphics">Where the game renders.</param>
+    /// <param name="timestep">Simulation step; defaults to 60 Hz.</param>
+    /// <param name="keyMap">How keys become actions; defaults to <see cref="KeyMap.Default"/>.</param>
+    public GameLoop(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, KeyMap? keyMap = null)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(graphics);
         _game = game;
         _graphics = graphics;
         _timestep = timestep ?? new FixedTimestep();
+        _keyMap = keyMap ?? KeyMap.Default;
     }
 
     /// <summary>Number of simulation steps executed so far.</summary>
@@ -51,7 +61,9 @@ public sealed class GameLoop
         var steps = IsSimulating ? _timestep.Advance(elapsedSeconds) : 0;
         for (var i = 0; i < steps; i++)
         {
-            _game.Update(new GameTime(Tick, _timestep.StepSeconds), _input.Consume());
+            var actions = ActionFrame.Merge(_keyMap.Read(_input.Consume()), _actions with { Pressed = _pendingPressed });
+            _pendingPressed = ActionSet.Empty;
+            _game.Update(new GameTime(Tick, _timestep.StepSeconds), actions);
             Tick++;
         }
 
@@ -72,8 +84,24 @@ public sealed class GameLoop
         }
     }
 
-    /// <summary>Releases all held keys, e.g. when the page loses focus or a menu opens.</summary>
-    public void ReleaseKeys() => _input.Clear();
+    /// <summary>
+    /// Sets the actions of the devices other than the keyboard (the gamepad), read once per frame: its axes and held
+    /// actions apply to every following step until the next call, its pressed actions to the next step only (even
+    /// when a frame runs no step).
+    /// </summary>
+    public void SetActions(in ActionFrame actions)
+    {
+        _actions = actions with { Pressed = ActionSet.Empty };
+        _pendingPressed |= actions.Pressed;
+    }
+
+    /// <summary>Releases all held keys and other devices' actions, e.g. when the page loses focus or a menu opens.</summary>
+    public void ReleaseKeys()
+    {
+        _input.Clear();
+        _actions = ActionFrame.None;
+        _pendingPressed = ActionSet.Empty;
+    }
 
     /// <summary>Captures diagnostic state for tests and debugging.</summary>
     public EngineSnapshot Snapshot()

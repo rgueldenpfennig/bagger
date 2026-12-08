@@ -4,7 +4,7 @@ namespace Bagger.Core.Input;
 
 /// <summary>
 /// The player's commands for one simulation step, device-neutral. Axes are analog values in [−1, 1]: keys give
-/// exactly −1, 0 or +1, while gamepads and touch joysticks may later give partial values. The machine scales its
+/// exactly −1, 0 or +1, while gamepad sticks and triggers (and later touch joysticks) give partial values. The machine scales its
 /// target speeds with them. Signs follow the joint conventions: positive raises, turns left or extends.
 /// </summary>
 /// <param name="Drive">Forward (+) or backward (−).</param>
@@ -38,19 +38,11 @@ public readonly record struct ControlInput(
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
-    /// <summary>Reads the keyboard through <paramref name="keyMap"/>.</summary>
+    /// <summary>Reads the keyboard through <paramref name="keyMap"/> (see <see cref="KeyMap.Read"/>).</summary>
     public static ControlInput FromKeys(InputState input, KeyMap keyMap)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(keyMap);
-        return new(
-            Drive: keyMap.Axis(ControlAction.DriveForward, ControlAction.DriveBackward, input),
-            Turn: keyMap.Axis(ControlAction.TurnLeft, ControlAction.TurnRight, input),
-            Swing: keyMap.Axis(ControlAction.SwingLeft, ControlAction.SwingRight, input),
-            Boom: keyMap.Axis(ControlAction.BoomRaise, ControlAction.BoomLower, input),
-            Stick: keyMap.Axis(ControlAction.StickOut, ControlAction.StickIn, input),
-            Tool: keyMap.Axis(ControlAction.ToolDump, ControlAction.ToolCurl, input),
-            ChangeTool: keyMap.WasPressed(ControlAction.ChangeTool, input),
-            ToggleCamera: keyMap.WasPressed(ControlAction.CameraMode, input));
+        return keyMap.Read(input).Controls;
     }
 }

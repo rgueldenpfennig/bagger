@@ -92,6 +92,28 @@ public sealed class KeyMap
     }
 
     /// <summary>
+    /// The keyboard's action frame for one step: held keys give their actions the value 1 (so axes are −1, 0 or +1;
+    /// opposing keys cancel), keys that went down give pressed actions.
+    /// </summary>
+    public ActionFrame Read(InputState input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        Span<float> values = stackalloc float[ActionFrame.ActionCount];
+        var pressed = ActionSet.Empty;
+        for (var i = 0; i < values.Length; i++)
+        {
+            var action = (ControlAction)i;
+            values[i] = IsHeld(action, input) ? 1f : 0f;
+            if (WasPressed(action, input))
+            {
+                pressed = pressed.With(action);
+            }
+        }
+
+        return ActionFrame.FromValues(values, pressed);
+    }
+
+    /// <summary>
     /// An axis from two opposing actions: +1 while only <paramref name="positive"/> is held, −1 while only
     /// <paramref name="negative"/> is held, 0 when neither or both are held (opposing keys cancel).
     /// </summary>

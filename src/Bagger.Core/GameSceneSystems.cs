@@ -6,31 +6,22 @@ using Bagger.Core.Timing;
 namespace Bagger.Core;
 
 /// <summary>
-/// The <see cref="SystemPhase.Input"/> system: turns the keyboard (through the <see cref="KeyMap"/>) or, when
-/// given, device-neutral controls into <see cref="World.Controls"/>. Its input applies to the next tick only.
+/// The <see cref="SystemPhase.Input"/> system: turns the step's device-neutral actions into <see cref="World.Controls"/>.
+/// Its input applies to the next tick only.
 /// </summary>
-internal sealed class PlayerInputSystem(KeyMap keyMap) : IGameSystem
+internal sealed class PlayerInputSystem : IGameSystem
 {
-    private InputState _keys = InputState.None;
-    private ControlInput? _controls;
+    private ControlInput _controls;
 
     public SystemPhase Phase => SystemPhase.Input;
 
-    /// <summary>Reads these keys in the next tick.</summary>
-    public void SetKeys(InputState keys)
-    {
-        _keys = keys;
-        _controls = null;
-    }
-
-    /// <summary>Uses these controls in the next tick instead of reading keys.</summary>
+    /// <summary>Uses these controls in the next tick.</summary>
     public void SetControls(in ControlInput controls) => _controls = controls;
 
     public void Update(World world, GameTime time)
     {
-        world.Controls = _controls ?? ControlInput.FromKeys(_keys, keyMap);
-        _keys = InputState.None;
-        _controls = null;
+        world.Controls = _controls;
+        _controls = ControlInput.None;
     }
 }
 
