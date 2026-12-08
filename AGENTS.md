@@ -37,6 +37,7 @@ Planning metadata on GitHub:
 | Browser tests      | Microsoft.Playwright (.NET) + MSTest, headless Chromium                   |
 | Coverage           | Microsoft.Testing.Extensions.CodeCoverage + `eng/check-coverage.cs` gate  |
 | CI and releases    | GitHub Actions (`.github/workflows/ci.yml`), `eng/next-version.cs`        |
+| Test report        | `dorny/test-reporter` (TRX → passed/failed/skipped in the CI run summary) |
 | Packages           | Central package management (`Directory.Packages.props`)                   |
 
 ## Repository layout
