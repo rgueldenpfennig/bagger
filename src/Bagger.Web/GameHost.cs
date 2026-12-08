@@ -86,6 +86,14 @@ public static partial class GameHost
         PushUi();
     }
 
+    /// <summary>Called by ui.js when the mouse moves onto an item that does not have the focus.</summary>
+    [JSExport]
+    public static void OnUiHover(string screenId, string itemId)
+    {
+        Shell.FocusItem(screenId, itemId);
+        PushUi();
+    }
+
     /// <summary>Called by ui.js when the corner garage button is clicked or tapped.</summary>
     [JSExport]
     public static void OnGarageButton()

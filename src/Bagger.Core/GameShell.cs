@@ -118,7 +118,7 @@ public sealed class GameShell
     public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null, KeyMap? keyMap = null, string? version = null, IAudioDevice? audio = null)
     {
         Sound = new SoundPlayer(audio ?? SilentAudioDevice.Instance, MenuSounds.CreateClips());
-        Screens.Navigated += OnNavigated;
+        Screens.Feedback += OnScreenFeedback;
         Version = version ?? BuildVersion.Unknown;
         _scene = scene;
         KeyMap = keyMap ?? scene?.KeyMap ?? KeyMap.Default;
@@ -344,6 +344,9 @@ public sealed class GameShell
     /// <summary>Activates an item clicked or tapped on screen <paramref name="screenId"/> (see <see cref="ScreenStack.Activate"/>).</summary>
     public void ActivateItem(string screenId, string itemId, int option = -1) => Screens.Activate(screenId, itemId, option);
 
+    /// <summary>Focuses an item the mouse moved onto on screen <paramref name="screenId"/> (see <see cref="ScreenStack.FocusItem"/>).</summary>
+    public void FocusItem(string screenId, string itemId) => Screens.FocusItem(screenId, itemId);
+
     /// <summary>Returns the serialized top-screen model when it changed since the last call (see <see cref="UiPresenter"/>).</summary>
     public bool TryTakeUiUpdate([NotNullWhen(true)] out string? json) => _presenter.TryTakeUpdate(out json);
 
@@ -470,7 +473,7 @@ public sealed class GameShell
         _scene?.World.Events.Publish(new GameStateChanged(transition.From, transition.To));
     }
 
-    private void OnNavigated(NavigationCommand command) => Sound.PlayOneShot(MenuSounds.ClipFor(command));
+    private void OnScreenFeedback(ScreenFeedback feedback) => Sound.PlayOneShot(MenuSounds.ClipFor(feedback));
 
     private void OnSettingsChanged(PlayerSettings settings)
     {

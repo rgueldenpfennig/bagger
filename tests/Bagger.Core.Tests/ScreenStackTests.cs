@@ -471,28 +471,50 @@ public sealed class ScreenStackTests
     }
 
     [TestMethod]
-    public void Handle_RaisesNavigatedOnlyWhenTheCommandDidSomething()
+    public void Handle_RaisesFeedbackOnlyWhenTheCommandDidSomething()
     {
         var stack = new ScreenStack();
-        var navigated = new List<NavigationCommand>();
-        stack.Navigated += navigated.Add;
+        var feedback = new List<ScreenFeedback>();
+        stack.Feedback += feedback.Add;
         stack.Handle(NavigationCommand.Down); // no screen
-        stack.Push(Menu("s", Button("a"), Button("b")));
+        stack.Push(Menu("s", new OptionGroupItem("o", "O", ["x", "y"], 0, _ => { }), Button("b")));
 
+        stack.Handle(NavigationCommand.Right);
         stack.Handle(NavigationCommand.Down);
         stack.Handle(NavigationCommand.Left); // a button has no options
         stack.Handle(NavigationCommand.Confirm);
         stack.Handle(NavigationCommand.Back); // closes the screen
 
-        CollectionAssert.AreEqual(new[] { NavigationCommand.Down, NavigationCommand.Confirm, NavigationCommand.Back }, navigated);
+        CollectionAssert.AreEqual(
+            new[] { ScreenFeedback.OptionChanged, ScreenFeedback.FocusMoved, ScreenFeedback.Confirmed, ScreenFeedback.Back },
+            feedback);
     }
 
     [TestMethod]
-    public void Activate_RaisesNavigatedAsConfirmOnlyWhenAnItemWasActivated()
+    public void FocusItem_FocusesTheHoveredItemAndRaisesFocusMovedOnlyWhenItMoved()
     {
         var stack = new ScreenStack();
-        var navigated = new List<NavigationCommand>();
-        stack.Navigated += navigated.Add;
+        var feedback = new List<ScreenFeedback>();
+        stack.Feedback += feedback.Add;
+        Assert.IsFalse(stack.FocusItem("s", "b")); // no screen
+        stack.Push(Menu("s", Button("a"), Button("b"), Button("off", enabled: false)));
+
+        Assert.IsTrue(stack.FocusItem("s", "b"));
+        Assert.IsFalse(stack.FocusItem("s", "b")); // already focused
+        Assert.IsFalse(stack.FocusItem("other", "a"));
+        Assert.IsFalse(stack.FocusItem("s", "off"));
+        Assert.IsFalse(stack.FocusItem("s", "missing"));
+
+        Assert.AreEqual("b", stack.Top!.FocusedItem!.Id);
+        CollectionAssert.AreEqual(new[] { ScreenFeedback.FocusMoved }, feedback);
+    }
+
+    [TestMethod]
+    public void Activate_RaisesConfirmedOnlyWhenAnItemWasActivated()
+    {
+        var stack = new ScreenStack();
+        var feedback = new List<ScreenFeedback>();
+        stack.Feedback += feedback.Add;
         stack.Push(Menu("s", Button("a"), Button("off", enabled: false)));
 
         stack.Activate("other", "a");
@@ -500,6 +522,6 @@ public sealed class ScreenStackTests
         stack.Activate("s", "missing");
         stack.Activate("s", "a");
 
-        CollectionAssert.AreEqual(new[] { NavigationCommand.Confirm }, navigated);
+        CollectionAssert.AreEqual(new[] { ScreenFeedback.Confirmed }, feedback);
     }
 }
