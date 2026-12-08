@@ -32,7 +32,7 @@ public sealed class KeyMap
     /// <summary>
     /// The default arcade layout: <c>WASD</c> drives, <c>Q</c>/<c>E</c> swing, and the right-hand cluster
     /// (<c>I J K L U O</c>, or the arrow keys for boom and stick) works like a joystick. All functions can be used
-    /// at the same time; there are no modes.
+    /// at the same time; there are no modes. <c>H</c> shows or hides the key help.
     /// </summary>
     public static KeyMap Default { get; } = new(new Dictionary<ControlAction, IReadOnlyList<string>>
     {
@@ -52,6 +52,7 @@ public sealed class KeyMap
         [ControlAction.CameraMode] = ["KeyC"],
         [ControlAction.Garage] = ["KeyM"],
         [ControlAction.Pause] = ["Escape", "KeyP"],
+        [ControlAction.KeyHelp] = ["KeyH"],
     });
 
     /// <summary>The keys bound to <paramref name="action"/> (empty when none).</summary>
