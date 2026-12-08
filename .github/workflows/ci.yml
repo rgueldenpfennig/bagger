@@ -144,12 +144,22 @@ jobs:
       - name: Build (also publishes Bagger.Web for the E2E tests)
         run: dotnet build -c "$CONFIGURATION" --no-restore -p:Version="$VERSION"
 
+      # Downloading the browser and its system packages takes ~20 s of mostly waiting, so it runs in the
+      # background while formatting and unit tests use the CPU. The tests run headless, which needs only the
+      # headless shell, not the full Chrome. "Wait for Playwright Chromium" fails the job if this fails.
+      - name: Install Playwright Chromium (in the background)
+        id: playwright-install
+        run: |
+          (
+            status=0
+            pwsh "tests/Bagger.E2E/bin/$CONFIGURATION/net11.0/playwright.ps1" install --with-deps --only-shell chromium \
+              > "$RUNNER_TEMP/playwright-install.log" 2>&1 || status=$?
+            echo "$status" > "$RUNNER_TEMP/playwright-install.exit.tmp"
+            mv "$RUNNER_TEMP/playwright-install.exit.tmp" "$RUNNER_TEMP/playwright-install.exit"
+          ) > /dev/null 2>&1 < /dev/null &
+
       - name: Check formatting
         run: dotnet format --verify-no-changes --no-restore
-
-      - name: Install Playwright Chromium
-        id: playwright
-        run: pwsh tests/Bagger.E2E/bin/$CONFIGURATION/net11.0/playwright.ps1 install --with-deps chromium
 
       - name: Unit tests with coverage
         run: >
@@ -160,6 +170,16 @@ jobs:
 
       - name: Coverage gate
         run: dotnet run eng/check-coverage.cs -- TestResults/unit/coverage.cobertura.xml
+
+      # Runs even when formatting, the unit tests or the coverage gate failed, so the browser tests still run.
+      - name: Wait for Playwright Chromium
+        id: playwright
+        if: ${{ !cancelled() && steps.playwright-install.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          while [[ ! -f "$RUNNER_TEMP/playwright-install.exit" ]]; do sleep 1; done
+          cat "$RUNNER_TEMP/playwright-install.log"
+          exit "$(cat "$RUNNER_TEMP/playwright-install.exit")"
 
       # Runs even when the unit tests or the coverage gate failed, so the test report covers both suites.
       - name: Browser (E2E) tests
