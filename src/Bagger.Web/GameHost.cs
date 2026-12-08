@@ -5,6 +5,7 @@ using Bagger.Core;
 using Bagger.Core.Diagnostics;
 using Bagger.Core.Localization;
 using Bagger.Core.Settings;
+using Bagger.Core.Soil;
 using Bagger.Web.Interop;
 
 namespace Bagger.Web;
@@ -19,12 +20,16 @@ public static partial class GameHost
 {
     private static GameShell? _shell;
     private static WebGlGraphicsDevice? _graphics;
+    private static GameOptions _options = new();
 
     private static GameShell Shell =>
         _shell ?? throw new InvalidOperationException("GameHost.Start has not been called.");
 
     private static WebGlGraphicsDevice Graphics =>
         _graphics ?? throw new InvalidOperationException("GameHost.Start has not been called.");
+
+    /// <summary>Called by Program.cs with the command-line arguments (from the page's <c>?arg=</c> query).</summary>
+    internal static void SetArguments(string[] args) => _options = GameOptions.Parse(args);
 
     /// <summary>
     /// Loads the player's settings (defaults from <paramref name="browserLanguages"/>, i.e.
@@ -44,7 +49,7 @@ public static partial class GameHost
 
         settings.Changed += store.Save;
         _graphics = new WebGlGraphicsDevice();
-        var scene = new GameScene();
+        var scene = new GameScene(soil: TestTerrains.Create(_options.Terrain));
         var version = BuildVersion.ToDisplay(typeof(GameHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
         _shell = new GameShell(scene, _graphics, settings: settings, scene: scene, version: version);
         Shell.Start();
