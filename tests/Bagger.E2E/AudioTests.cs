@@ -88,6 +88,19 @@ public sealed class AudioTests : BrowserTest
     }
 
     [TestMethod]
+    public async Task ClickOnMenuItem_PlaysTheClick()
+    {
+        await UnlockAsync();
+        var before = await GetStateAsync();
+
+        await Page.GetByTestId("item-main-menu-settings").ClickAsync();
+
+        var state = await WaitForStateAsync(s => s.Audio.OneShotsPlayed == before.Audio.OneShotsPlayed + 1);
+        CollectionAssert.AreEqual(new[] { "main-menu", "settings" }, state.Screens.ToArray());
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
     public async Task FirstKeyPress_UnlocksAudioAndStillNavigates()
     {
         await OpenMainMenuAsync();

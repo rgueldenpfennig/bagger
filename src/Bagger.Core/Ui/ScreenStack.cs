@@ -29,7 +29,8 @@ public sealed class ScreenStack
 
     /// <summary>
     /// Raised after <see cref="Handle"/> when the command did something (focus or option moved, item confirmed,
-    /// back), e.g. to play a menu sound for every input device that navigates.
+    /// back), e.g. to play a menu sound for every input device that navigates. A click or tap that activates an
+    /// item (<see cref="Activate"/>) counts as <see cref="NavigationCommand.Confirm"/>.
     /// </summary>
     public event Action<NavigationCommand>? Navigated;
 
@@ -136,7 +137,13 @@ public sealed class ScreenStack
     public bool Activate(string screenId, string itemId, int option = -1)
     {
         var top = Top;
-        return top is not null && top.Id == screenId && top.Activate(itemId, option);
+        if (top is null || top.Id != screenId || !top.Activate(itemId, option))
+        {
+            return false;
+        }
+
+        Navigated?.Invoke(NavigationCommand.Confirm);
+        return true;
     }
 
     /// <summary>The view model of the top screen, or null when no screen is open.</summary>

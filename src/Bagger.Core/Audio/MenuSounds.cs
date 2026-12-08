@@ -5,7 +5,7 @@ namespace Bagger.Core.Audio;
 /// <summary>
 /// The sounds of screen navigation: a short tick when the focus or an option moves, a click on Confirm and a lower
 /// click on Back. They follow <see cref="NavigationCommand"/>s (see <see cref="ScreenStack.Navigated"/>), so every
-/// input device that navigates screens gets them.
+/// input device that navigates screens gets them; a clicked or tapped item clicks like Confirm.
 /// </summary>
 public static class MenuSounds
 {

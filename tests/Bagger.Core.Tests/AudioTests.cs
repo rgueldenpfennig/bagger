@@ -229,11 +229,22 @@ public sealed class AudioTests
     }
 
     [TestMethod]
-    public void Shell_ClickedItem_IsNotANavigationCommand()
+    public void Shell_ClickedItem_PlaysClick()
     {
         var (shell, audio) = CreateShell();
 
         shell.ActivateItem(GameShell.MainMenuScreenId, GameShell.SettingsItemId);
+        shell.OnFrame(0);
+
+        CollectionAssert.AreEqual(new[] { MenuSounds.ClickClipId }, audio.PlayedClips.ToArray());
+    }
+
+    [TestMethod]
+    public void Shell_ClickOnScreenNoLongerOnTop_PlaysNothing()
+    {
+        var (shell, audio) = CreateShell();
+
+        shell.ActivateItem(GameShell.PauseScreenId, GameShell.ResumeItemId);
         shell.OnFrame(0);
 
         Assert.IsEmpty(audio.PlayedClips);

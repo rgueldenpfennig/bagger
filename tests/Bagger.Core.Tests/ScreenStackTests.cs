@@ -486,4 +486,20 @@ public sealed class ScreenStackTests
 
         CollectionAssert.AreEqual(new[] { NavigationCommand.Down, NavigationCommand.Confirm, NavigationCommand.Back }, navigated);
     }
+
+    [TestMethod]
+    public void Activate_RaisesNavigatedAsConfirmOnlyWhenAnItemWasActivated()
+    {
+        var stack = new ScreenStack();
+        var navigated = new List<NavigationCommand>();
+        stack.Navigated += navigated.Add;
+        stack.Push(Menu("s", Button("a"), Button("off", enabled: false)));
+
+        stack.Activate("other", "a");
+        stack.Activate("s", "off");
+        stack.Activate("s", "missing");
+        stack.Activate("s", "a");
+
+        CollectionAssert.AreEqual(new[] { NavigationCommand.Confirm }, navigated);
+    }
 }
