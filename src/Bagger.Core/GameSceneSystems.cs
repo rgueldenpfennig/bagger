@@ -69,6 +69,28 @@ internal sealed class MachineSystem(GameScene scene) : IGameSystem
 }
 
 /// <summary>
+/// The first <see cref="SystemPhase.Soil"/> system: the excavator's tool cuts, carries and dumps soil (see
+/// <see cref="Excavator.Dig"/>) after the machine moved it.
+/// </summary>
+internal sealed class DiggingSystem(GameScene scene) : IGameSystem
+{
+    public SystemPhase Phase => SystemPhase.Soil;
+
+    public void Update(World world, GameTime time) => scene.Excavator.Dig(scene.Soil, (float)time.StepSeconds);
+}
+
+/// <summary>
+/// The <see cref="SystemPhase.Soil"/> system after digging: lets edited soil slump, at most
+/// <see cref="GameScene.SettleBudget"/> units of work per tick.
+/// </summary>
+internal sealed class SettlingSystem(GameScene scene) : IGameSystem
+{
+    public SystemPhase Phase => SystemPhase.Soil;
+
+    public void Update(World world, GameTime time) => scene.Soil.Settle(GameScene.SettleBudget);
+}
+
+/// <summary>
 /// The <see cref="SystemPhase.Presentation"/> system: switches the camera view on request and lets the camera follow
 /// the excavator's settled pose.
 /// </summary>

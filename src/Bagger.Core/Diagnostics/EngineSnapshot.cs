@@ -62,6 +62,15 @@ public sealed record EngineSnapshot(
     /// <summary>The volume of all soil in m³, or null when the game has no soil.</summary>
     public double? SoilVolume { get; init; }
 
+    /// <summary>Soil in the excavator's tool in m³, or null when the game has no excavator.</summary>
+    public double? ToolFill { get; init; }
+
+    /// <summary>The capacity of the excavator's tool in m³, or null when the game has no excavator.</summary>
+    public double? ToolCapacity { get; init; }
+
+    /// <summary>Whether the excavator's tool cut soil in the last tick.</summary>
+    public bool IsCutting { get; init; }
+
     /// <summary>Soil chunk meshes built in the last rendered frame; 0 while the soil does not change.</summary>
     public int ChunksRebuiltLastFrame { get; init; }
 

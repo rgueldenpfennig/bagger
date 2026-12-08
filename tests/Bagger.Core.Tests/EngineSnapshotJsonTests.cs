@@ -29,7 +29,7 @@ public sealed class EngineSnapshotJsonTests
         var json = EngineSnapshotJson.Serialize(snapshot);
 
         Assert.AreEqual(
-            """{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"],"drawCalls":2,"triangles":8204,"gameState":"Paused","screens":["pause"],"focusedItem":"resume","showFrameRate":true,"framesPerSecond":59.5,"language":"de","unitSystem":"Imperial","menuOpen":false,"excavator":null,"cameraMode":null,"version":"0.2.0","level":null,"soilVolume":null,"chunksRebuiltLastFrame":0,"recentEvents":[],"keyHelpVisible":true,"audio":{"state":"Unavailable","oneShotsPlayed":0,"outputLevel":0}}""",
+            """{"tick":3,"frame":4,"width":800,"height":600,"heldKeys":["KeyW"],"drawCalls":2,"triangles":8204,"gameState":"Paused","screens":["pause"],"focusedItem":"resume","showFrameRate":true,"framesPerSecond":59.5,"language":"de","unitSystem":"Imperial","menuOpen":false,"excavator":null,"cameraMode":null,"version":"0.2.0","level":null,"soilVolume":null,"toolFill":null,"toolCapacity":null,"isCutting":false,"chunksRebuiltLastFrame":0,"recentEvents":[],"keyHelpVisible":true,"audio":{"state":"Unavailable","oneShotsPlayed":0,"outputLevel":0}}""",
             json);
     }
 
@@ -38,7 +38,7 @@ public sealed class EngineSnapshotJsonTests
     {
         var json = EngineSnapshotJson.Serialize(new EngineSnapshot(0, 0, 1, 1, [], 0, 0));
 
-        Assert.EndsWith(""","gameState":"Boot","screens":[],"focusedItem":null,"showFrameRate":false,"framesPerSecond":0,"language":"en","unitSystem":"Metric","menuOpen":false,"excavator":null,"cameraMode":null,"version":"0.0.0-dev","level":null,"soilVolume":null,"chunksRebuiltLastFrame":0,"recentEvents":[],"keyHelpVisible":false,"audio":{"state":"Unavailable","oneShotsPlayed":0,"outputLevel":0}}""", json);
+        Assert.EndsWith(""","gameState":"Boot","screens":[],"focusedItem":null,"showFrameRate":false,"framesPerSecond":0,"language":"en","unitSystem":"Metric","menuOpen":false,"excavator":null,"cameraMode":null,"version":"0.0.0-dev","level":null,"soilVolume":null,"toolFill":null,"toolCapacity":null,"isCutting":false,"chunksRebuiltLastFrame":0,"recentEvents":[],"keyHelpVisible":false,"audio":{"state":"Unavailable","oneShotsPlayed":0,"outputLevel":0}}""", json);
     }
 
     [TestMethod]
@@ -101,7 +101,7 @@ public sealed class EngineSnapshotJsonTests
         var copy = EngineSnapshotJson.Deserialize(json);
 
         Assert.EndsWith(
-            ""","menuOpen":true,"excavator":{"undercarriage":"wheeled","tool":"ditch-bucket","position":{"x":1,"y":0,"z":2},"heading":0.5,"joints":{"swing":0,"boom":0.25,"stick":-2,"tool":-1},"toolTip":{"x":4,"y":1,"z":0},"spawnCount":3,"speed":-1.5,"velocity":{"x":-1,"y":0,"z":0.5},"pitch":0.25,"roll":-0.125},"cameraMode":"Cab","version":"0.0.0-dev","level":null,"soilVolume":null,"chunksRebuiltLastFrame":0,"recentEvents":[],"keyHelpVisible":false,"audio":{"state":"Unavailable","oneShotsPlayed":0,"outputLevel":0}}""",
+            ""","menuOpen":true,"excavator":{"undercarriage":"wheeled","tool":"ditch-bucket","position":{"x":1,"y":0,"z":2},"heading":0.5,"joints":{"swing":0,"boom":0.25,"stick":-2,"tool":-1},"toolTip":{"x":4,"y":1,"z":0},"spawnCount":3,"speed":-1.5,"velocity":{"x":-1,"y":0,"z":0.5},"pitch":0.25,"roll":-0.125},"cameraMode":"Cab","version":"0.0.0-dev","level":null,"soilVolume":null,"toolFill":null,"toolCapacity":null,"isCutting":false,"chunksRebuiltLastFrame":0,"recentEvents":[],"keyHelpVisible":false,"audio":{"state":"Unavailable","oneShotsPlayed":0,"outputLevel":0}}""",
             json);
         Assert.IsTrue(copy.MenuOpen);
         Assert.AreEqual(CameraMode.Cab, copy.CameraMode);
@@ -116,10 +116,24 @@ public sealed class EngineSnapshotJsonTests
         var json = EngineSnapshotJson.Serialize(snapshot);
         var copy = EngineSnapshotJson.Deserialize(json);
 
-        Assert.Contains("\"level\":\"test-pit\",\"soilVolume\":16384.5,\"chunksRebuiltLastFrame\":3,", json);
+        Assert.Contains("\"level\":\"test-pit\",\"soilVolume\":16384.5,\"toolFill\":null,\"toolCapacity\":null,\"isCutting\":false,\"chunksRebuiltLastFrame\":3,", json);
         Assert.AreEqual("test-pit", copy.Level);
         Assert.AreEqual(16384.5, copy.SoilVolume);
         Assert.AreEqual(3, copy.ChunksRebuiltLastFrame);
+    }
+
+    [TestMethod]
+    public void Serialize_IncludesTheToolFillCapacityAndCutting()
+    {
+        var snapshot = new EngineSnapshot(0, 0, 1, 1, [], 0, 0) { ToolFill = 0.25, ToolCapacity = 0.7, IsCutting = true };
+
+        var json = EngineSnapshotJson.Serialize(snapshot);
+        var copy = EngineSnapshotJson.Deserialize(json);
+
+        Assert.Contains("\"toolFill\":0.25,\"toolCapacity\":0.7,\"isCutting\":true,", json);
+        Assert.AreEqual(0.25, copy.ToolFill);
+        Assert.AreEqual(0.7, copy.ToolCapacity);
+        Assert.IsTrue(copy.IsCutting);
     }
 
     [TestMethod]

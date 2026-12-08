@@ -1,0 +1,246 @@
+using System.Numerics;
+using Bagger.Core.Excavators;
+using Bagger.Core.Soil;
+
+namespace Bagger.Core.Tests;
+
+[TestClass]
+public sealed class ToolLoadTests
+{
+    private const float Dt = 1f / 60;
+    private const double VolumeTolerance = 1e-9;
+
+    [TestMethod]
+    public void BucketDigging_CuttingBoxSpansTheOpeningAndReachesIntoTheShell()
+    {
+        var profile = BuiltInParts.Bucket.Profile;
+        var digging = BuiltInParts.Bucket.Digging;
+        var box = digging.CuttingShape;
+        var inside = new Vector2(profile.TipRadius * 0.5f, profile.ShellDepth * 0.3f);
+
+        Assert.IsTrue(box.Contains(new Vector3(Vector2.Lerp(profile.OpeningEdge, profile.Tip, 0.5f), 0)), "The middle of the opening.");
+        Assert.IsTrue(box.Contains(new Vector3(inside, 0)), "The inside of the shell.");
+        Assert.IsTrue(box.Contains(new Vector3(profile.Back, 0) - (new Vector3(digging.OpeningNormal.X, digging.OpeningNormal.Y, 0) * -0.01f)), "Reaches the back of the shell.");
+        Assert.IsFalse(box.Contains(new Vector3(Vector2.Lerp(profile.OpeningEdge, profile.Tip, 0.5f), 0) + (digging.OpeningNormal * 0.05f)), "Nothing in front of the opening.");
+        Assert.AreEqual((BuiltInParts.Bucket.Width / 2) - BucketProfile.PlateThickness, box.HalfExtents.Z, 1e-6f, "Between the side plates.");
+        Assert.AreEqual(1f, digging.OpeningNormal.Length(), 1e-6f);
+        Assert.IsLessThan(0f, Vector2.Dot(new Vector2(digging.OpeningNormal.X, digging.OpeningNormal.Y), inside - profile.OpeningEdge), "The opening faces away from the shell.");
+        Assert.AreEqual(BuiltInParts.Bucket.Digging, BuiltInParts.Bucket.Digging, "Derived from the profile, so equal every time.");
+        Assert.IsGreaterThan(box.HalfExtents.Z, BuiltInParts.DitchBucket.Digging.CuttingShape.HalfExtents.Z, "The ditch bucket is wider.");
+    }
+
+    [TestMethod]
+    public void Step_SweepingIntoFlatSoil_RemovesTheSweptVolumeIntoTheTool()
+    {
+        var soil = new HeightfieldSoil();
+        var before = soil.TotalVolume;
+        var load = new ToolLoad();
+
+        Sweep(load, soil, BuiltInParts.Bucket, from: -1, to: 1, bottom: -0.3f);
+
+        // Every sample the box passed over lost 0.3 m: 3 rows (z = −0.25, 0, 0.25) of the 0.92 m wide box and the
+        // 11 columns from x = −1.25 to 1.25 under the 0.67 m deep box moving from −1 to 1.
+        var expected = 0.3 * (3 * 0.25) * (11 * 0.25);
+        Assert.AreEqual(expected, load.FillVolume, 1e-4);
+        Assert.AreEqual(before - load.FillVolume, soil.TotalVolume, VolumeTolerance, "The removed soil is in the tool.");
+        Assert.AreEqual(-0.3f, soil.SurfaceHeight(0, 0), 1e-4f);
+        Assert.AreEqual(0f, soil.SurfaceHeight(0, 0.5f), "Beside the box the soil stays.");
+    }
+
+    [TestMethod]
+    public void Step_WithAFullTool_StopsRemovingSoil()
+    {
+        var soil = new HeightfieldSoil();
+        var before = soil.TotalVolume;
+        var load = new ToolLoad();
+
+        var cutting = Sweep(load, soil, BuiltInParts.Bucket, from: -6, to: 6, bottom: -0.3f);
+
+        Assert.AreEqual(BuiltInParts.Bucket.Capacity, load.FillVolume, 1e-6);
+        Assert.AreEqual(before - load.FillVolume, soil.TotalVolume, VolumeTolerance);
+        Assert.IsGreaterThan(0, cutting, "It cut until it was full.");
+        Assert.IsFalse(load.IsCutting, "A full tool does not cut.");
+        Assert.AreEqual(0f, soil.SurfaceHeight(5, 0), "The rest of the way stays untouched.");
+    }
+
+    [TestMethod]
+    public void Step_TheDitchBucket_HoldsMoreThanTheBucket()
+    {
+        var load = new ToolLoad();
+
+        Sweep(load, new HeightfieldSoil(), BuiltInParts.DitchBucket, from: -6, to: 6, bottom: -0.3f);
+
+        Assert.AreEqual(BuiltInParts.DitchBucket.Capacity, load.FillVolume, 1e-6);
+        Assert.IsGreaterThan(BuiltInParts.Bucket.Capacity, load.FillVolume);
+    }
+
+    [TestMethod]
+    public void Step_MovingOutOfTheSoilTooSlowlyOrAboveIt_RemovesNothing()
+    {
+        var soil = new HeightfieldSoil();
+        var before = soil.TotalVolume;
+        var load = new ToolLoad();
+
+        Sweep(load, soil, BuiltInParts.Bucket, from: 1, to: -1, bottom: -0.3f);
+        Sweep(load, soil, BuiltInParts.Bucket, from: -1, to: -0.98f, bottom: -0.3f, steps: 60);
+        Sweep(load, soil, BuiltInParts.Bucket, from: -1, to: 1, bottom: 0.01f);
+
+        Assert.AreEqual(0.0, load.FillVolume, "Backward, at 2 cm/s and above the surface: no cut.");
+        Assert.IsFalse(load.IsCutting);
+        Assert.AreEqual(before, soil.TotalVolume);
+    }
+
+    [TestMethod]
+    public void Step_NeverDigsBelowTheFloor()
+    {
+        var soil = new HeightfieldSoil(new HeightfieldLayout(256, 0.25f, 32, floor: -0.1f));
+        var load = new ToolLoad();
+
+        Sweep(load, soil, BuiltInParts.Bucket, from: -1, to: 1, bottom: -0.3f);
+
+        Assert.AreEqual(0.1 * (3 * 0.25) * (11 * 0.25), load.FillVolume, 1e-4, "Only the 0.1 m down to the floor.");
+        Assert.AreEqual(-0.1f, soil.SurfaceHeight(0, 0), 1e-6f);
+    }
+
+    [TestMethod]
+    public void Step_ATiltedOpening_PoursTheSoilOutAtTheReleaseRateBelowTheTip()
+    {
+        var soil = new HeightfieldSoil();
+        var load = Filled(soil);
+        var total = soil.TotalVolume + load.FillVolume;
+        var fill = load.FillVolume;
+
+        load.Step(soil, BuiltInParts.Bucket, Tilted(89, new Vector3(5, 3, 5)), Vector3.Zero, Dt);
+        Assert.AreEqual(fill, load.FillVolume, "Up to the hold angle the soil stays.");
+
+        var tilted = Tilted(91, new Vector3(5, 3, 5));
+        load.Step(soil, BuiltInParts.Bucket, tilted, Vector3.Zero, Dt);
+
+        Assert.AreEqual(fill - (DigTuning.ReleaseRate * Dt), load.FillVolume, VolumeTolerance);
+        Assert.AreEqual(total, soil.TotalVolume + load.FillVolume, VolumeTolerance);
+        var tip = Vector3.Transform(BuiltInParts.Bucket.TipPosition, tilted);
+        Assert.IsGreaterThan(0f, soil.SurfaceHeight(tip.X, tip.Z), "Deposited below the tip.");
+        Assert.AreEqual(0f, soil.SurfaceHeight(tip.X + 1, tip.Z), "A small pile at first.");
+    }
+
+    [TestMethod]
+    public void Step_PouringOut_EmptiesTheToolExactlyAndConservesTheVolume()
+    {
+        var soil = new HeightfieldSoil();
+        var load = Filled(soil);
+        var total = soil.TotalVolume + load.FillVolume;
+        var steps = 0;
+
+        while (load.IsHoldingSoil && steps < 1000)
+        {
+            load.Step(soil, BuiltInParts.Bucket, Tilted(180, new Vector3(5, 3, 5)), Vector3.Zero, Dt);
+            steps++;
+        }
+
+        Assert.AreEqual(0.0, load.FillVolume);
+        Assert.AreEqual((int)Math.Ceiling(BuiltInParts.Bucket.Capacity * 60 / DigTuning.ReleaseRate), steps, "At the release rate.");
+        Assert.AreEqual(total, soil.TotalVolume, VolumeTolerance);
+    }
+
+    [TestMethod]
+    public void Step_PouringOutBeyondTheSoil_KeepsTheSoilInTheTool()
+    {
+        var soil = new HeightfieldSoil();
+        var load = Filled(soil);
+        var fill = load.FillVolume;
+
+        load.Step(soil, BuiltInParts.Bucket, Tilted(180, new Vector3(40, 3, 0)), Vector3.Zero, Dt);
+
+        Assert.AreEqual(fill, load.FillVolume);
+    }
+
+    [TestMethod]
+    public void Step_AToolThatDoesNotDig_DoesNothing()
+    {
+        var soil = new HeightfieldSoil();
+        var load = new ToolLoad();
+        var tool = new NonDiggingTool();
+
+        load.Step(soil, tool, Facing(Vector3.Zero), Vector3.UnitX, Dt);
+
+        Assert.IsFalse(load.IsCutting);
+        Assert.AreEqual(0.0, load.FillVolume);
+        Assert.IsEmpty(soil.ConsumeDirtyChunks());
+    }
+
+    [TestMethod]
+    public void Step_RejectsMissingArgumentsAndNonPositiveSteps()
+    {
+        var load = new ToolLoad();
+        var soil = new HeightfieldSoil();
+
+        Assert.ThrowsExactly<ArgumentNullException>(() => load.Step(null!, BuiltInParts.Bucket, Matrix4x4.Identity, Vector3.Zero, Dt));
+        Assert.ThrowsExactly<ArgumentNullException>(() => load.Step(soil, null!, Matrix4x4.Identity, Vector3.Zero, Dt));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => load.Step(soil, BuiltInParts.Bucket, Matrix4x4.Identity, Vector3.Zero, 0));
+    }
+
+    // A bucket filled to capacity from `soil` (a long sweep at the far side of the soil).
+    private static ToolLoad Filled(HeightfieldSoil soil)
+    {
+        var load = new ToolLoad();
+        Sweep(load, soil, BuiltInParts.Bucket, from: -20, to: -10, bottom: -0.5f, z: -20);
+        Assert.AreEqual(BuiltInParts.Bucket.Capacity, load.FillVolume, 1e-6);
+        return load;
+    }
+
+    // Moves `tool`, its opening facing +X, from x = `from` to `to` (box center) in `steps` equal steps, with the bottom
+    // of the cutting box at `bottom`; returns the steps that cut.
+    private static int Sweep(ToolLoad load, ISoilVolume soil, ITool tool, float from, float to, float bottom, int steps = 100, float z = 0)
+    {
+        var centered = tool.Digging!.CuttingShape.Transform(Facing(Vector3.Zero, tool));
+        var offset = new Vector3(-centered.Center.X, bottom - centered.Bounds.Min.Y, z - centered.Center.Z);
+        var velocity = new Vector3((to - from) / (steps * Dt), 0, 0);
+        var cutting = 0;
+        for (var step = 0; step <= steps; step++)
+        {
+            var x = from + ((to - from) * step / steps);
+            load.Step(soil, tool, Facing(offset + new Vector3(x, 0, 0), tool), velocity, Dt);
+            cutting += load.IsCutting ? 1 : 0;
+        }
+
+        return cutting;
+    }
+
+    // A tool frame at `position` whose opening faces +X (the opening's edge runs vertically).
+    private static Matrix4x4 Facing(Vector3 position, ITool? tool = null)
+    {
+        var normal = (tool ?? BuiltInParts.Bucket).Digging?.OpeningNormal ?? Vector3.UnitX;
+        return Matrix4x4.CreateRotationZ(-MathF.Atan2(normal.Y, normal.X)) * Matrix4x4.CreateTranslation(position);
+    }
+
+    // A tool frame at `position` whose bucket opening is tilted `degrees` from straight up.
+    private static Matrix4x4 Tilted(float degrees, Vector3 position)
+    {
+        var normal = BuiltInParts.Bucket.Digging.OpeningNormal;
+        var up = (MathF.PI / 2) - MathF.Atan2(normal.Y, normal.X);
+        return Matrix4x4.CreateRotationZ(up - (degrees * MathF.PI / 180)) * Matrix4x4.CreateTranslation(position);
+    }
+
+    private sealed class NonDiggingTool : ITool
+    {
+        public string Id => "hook";
+
+        public string NameKey => "part.tool";
+
+        public ComponentKind Kind => ComponentKind.Tool;
+
+        public BoundingBox Bounds => default;
+
+        public IReadOnlyList<MountPoint> MountPoints => [];
+
+        public string CouplerClass => BuiltInParts.CouplerClass;
+
+        public float Width => 1;
+
+        public float Capacity => 1;
+
+        public Vector3 TipPosition => Vector3.UnitX;
+
+        public ToolDigging? Digging => null;
+    }
+}
