@@ -179,6 +179,8 @@ public sealed class ExcavatorMeshesTests
         public float Capacity => 0;
 
         public Vector3 TipPosition => Vector3.UnitX;
+
+        public ToolDigging? Digging => null;
     }
 }
 

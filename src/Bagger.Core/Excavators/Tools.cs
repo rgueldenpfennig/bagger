@@ -1,4 +1,5 @@
 using System.Numerics;
+using Bagger.Core.Soil;
 
 namespace Bagger.Core.Excavators;
 
@@ -19,7 +20,21 @@ public interface ITool : IExcavatorComponent
 
     /// <summary>The tool tip (the bucket's cutting edge, center) in the tool frame.</summary>
     Vector3 TipPosition { get; }
+
+    /// <summary>How the tool digs, or null for a tool that does not dig.</summary>
+    ToolDigging? Digging { get; }
 }
+
+/// <summary>How a digging tool takes up soil, in the tool frame.</summary>
+/// <param name="CuttingShape">
+/// The volume whose soil goes into the tool while it cuts: for a bucket, a box spanning its opening and reaching in to
+/// the back of the shell.
+/// </param>
+/// <param name="OpeningNormal">
+/// Unit direction the opening faces. The tool cuts while it moves this way (soil enters through the opening) and holds
+/// soil while this points up (see <see cref="DigTuning"/>).
+/// </param>
+public sealed record ToolDigging(OrientedBox CuttingShape, Vector3 OpeningNormal);
 
 /// <summary>
 /// Side profile of a bucket in the tool frame (XY), a convex polygon counter-clockwise: the opening edge runs
@@ -50,6 +65,31 @@ public readonly record struct BucketProfile(float TipRadius, float ShellDepth, f
 
     /// <summary>Thickness of the shell and side plates in meters.</summary>
     public const float PlateThickness = 0.04f;
+
+    /// <summary>
+    /// How a bucket of <paramref name="width"/> with this profile digs: its cutting shape is a box on the opening (from
+    /// the <see cref="OpeningEdge"/> to the <see cref="Tip"/>, between the side plates) that reaches in to the corner
+    /// of the shell farthest from the opening.
+    /// </summary>
+    public ToolDigging Digging(float width)
+    {
+        var opening = Tip - OpeningEdge;
+        var length = opening.Length();
+        var along = opening / length;
+        var inward = new Vector2(-along.Y, along.X);
+        var depth = 0f;
+        foreach (var corner in Corners)
+        {
+            depth = MathF.Max(depth, Vector2.Dot(corner - OpeningEdge, inward));
+        }
+
+        var center = OpeningEdge + (along * (length / 2)) + (inward * (depth / 2));
+        var box = new OrientedBox(
+            new Vector3(center, 0),
+            new Vector3(length / 2, depth / 2, (width / 2) - PlateThickness),
+            Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(along.Y, along.X)));
+        return new ToolDigging(box, new Vector3(-inward, 0));
+    }
 
     /// <summary>Box around the profile (plates included) for a bucket of <paramref name="width"/>.</summary>
     public BoundingBox Bounds(float width)
@@ -95,6 +135,9 @@ public sealed record Bucket(
 
     /// <inheritdoc />
     public IReadOnlyList<MountPoint> MountPoints => [new(MountPointNames.CuttingEdge, TipPosition)];
+
+    /// <inheritdoc />
+    public ToolDigging Digging => Profile.Digging(Width);
 }
 
 /// <summary>Ditch-cleaning bucket: wide and shallow with a smooth cutting edge (no teeth) for grading and cleaning.</summary>
@@ -123,4 +166,7 @@ public sealed record DitchBucket(
 
     /// <inheritdoc />
     public IReadOnlyList<MountPoint> MountPoints => [new(MountPointNames.CuttingEdge, TipPosition)];
+
+    /// <inheritdoc />
+    public ToolDigging Digging => Profile.Digging(Width);
 }

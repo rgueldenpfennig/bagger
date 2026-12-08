@@ -15,12 +15,15 @@ namespace Bagger.Core;
 /// and cannot leave it. It can be respawned with another configuration from the <see cref="PartsCatalog"/>, and its
 /// tool can be changed in place.
 /// The excavator is an entity of the scene's <see cref="World"/>, whose systems update it every tick: player input,
-/// then the machine, then the camera (see <see cref="SystemPhase"/>).
+/// then the machine, then its tool digging and the soil settling, then the camera (see <see cref="SystemPhase"/>).
 /// </summary>
 public sealed class GameScene : IGame
 {
     /// <summary>Edge length of the square of soil in meters.</summary>
     public const int GroundSize = 64;
+
+    /// <summary>How many units of settling work (<see cref="ISoilVolume.Settle"/>) the soil may do per tick.</summary>
+    public const int SettleBudget = 4;
 
     /// <summary>Sky (clear) color.</summary>
     public static readonly Vector4 SkyColor = new(0.53f, 0.71f, 0.88f, 1f);
@@ -50,6 +53,8 @@ public sealed class GameScene : IGame
         _input = new PlayerInputSystem(KeyMap);
         World.AddSystem(_input);
         World.AddSystem(new MachineSystem(this));
+        World.AddSystem(new DiggingSystem(this));
+        World.AddSystem(new SettlingSystem(this));
         World.AddSystem(new CameraSystem(this));
     }
 
@@ -144,12 +149,12 @@ public sealed class GameScene : IGame
 
     /// <summary>
     /// Swaps in the next of the <see cref="InstalledTools"/> without a respawn and raises <see cref="ToolChanged"/>.
-    /// Ignored (returns false) while a joint is moving, or when there is no other tool.
+    /// Ignored (returns false) while a joint is moving, while the tool holds soil, or when there is no other tool.
     /// </summary>
     public bool TryCycleTool()
     {
         var tools = InstalledTools;
-        if (Excavator.IsJointMoving || tools.Count < 2)
+        if (Excavator.IsJointMoving || Excavator.IsHoldingSoil || tools.Count < 2)
         {
             return false;
         }
