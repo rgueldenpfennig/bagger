@@ -24,6 +24,15 @@ public sealed class MeshRegistry
         return handle;
     }
 
+    /// <summary>Registers <paramref name="mesh"/> under the existing <paramref name="handle"/> and returns the mesh it replaces.</summary>
+    public Mesh Replace(int handle, Mesh mesh)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        var old = Get(handle);
+        _meshes[handle] = mesh;
+        return old;
+    }
+
     /// <summary>Unregisters a mesh. Returns false if the handle is unknown (e.g. already removed).</summary>
     public bool Remove(int handle) => _meshes.Remove(handle);
 

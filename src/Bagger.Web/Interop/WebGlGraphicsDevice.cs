@@ -30,6 +30,19 @@ internal sealed class WebGlGraphicsDevice : IGraphicsDevice
         return handle;
     }
 
+    public void UpdateMesh(int handle, Mesh mesh)
+    {
+        var old = _meshes.Replace(handle, mesh);
+        if (old.Indices.SequenceEqual(mesh.Indices))
+        {
+            WebGlInterop.UpdateMesh(handle, AsWritable(MemoryMarshal.Cast<float, int>(mesh.Vertices)));
+        }
+        else
+        {
+            Upload(handle, mesh);
+        }
+    }
+
     public void DeleteMesh(int handle)
     {
         if (_meshes.Remove(handle))

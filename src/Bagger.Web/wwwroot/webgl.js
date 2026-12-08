@@ -49,7 +49,7 @@ let program = null;
 let uniforms = null;
 let contextRestoredHandler = null;
 
-/** id (assigned by C#) → { vao, vertexBuffer, indexBuffer, indexCount } */
+/** id (assigned by C#) → { vao, vertexBuffer, vertexBytes, indexBuffer, indexCount } */
 const meshes = new Map();
 
 const frameBits = new Int32Array(FRAME_FLOATS);
@@ -186,7 +186,26 @@ export function createMesh(id, vertexBits, indices) {
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices.slice(), gl.STATIC_DRAW);
 
   gl.bindVertexArray(null);
-  meshes.set(id, { vao, vertexBuffer, indexBuffer, indexCount: indices.length });
+  meshes.set(id, { vao, vertexBuffer, vertexBytes: vertexBits.byteLength, indexBuffer, indexCount: indices.length });
+}
+
+/** Replaces the vertex data of an uploaded mesh; its indices stay. Same size: updated in place. */
+export function updateMesh(id, vertexBits) {
+  if (gl.isContextLost()) {
+    return; // C# re-uploads every mesh once the context is restored.
+  }
+  const mesh = meshes.get(id);
+  if (!mesh) {
+    throw new Error(`Unknown mesh id ${id}.`);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer);
+  if (vertexBits.byteLength === mesh.vertexBytes) {
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertexBits.slice());
+  } else {
+    gl.bufferData(gl.ARRAY_BUFFER, vertexBits.slice(), gl.DYNAMIC_DRAW);
+    mesh.vertexBytes = vertexBits.byteLength;
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, null);
 }
 
 export function deleteMesh(id) {

@@ -21,6 +21,19 @@ public sealed class MeshRegistryTests
     }
 
     [TestMethod]
+    public void Replace_KeepsTheHandleAndReturnsTheOldMesh()
+    {
+        var registry = new MeshRegistry();
+        var handle = registry.Add(Box);
+
+        Assert.AreSame(Box, registry.Replace(handle, Triangle));
+        Assert.AreSame(Triangle, registry.Get(handle));
+        Assert.AreEqual(1, registry.Count);
+        Assert.ThrowsExactly<ArgumentException>(() => registry.Replace(99, Box));
+        Assert.ThrowsExactly<ArgumentNullException>(() => registry.Replace(handle, null!));
+    }
+
+    [TestMethod]
     public void Remove_DoesNotReuseHandles()
     {
         var registry = new MeshRegistry();

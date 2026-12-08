@@ -42,6 +42,17 @@ internal sealed class FakeGraphicsDevice(int width = 640, int height = 480) : IG
         return handle;
     }
 
+    /// <summary>Handles passed to <see cref="UpdateMesh"/>, in call order.</summary>
+    public List<int> UpdatedMeshes { get; } = [];
+
+    public void UpdateMesh(int handle, Mesh mesh)
+    {
+        Calls.Add(nameof(UpdateMesh));
+        _meshes.Replace(handle, mesh);
+        Meshes[handle] = mesh;
+        UpdatedMeshes.Add(handle);
+    }
+
     public void DeleteMesh(int handle)
     {
         Calls.Add(nameof(DeleteMesh));
