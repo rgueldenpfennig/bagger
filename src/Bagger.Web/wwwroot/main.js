@@ -1,10 +1,11 @@
-// Boots the .NET WebAssembly runtime and wires the browser (WebGL canvas, UI overlay, HUD, keyboard, focus,
-// animation frames) to the C# game shell. Keep this file thin: game logic belongs in C# (Bagger.Core).
+// Boots the .NET WebAssembly runtime and wires the browser (WebGL canvas, UI overlay, HUD, audio, keyboard,
+// focus, animation frames) to the C# game shell. Keep this file thin: game logic belongs in C# (Bagger.Core).
 import { dotnet } from './_framework/dotnet.js';
 import * as webgl from './webgl.js';
 import * as ui from './ui.js';
 import * as hud from './hud.js';
 import * as storage from './storage.js';
+import * as audio from './audio.js';
 
 // All player-facing text comes translated from C#; only "Loading…" in index.html is shown before .NET runs.
 const canvas = document.getElementById('game-canvas');
@@ -20,6 +21,8 @@ hud.attach({
   help: document.getElementById('help-panel'),
 });
 const webGl2Supported = webgl.attach(canvas);
+// Audio starts with the first user gesture (click, tap or key press); without Web Audio the game is silent.
+audio.attach();
 
 const { setModuleImports, getAssemblyExports, getConfig, runMain } = await dotnet
   .withApplicationArgumentsFromQuery()
@@ -30,6 +33,7 @@ setModuleImports('bagger/webgl', webgl);
 setModuleImports('bagger/ui', ui);
 setModuleImports('bagger/hud', hud);
 setModuleImports('bagger/storage', storage);
+setModuleImports('bagger/audio', audio);
 
 const exports = await getAssemblyExports(getConfig().mainAssemblyName);
 const host = exports.Bagger.Web.GameHost;
@@ -44,6 +48,9 @@ if (!host.Start(browserLanguages, webGl2Supported)) {
 
 // After a WebGL context loss + restore, C# re-uploads every mesh it owns.
 webgl.setContextRestoredHandler(() => host.OnContextRestored());
+
+// Audio state changes (unlocked, tab hidden or shown, failure) → C#.
+audio.setStateHandler((state) => host.OnAudioStateChanged(state));
 
 // Clicks and taps on screen items and the garage button → C#.
 ui.setActivateHandler((screenId, itemId, option) => host.OnUiActivate(screenId, itemId, option));
