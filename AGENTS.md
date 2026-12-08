@@ -180,16 +180,17 @@ set `BAGGER_E2E_CHROMIUM_PATH` (cloud: `/opt/pw-browsers/chromium`).
    - Example: `feat(render): add instanced mesh batch (#2)`.
 
    PR titles follow the same Conventional Commits format, e.g. `feat(input): add gamepad support (#15)`.
-   No merge strategy is assumed: PRs are usually merged with their full history (merge commits; rebase
-   merges also work), so **every commit's type counts for the release version** (see Releases), not
-   only the PR title. Choose each type honestly: a `feat` commit makes the next release a minor one.
+   PRs are merged with **rebase and merge** (merge commits would work too), so every commit lands on
+   `main` and **every commit's type counts for the release version** (see Releases), not only the PR
+   title. Choose each type honestly: a `feat` commit makes the next release a minor one.
 5. Run the full Definition of Done locally before pushing.
 6. Open a PR to `main` using `.github/pull_request_template.md`. Never merge yourself; the maintainer
    reviews and merges. Address review comments with new commits (no force-push after review starts).
 
 ## Releases
 
-Releases are automatic; agents never tag or release by hand.
+Releases are automatic; agents never tag or release by hand. PRs are merged with **rebase and
+merge**, so `main` has no merge commits and every commit of a PR reaches it.
 
 - **When:** CI on a push to `main` (or a manual *Run workflow* on `main`) releases when the push has
   commits since the last `v*` tag and game files changed since that tag: `src/**`, `global.json`,
@@ -207,12 +208,17 @@ Releases are automatic; agents never tag or release by hand.
   `0.0.0-dev`), shown in the game as e.g. `0.3.0-dev+abc1234` (`BuildVersion.ToDisplay`). The main
   menu shows "Version {version}"; `EngineSnapshot.Version` holds the same text.
 - **Notes:** commit subjects since the previous tag, grouped into *Features* (`feat`), *Fixes* (`fix`,
-  `perf`) and a collapsed *Other changes* (everything else). Each entry links the PR from the
-  `Merge pull request #N` commit that brought it in, or else the subject's `(#N)`.
+  `perf`) and a collapsed *Other changes* (everything else). Each entry links the PR that merged the
+  commit into `main`, which the release asks the **GitHub API** for (`commits/{sha}/pulls`, passed to
+  `eng/next-version.cs` as a `--pull-requests` map file; the job has `pull-requests: read`), or else
+  the `Merge pull request #N` commit that brought it in. A subject's trailing `(#N)` is shown as the
+  **issue**: e.g. `add game state machine (#19, issue #14)`. A failed lookup only leaves that entry
+  without its PR link and warns in the log and the run summary; it never stops a release.
 - **Serialized:** runs on `main` share a concurrency group without cancel-in-progress, so two quick
   merges give two consecutive versions. (GitHub keeps only the newest *pending* run per group; with three
   merges in quick succession the middle run is skipped and its commits go into the third release.)
-- **Permissions:** only the `release` job has `contents: write`.
+- **Permissions:** only the `release` job has `contents: write`; the build job reads contents and
+  pull requests.
 - **Dry run:** *Run workflow* with `dry-run` on any branch builds and tests with the release version
   and uploads the `release` artifact (zip + notes, also shown in the run summary) without tagging.
 
