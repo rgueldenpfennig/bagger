@@ -56,6 +56,21 @@ public interface ISoilVolume
     double Deposit(Vector3 position, double volume);
 
     /// <summary>
+    /// True when no slope is steeper than the angle of repose (about 35°) any more, or none was edited since the last
+    /// <see cref="Settle"/> that finished.
+    /// </summary>
+    bool IsSettled { get; }
+
+    /// <summary>
+    /// Lets edited soil slump: slopes steeper than the angle of repose (about 35°) relax, deterministically and without
+    /// changing <see cref="TotalVolume"/>. The work is spread over several calls: one call does at most
+    /// <paramref name="budget"/> units of work on the parts that changed (a unit is representation-specific, e.g. one
+    /// pass over a chunk), so its cost per tick stays bounded.
+    /// </summary>
+    /// <returns>The units of work done; 0 once <see cref="IsSettled"/>.</returns>
+    int Settle(int budget);
+
+    /// <summary>
     /// Returns the chunks changed since the last call, in the order of <see cref="Chunks"/>, and marks them clean. Returns an empty
     /// list (without allocating) when nothing changed.
     /// </summary>

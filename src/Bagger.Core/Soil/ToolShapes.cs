@@ -35,6 +35,13 @@ public sealed record OrientedBox(Vector3 Center, Vector3 HalfExtents, Quaternion
     /// <summary>An axis-aligned box from <paramref name="min"/> to <paramref name="max"/>.</summary>
     public static OrientedBox AxisAligned(Vector3 min, Vector3 max) => new((min + max) / 2, (max - min) / 2, Quaternion.Identity);
 
+    /// <summary>
+    /// This box moved by the rigid <paramref name="transform"/> (rotation and translation, no scale), e.g. from a tool's
+    /// frame into world space.
+    /// </summary>
+    public OrientedBox Transform(in Matrix4x4 transform) =>
+        new(Vector3.Transform(Center, transform), HalfExtents, Quaternion.Normalize(Quaternion.Concatenate(Rotation, Quaternion.CreateFromRotationMatrix(transform))));
+
     /// <inheritdoc />
     public BoundingBox Bounds
     {

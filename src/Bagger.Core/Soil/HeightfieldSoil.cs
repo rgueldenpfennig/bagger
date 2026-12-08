@@ -76,14 +76,32 @@ public sealed class HeightfieldSoil : ISoilVolume
 {
     private static readonly SoilChunkId[] NoChunks = [];
 
+    /// <summary>The angle of repose of loose soil in radians (35°): the steepest slope that <see cref="Settle"/> leaves.</summary>
+    public const float AngleOfRepose = 35 * MathF.PI / 180;
+
+    /// <summary>
+    /// How far in meters two samples may differ beyond the angle of repose before <see cref="Settle"/> moves soil
+    /// between them; smaller steps would never finish.
+    /// </summary>
+    public const double SettleTolerance = 1e-4;
+
     // The steepest a deposited pile gets (angle of repose of loose soil).
-    private static readonly float PileSlope = MathF.Tan(35 * MathF.PI / 180);
+    private static readonly float PileSlope = MathF.Tan(AngleOfRepose);
+
+    // Each step moves this share of what would bring a pair of samples exactly to the slope limit: a full step would
+    // overshoot where a sample has several steep neighbors.
+    private const double Relaxation = 0.5;
 
     private readonly double[] _heights;
     private readonly float[] _original;
     private readonly bool[] _dirty;
+    private readonly bool[] _unsettled;
     private readonly SoilChunkId[] _chunks;
+    private readonly double _axisLimit;
+    private readonly double _diagonalLimit;
     private int _dirtyCount;
+    private int _unsettledCount;
+    private int _settleCursor;
     private double _volume;
     private float _top;
     private bool _statsValid;
@@ -115,6 +133,9 @@ public sealed class HeightfieldSoil : ISoilVolume
 
         var chunks = Layout.ChunksPerSide;
         _dirty = new bool[chunks * chunks];
+        _unsettled = new bool[chunks * chunks];
+        _axisLimit = Layout.Spacing * (double)PileSlope;
+        _diagonalLimit = _axisLimit * Math.Sqrt(2);
         _chunks = new SoilChunkId[chunks * chunks];
         for (var cz = 0; cz < chunks; cz++)
         {
@@ -150,6 +171,9 @@ public sealed class HeightfieldSoil : ISoilVolume
 
     /// <inheritdoc />
     public IReadOnlyList<SoilChunkId> Chunks => _chunks;
+
+    /// <inheritdoc />
+    public bool IsSettled => _unsettledCount == 0;
 
     /// <summary>Surface height at sample (<paramref name="i"/>, <paramref name="j"/>): column i along X, row j along Z.</summary>
     public double GetHeight(int i, int j) => _heights[Index(i, j)];
@@ -310,6 +334,40 @@ public sealed class HeightfieldSoil : ISoilVolume
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Every edit marks the chunks around it as unsettled. A unit of work is one pass over an unsettled chunk, taken in
+    /// chunk order from where the last call stopped: every pair of neighboring samples (along X, Z and both diagonals)
+    /// whose height difference exceeds the angle of repose over their distance (by more than
+    /// <see cref="SettleTolerance"/>) moves half of the excess volume from the higher sample to the lower one. A pass
+    /// that moved soil marks the chunk and its neighbors unsettled again; one that moved nothing leaves it settled.
+    /// </remarks>
+    public int Settle(int budget)
+    {
+        var passes = 0;
+        var count = _unsettled.Length;
+        for (var visited = 0; visited < count && passes < budget && _unsettledCount > 0; visited++)
+        {
+            var k = _settleCursor;
+            _settleCursor = (_settleCursor + 1) % count;
+            if (!_unsettled[k])
+            {
+                continue;
+            }
+
+            _unsettled[k] = false;
+            _unsettledCount--;
+            passes++;
+            var changed = RelaxChunk(_chunks[k]);
+            if (changed.I0 <= changed.I1)
+            {
+                MarkChanged(changed);
+            }
+        }
+
+        return passes;
+    }
+
+    /// <inheritdoc />
     public IReadOnlyList<SoilChunkId> ConsumeDirtyChunks()
     {
         if (_dirtyCount == 0)
@@ -333,6 +391,69 @@ public sealed class HeightfieldSoil : ISoilVolume
     }
 
     private int Index(int i, int j) => (j * Layout.Samples) + i;
+
+    // One relaxation pass over the sample pairs a chunk owns: those whose first sample (the lower row, or the lower
+    // column within a row) lies in the chunk, so every pair belongs to exactly one chunk. The chunk owns its samples
+    // from its lower border up to, but without, its upper border; the last chunk also owns the grid's edge.
+    private SampleRange RelaxChunk(SoilChunkId chunk)
+    {
+        var size = Layout.ChunkCells;
+        var last = Layout.Cells;
+        var i0 = chunk.X * size;
+        var j0 = chunk.Z * size;
+        var i1 = chunk.X == Layout.ChunksPerSide - 1 ? last : i0 + size - 1;
+        var j1 = chunk.Z == Layout.ChunksPerSide - 1 ? last : j0 + size - 1;
+        var changed = new SampleRange();
+        for (var j = j0; j <= j1; j++)
+        {
+            for (var i = i0; i <= i1; i++)
+            {
+                if (i < last)
+                {
+                    RelaxPair(i, j, i + 1, j, _axisLimit, ref changed);
+                }
+
+                if (j < last)
+                {
+                    RelaxPair(i, j, i, j + 1, _axisLimit, ref changed);
+                    if (i < last)
+                    {
+                        RelaxPair(i, j, i + 1, j + 1, _diagonalLimit, ref changed);
+                    }
+
+                    if (i > 0)
+                    {
+                        RelaxPair(i, j, i - 1, j + 1, _diagonalLimit, ref changed);
+                    }
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    // Moves soil from the higher to the lower of two samples when the slope between them is too steep. The volume
+    // leaving one sample is exactly the volume arriving at the other, whatever area each stands for.
+    private void RelaxPair(int ia, int ja, int ib, int jb, double limit, ref SampleRange changed)
+    {
+        var a = Index(ia, ja);
+        var b = Index(ib, jb);
+        var difference = _heights[a] - _heights[b];
+        var excess = Math.Abs(difference) - limit;
+        if (excess <= SettleTolerance)
+        {
+            return;
+        }
+
+        var areaA = SampleArea(ia, ja);
+        var areaB = SampleArea(ib, jb);
+        var volume = Relaxation * excess / ((1 / areaA) + (1 / areaB));
+        var sign = Math.Sign(difference);
+        _heights[a] -= sign * volume / areaA;
+        _heights[b] += sign * volume / areaB;
+        changed.Add(ia, ja);
+        changed.Add(ib, jb);
+    }
 
     private bool IsInside(float x, float z) =>
         x >= Layout.Min && x <= -Layout.Min && z >= Layout.Min && z <= -Layout.Min;
@@ -407,7 +528,8 @@ public sealed class HeightfieldSoil : ISoilVolume
         (int)Math.Clamp(Math.Floor((value - Layout.Min) / Layout.Spacing), -1, Layout.Cells);
 
     // A changed sample moves its own vertex and, through the smooth normals, its neighbors' shading: every chunk that
-    // meshes a sample next to a changed one is dirty. Callers change at least one sample.
+    // meshes a sample next to a changed one is dirty. The same chunks own every sample pair a changed sample belongs to,
+    // so they are unsettled too. Callers change at least one sample.
     private void MarkChanged(SampleRange changed)
     {
         _statsValid = false;
@@ -426,6 +548,12 @@ public sealed class HeightfieldSoil : ISoilVolume
                 {
                     _dirty[k] = true;
                     _dirtyCount++;
+                }
+
+                if (!_unsettled[k])
+                {
+                    _unsettled[k] = true;
+                    _unsettledCount++;
                 }
             }
         }
