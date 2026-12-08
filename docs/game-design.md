@@ -149,8 +149,8 @@ Keyboard, **gamepads** and **touch** are supported. This affects the architectur
   Bluetooth HID and XInput pads; WebHID is not needed.
   - The two sticks map naturally to the real **two-joystick operator layout** (e.g. the ISO
     pattern), which is itself learning content.
-  - Driving (real machines use pedals or levers) and tool functions go on the triggers, shoulder
-    buttons and D-pad; the exact layout is decided in its issue.
+  - Driving (real machines use pedals or levers) goes on the triggers (analog) and the shoulder
+    buttons turn; tool change, camera, garage and pause go on face and center buttons (#15).
   - Hot-plugging is supported: the game shows which input device is active.
 - **Touch** (phones and tablets, landscape):
   - two on-screen joysticks (operator layout) plus buttons for driving and tool functions,

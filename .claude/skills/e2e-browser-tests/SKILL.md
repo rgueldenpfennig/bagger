@@ -66,6 +66,9 @@ Rules:
 - Give HTML elements `data-testid` attributes and select them with `GetByTestId`. Screens and items
   get theirs automatically: `screen-<id>` and `item-<screen>-<item>`.
 - Keys are `KeyboardEvent.code` values (`KeyW`, `ArrowLeft`, `Space`).
+- Playwright cannot attach gamepads. `GamepadTests` adds an init script that replaces
+  `navigator.getGamepads` with a scripted standard pad (`window.__testPad.connect()`, `setAxes`,
+  `setButton`, `disconnect()`); hold a button until the state shows its effect, then release it.
 - The browser locale defaults to `en-US` (English, imperial). Override `Locale` (e.g. `"de-DE"`) or
   `Viewport` in a test class to test other languages or screen sizes. Assert visible texts in the
   language the test sets; each context starts with empty `localStorage`, so saved settings never leak
