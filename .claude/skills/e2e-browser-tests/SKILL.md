@@ -46,8 +46,8 @@ public sealed class CameraTests : BrowserTest
 
 Rules:
 - The app boots into the main menu. `OpenGameAsync()` starts free play so the simulation runs;
-  use `OpenMainMenuAsync()` to test the menu itself. Both take a path with start options, e.g.
-  `OpenGameAsync("./?arg=--terrain=test-slope")` (see `GameOptions`). Snapshot fields `gameState`, `screens` and
+  use `OpenMainMenuAsync()` to test the menu itself. `LoadLevelAsync("test-slope")` then switches the
+  level through the pause menu, like a player (snapshot field `level`). Snapshot fields `gameState`, `screens` and
   `focusedItem` show where the player is.
 - **No fixed sleeps.** Poll engine state with `WaitForStateAsync`, or use Playwright's auto-waiting
   locators (`Page.GetByTestId(...)`).

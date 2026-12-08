@@ -62,7 +62,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          IToolShape (OrientedBox, Capsule), Deposit, TotalVolume, dirty chunks); HeightfieldSoil
                          (the only class that knows it is a grid), ISoilMesher + HeightfieldMesher (smooth
                          normals, SoilColors by depth), SoilRenderer (re-meshes at most N dirty chunks per frame),
-                         TestTerrains (flat, test-slope, test-pit)
+                         TestTerrains (the levels flat, test-slope, test-pit; chosen in the pause screen's level menu)
   Ui/                    Screen system: ScreenStack, Screen + items (button, option group, text, note),
                          NavigationCommand, ScreenKeyMap, ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
   Excavators/            Modular excavator: components as data (records with mount points and joints),
@@ -73,11 +73,10 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          roll from the soil under the footprint), ExcavatorCamera (chase and cab views),
                          ExcavatorMeshes + ExcavatorRenderer (procedural meshes, built once per device)
   GameShell.cs           Owns loop, game state, settings and screens; routes input; defines main menu,
-                         pause, settings and garage screens
+                         pause, settings, level and garage screens
   GameLoop.cs, IGame.cs  Host-independent loop driving an IGame (simulates only while Playing)
   GameScene.cs           Current IGame: a World with the excavator entity, the soil and cameras;
                          respawns it from a catalog selection and cycles its tools
-  GameOptions.cs         Start options from the command line / page query (`?arg=--terrain=test-slope`)
   GameSceneSystems.cs    The scene's world systems: player input, machine, camera
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
                          ui.js is the generic screen renderer and the corner garage button,
