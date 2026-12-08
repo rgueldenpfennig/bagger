@@ -58,19 +58,26 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   States/                GameStateMachine (Boot → MainMenu → Playing ⇄ Paused) with observable transitions
   Simulation/            World (entities with stable ids, systems run in SystemPhase order), IGameSystem,
                          GameEvents (typed struct events, delivered at the end of the tick) and the first events
+  Soil/                  ISoilVolume (representation-neutral soil: surface/solid/raycast queries, Remove with
+                         IToolShape (OrientedBox, Capsule), Deposit, TotalVolume, dirty chunks); HeightfieldSoil
+                         (the only class that knows it is a grid), ISoilMesher + HeightfieldMesher (smooth
+                         normals, SoilColors by depth), SoilRenderer (re-meshes at most N dirty chunks per frame),
+                         TestTerrains (flat, test-slope, test-pit)
   Ui/                    Screen system: ScreenStack, Screen + items (button, option group, text, note),
                          NavigationCommand, ScreenKeyMap, ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
   Excavators/            Modular excavator: components as data (records with mount points and joints),
                          ExcavatorDefinition (validated assembly), BuiltInParts, PartsCatalog,
                          ExcavatorKinematics (forward kinematics), Excavator (pose, joints, motion, tool change),
                          Motion (arcade kinematic drive and joint model; tuning lives in the components),
-                         PlayArea (keeps the undercarriage on the plane), ExcavatorCamera (chase and cab views),
+                         PlayArea (keeps the undercarriage on the soil), VehicleGrounding (height, pitch and
+                         roll from the soil under the footprint), ExcavatorCamera (chase and cab views),
                          ExcavatorMeshes + ExcavatorRenderer (procedural meshes, built once per device)
   GameShell.cs           Owns loop, game state, settings and screens; routes input; defines main menu,
                          pause, settings and garage screens
   GameLoop.cs, IGame.cs  Host-independent loop driving an IGame (simulates only while Playing)
-  GameScene.cs           Current IGame: a World with the excavator entity, ground plane and cameras;
+  GameScene.cs           Current IGame: a World with the excavator entity, the soil and cameras;
                          respawns it from a catalog selection and cycles its tools
+  GameOptions.cs         Start options from the command line / page query (`?arg=--terrain=test-slope`)
   GameSceneSystems.cs    The scene's world systems: player input, machine, camera
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
                          ui.js is the generic screen renderer and the corner garage button,
@@ -121,6 +128,11 @@ site/                    The website (Astro, English and German) with the latest
     published while delivering wait for the next tick, and events raised between ticks (menus) are
     delivered at the end of the next tick, or of the frame while the simulation is stopped. Publishing
     must not allocate. The last 32 delivered events appear in `EngineSnapshot.RecentEvents`.
+
+11. **Gameplay code talks to soil only through `ISoilVolume`.** Queries and edits are in world space
+    (meters) with world-space tool shapes; grid indices, height arrays and chunk sizes stay inside
+    `HeightfieldSoil` and its mesher, so the soil can later be backed by voxels. Simulate in SI units:
+    volumes in m³.
 
 ## Commands
 
