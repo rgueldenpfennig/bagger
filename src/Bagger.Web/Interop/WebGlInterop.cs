@@ -32,6 +32,11 @@ internal static partial class WebGlInterop
         [JSMarshalAs<JSType.MemoryView>] Span<int> vertexBits,
         [JSMarshalAs<JSType.MemoryView>] Span<int> indices);
 
+    /// <param name="handle">Handle of an uploaded mesh whose index list stays the same.</param>
+    /// <param name="vertexBits">The new interleaved vertex floats as raw bits.</param>
+    [JSImport("updateMesh", Module)]
+    internal static partial void UpdateMesh(int handle, [JSMarshalAs<JSType.MemoryView>] Span<int> vertexBits);
+
     [JSImport("deleteMesh", Module)]
     internal static partial void DeleteMesh(int handle);
 

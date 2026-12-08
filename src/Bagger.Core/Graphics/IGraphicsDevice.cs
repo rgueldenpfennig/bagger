@@ -28,6 +28,14 @@ public interface IGraphicsDevice
     /// <summary>Uploads <paramref name="mesh"/> to the GPU and returns a handle for drawing it.</summary>
     int CreateMesh(Mesh mesh);
 
+    /// <summary>
+    /// Replaces the data of the existing mesh <paramref name="handle"/> with <paramref name="mesh"/>, e.g. after the
+    /// soil under it changed. The handle stays the same. Cheapest when the index list stays the same: then only the
+    /// vertex data is uploaded again.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="handle"/> is not a live mesh.</exception>
+    void UpdateMesh(int handle, Mesh mesh);
+
     /// <summary>Releases the GPU resources of a mesh. Unknown handles are ignored.</summary>
     void DeleteMesh(int handle);
 
