@@ -40,7 +40,10 @@ To add a capability: extend `IGraphicsDevice` → implement it in `WebGlGraphics
   interleaved position/normal/color (`Mesh.FloatsPerVertex` = 9), per-face normals (flat shading),
   CCW from outside, closed. Upload once with `IGraphicsDevice.CreateMesh` → `int` handle. Handles are
   assigned in C# by `MeshRegistry`, which also keeps the CPU-side data; JS keeps a
-  `Map<id, {vao, buffers}>`. Delete with `DeleteMesh`. Model matrices must be rigid or uniformly
+  `Map<id, {vao, buffers}>`. Delete with `DeleteMesh`. Meshes that change (soil chunks) keep their
+  handle: `UpdateMesh` replaces the data, and re-uploads only the vertex buffer when the index list is
+  unchanged (`bufferSubData` when the size matches). `SoilRenderer` rebuilds only dirty chunks, at most
+  N per frame (`EngineSnapshot.ChunksRebuiltLastFrame`). Model matrices must be rigid or uniformly
   scaled (the shader uses `mat3(u_model)` as normal matrix); bake non-uniform sizes into the mesh.
 - **Shaders:** GLSL ES 3.00 (`#version 300 es`). Compile/link failures must throw with the info log
   so tests fail loudly.

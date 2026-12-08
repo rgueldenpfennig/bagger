@@ -8,10 +8,11 @@ An arcade 3D excavator simulation for the browser, written in C# and compiled to
 
 > **Status:** engine foundation (game loop, input, test harness), a lit, flat-shaded 3D scene
 > rendered with WebGL2 showing a modular excavator (tracked or wheeled, bucket or ditch bucket)
-> on a ground plane, and a main menu, pause screen (`Escape` or `P` pauses), settings screen
+> on deformable soil terrain, and a main menu, pause screen (`Escape` or `P` pauses), settings screen
 > (English/German, metric/imperial units) and garage (`M` or the corner button) to respawn the
 > excavator with another configuration. `F3` shows or hides the frame rate. The excavator can be
-> driven and operated on the 64 m × 64 m plane (see Controls below).
+> driven and operated on 64 m × 64 m of soil, and it tilts with the ground under its tracks or
+> wheels (see Controls below).
 > Gameplay is defined and delivered issue by issue.
 
 ## Controls
@@ -44,6 +45,10 @@ Run the game locally (http://localhost:5080):
 ```bash
 dotnet run --project src/Bagger.Web
 ```
+
+Test terrains for trying out the ground handling (the default is `flat`):
+http://localhost:5080/?arg=--terrain=test-slope (a ramp ahead) or `?arg=--terrain=test-pit` (a dug
+pit ahead).
 
 Run all tests (unit + headless browser):
 
