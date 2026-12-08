@@ -27,6 +27,12 @@ public sealed class ScreenStack
     /// <summary>Increases whenever anything the top screen's view model shows may have changed.</summary>
     public long Version { get; private set; }
 
+    /// <summary>
+    /// Raised after <see cref="Handle"/> when the command did something (focus or option moved, item confirmed,
+    /// back), e.g. to play a menu sound for every input device that navigates.
+    /// </summary>
+    public event Action<NavigationCommand>? Navigated;
+
     /// <summary>Opens <paramref name="screen"/> on top.</summary>
     /// <exception cref="InvalidOperationException">The screen is already on a stack.</exception>
     public void Push(Screen screen)
@@ -106,14 +112,17 @@ public sealed class ScreenStack
 
         if (command != NavigationCommand.Back)
         {
-            return top.Handle(command);
+            if (!top.Handle(command))
+            {
+                return false;
+            }
         }
-
-        if (!top.TryRunBackAction())
+        else if (!top.TryRunBackAction())
         {
             Pop();
         }
 
+        Navigated?.Invoke(command);
         return true;
     }
 

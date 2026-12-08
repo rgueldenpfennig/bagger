@@ -1,4 +1,5 @@
 using System.Numerics;
+using Bagger.Core.Audio;
 using Bagger.Core.Graphics;
 using Bagger.Core.Input;
 using Bagger.Core.Timing;
@@ -93,4 +94,33 @@ internal sealed class RecordingGame : IGame
     public void Update(GameTime time, InputState input) => Updates.Add((time, input));
 
     public void Render(IGraphicsDevice graphics, double alpha) => Renders.Add(alpha);
+}
+
+internal sealed class FakeAudioDevice(AudioState state = AudioState.Running) : IAudioDevice
+{
+    public AudioState State { get; set; } = state;
+
+    /// <summary>Level returned by every <see cref="Submit"/>.</summary>
+    public double Level { get; set; }
+
+    public List<SoundClip> LoadedClips { get; } = [];
+
+    /// <summary>The voices of every <see cref="Submit"/> call, in call order.</summary>
+    public List<(int ClipId, float Gain, float Pitch)[]> Submits { get; } = [];
+
+    public IEnumerable<int> PlayedClips => Submits.SelectMany(voices => voices.Select(voice => voice.ClipId));
+
+    public void LoadClip(SoundClip clip) => LoadedClips.Add(clip);
+
+    public double Submit(AudioBatch batch)
+    {
+        var voices = new (int, float, float)[batch.Count];
+        for (var i = 0; i < voices.Length; i++)
+        {
+            voices[i] = batch[i];
+        }
+
+        Submits.Add(voices);
+        return Level;
+    }
 }

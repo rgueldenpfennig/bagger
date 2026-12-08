@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Bagger.Core.Audio;
 using Bagger.Core.Diagnostics;
 using Bagger.Core.Excavators;
 using Bagger.Core.Graphics;
@@ -19,9 +20,10 @@ namespace Bagger.Core;
 /// <see cref="GameStateMachine"/> and the <see cref="ScreenStack"/>, routes keyboard input either to the
 /// open screen or to the game, and defines the main-menu, pause, settings and garage screens. All their texts
 /// come from the translation tables of the current <see cref="PlayerSettings"/>; when a setting changes,
-/// every open screen is rebuilt in the new language. Host-independent; the web host only forwards
-/// browser events here. Next to the screens it presents two non-modal layers: the HUD with the machine's values
-/// and the key help panel generated from the active device's bindings; both are hidden while a modal screen is open.
+/// every open screen is rebuilt in the new language. Screen navigation plays the <see cref="MenuSounds"/>.
+/// Host-independent; the web host only forwards browser events here. Next to the screens it presents two non-modal
+/// layers: the HUD with the machine's values and the key help panel generated from the active device's bindings; both
+/// are hidden while a modal screen is open.
 /// </summary>
 public sealed class GameShell
 {
@@ -112,8 +114,11 @@ public sealed class GameShell
     /// scene's key map, or <see cref="KeyMap.Default"/> without a scene.
     /// </param>
     /// <param name="version">The game's version as players see it (see <see cref="BuildVersion.ToDisplay"/>); defaults to <see cref="BuildVersion.Unknown"/>.</param>
-    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null, KeyMap? keyMap = null, string? version = null)
+    /// <param name="audio">Where sound goes; defaults to <see cref="SilentAudioDevice"/> (no sound). Audio never affects the simulation.</param>
+    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null, KeyMap? keyMap = null, string? version = null, IAudioDevice? audio = null)
     {
+        Sound = new SoundPlayer(audio ?? SilentAudioDevice.Instance, MenuSounds.CreateClips());
+        Screens.Navigated += OnNavigated;
         Version = version ?? BuildVersion.Unknown;
         _scene = scene;
         KeyMap = keyMap ?? scene?.KeyMap ?? KeyMap.Default;
@@ -134,6 +139,9 @@ public sealed class GameShell
 
     /// <summary>The open screens.</summary>
     public ScreenStack Screens { get; } = new();
+
+    /// <summary>Plays the game's sounds; output only, it never feeds back into the simulation.</summary>
+    public SoundPlayer Sound { get; }
 
     /// <summary>The player's language and unit system; changes apply immediately to every open screen.</summary>
     public PlayerSettings Settings { get; }
@@ -179,7 +187,8 @@ public sealed class GameShell
 
     /// <summary>
     /// Handles one display frame (see <see cref="GameLoop.OnFrame"/>). While the simulation is stopped (menus,
-    /// pause), game events raised by the menus are delivered at the end of the frame instead of a tick.
+    /// pause), game events raised by the menus are delivered at the end of the frame instead of a tick. The
+    /// frame's sounds go to the audio device last, in one call.
     /// </summary>
     public void OnFrame(double timestampMs)
     {
@@ -190,6 +199,8 @@ public sealed class GameShell
         {
             _scene?.World.DeliverEvents();
         }
+
+        Sound.EndFrame();
     }
 
     /// <summary>
@@ -427,6 +438,7 @@ public sealed class GameShell
         SoilVolume = _scene?.Soil.TotalVolume,
         ChunksRebuiltLastFrame = _scene?.ChunksRebuiltLastFrame ?? 0,
         KeyHelpVisible = KeyHelpVisible,
+        Audio = Sound.Snapshot(),
     };
 
     /// <summary>A player-readable, translated description of why an excavator could not be assembled.</summary>
@@ -457,6 +469,8 @@ public sealed class GameShell
         Loop.IsSimulating = transition.To == GameState.Playing;
         _scene?.World.Events.Publish(new GameStateChanged(transition.From, transition.To));
     }
+
+    private void OnNavigated(NavigationCommand command) => Sound.PlayOneShot(MenuSounds.ClipFor(command));
 
     private void OnSettingsChanged(PlayerSettings settings)
     {
