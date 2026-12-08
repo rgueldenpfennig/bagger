@@ -1,5 +1,6 @@
 using System.Numerics;
 using Bagger.Core.Graphics;
+using Bagger.Core.Soil;
 
 namespace Bagger.Core.Excavators;
 
@@ -58,6 +59,41 @@ public static class ExcavatorMeshes
         DitchBucket ditch => BuildBucket(ditch.Profile, ditch.Width, teethCount: 0),
         null => throw new ArgumentNullException(nameof(component)),
         _ => throw new NotSupportedException($"No mesh builder for {component.GetType().Name}."),
+    };
+
+    /// <summary>
+    /// The soil a full <paramref name="tool"/> holds, in the tool frame: its side profile between the side plates, level
+    /// with the opening. <see cref="FillPivot"/> is the point to scale it about for a partly filled tool.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The tool is not a bucket.</exception>
+    public static Mesh BuildFill(ITool tool)
+    {
+        var profile = ProfileOf(tool);
+        var corners = profile.Corners;
+        Span<Vector2> outline = stackalloc Vector2[corners.Count];
+        for (var i = 0; i < outline.Length; i++)
+        {
+            outline[i] = corners[i];
+        }
+
+        return new MeshBuilder()
+            .AddPrism(outline, tool.Width - (2 * BucketProfile.PlateThickness), Vector3.Zero, SoilColors.Soil)
+            .Build();
+    }
+
+    /// <summary>
+    /// The deepest point of the bucket (the back of the shell) in the tool frame: scaling the fill mesh about it keeps
+    /// the soil inside the bucket.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The tool is not a bucket.</exception>
+    public static Vector3 FillPivot(ITool tool) => new(ProfileOf(tool).Back, 0);
+
+    private static BucketProfile ProfileOf(ITool tool) => tool switch
+    {
+        Bucket bucket => bucket.Profile,
+        DitchBucket ditch => ditch.Profile,
+        null => throw new ArgumentNullException(nameof(tool)),
+        _ => throw new NotSupportedException($"No fill mesh for {tool.GetType().Name}."),
     };
 
     /// <summary>Two tracks (shoes, sprocket, idler, rollers), the car body and the slewing ring.</summary>

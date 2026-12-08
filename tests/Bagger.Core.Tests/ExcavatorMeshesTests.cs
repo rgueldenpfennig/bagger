@@ -1,6 +1,7 @@
 using System.Numerics;
 using Bagger.Core.Excavators;
 using Bagger.Core.Graphics;
+using Bagger.Core.Soil;
 
 namespace Bagger.Core.Tests;
 
@@ -155,6 +156,34 @@ public sealed class ExcavatorMeshesTests
         }
     }
 
+    [TestMethod]
+    [DataRow("bucket")]
+    [DataRow("ditch-bucket")]
+    public void BuildFill_IsSoilInsideTheBucketLevelWithTheOpening(string id)
+    {
+        var tool = PartsCatalog.Default.FindTool(id)!;
+        var profile = tool is Bucket bucket ? bucket.Profile : ((DitchBucket)tool).Profile;
+
+        var fill = ExcavatorMeshes.BuildFill(tool);
+
+        Assert.IsGreaterThan(0, fill.VertexCount);
+        Assert.AreEqual(fill.VertexCount, CountColor(fill, SoilColors.Soil));
+        AssertInside(fill, tool.Bounds, id);
+        MeshAssert.HasUnitNormals(fill);
+        var (_, max) = Extent(fill);
+        Assert.AreEqual((tool.Width / 2) - BucketProfile.PlateThickness, max.Z, 1e-5f, "Between the side plates.");
+        Assert.AreEqual(profile.Tip.X, max.X, 1e-5f, "Up to the cutting edge.");
+        Assert.AreEqual(new Vector3(profile.Back, 0), ExcavatorMeshes.FillPivot(tool));
+    }
+
+    [TestMethod]
+    public void BuildFill_RejectsNullAndToolsWithoutABucket()
+    {
+        Assert.ThrowsExactly<NotSupportedException>(() => ExcavatorMeshes.BuildFill(new UnknownTool()));
+        Assert.ThrowsExactly<NotSupportedException>(() => ExcavatorMeshes.FillPivot(new UnknownTool()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorMeshes.BuildFill(null!));
+    }
+
     private static IEnumerable<(Vector3 Position, Vector3 Color)> Positions(Mesh mesh) =>
         Enumerable.Range(0, mesh.VertexCount).Select(i => (mesh.GetPosition(i), mesh.GetColor(i)));
 
@@ -203,6 +232,54 @@ public sealed class ExcavatorRendererTests
         Assert.AreEqual(excavator.Transforms[ComponentKind.Tool], batch.GetModelMatrix(4));
         Assert.AreEqual(excavator.Transforms[ComponentKind.Tool], batch.GetModelMatrix(5), "The coupler turns with the tool.");
         Assert.AreEqual(12, graphics.Meshes.Count, "5 parts + coupler + a barrel and a rod per cylinder size (the boom pair shares theirs).");
+    }
+
+    [TestMethod]
+    public void AddInstances_WhileTheToolHoldsSoil_AddsTheFillScaledByItsShare()
+    {
+        var graphics = new FakeGraphicsDevice();
+        var excavator = DiggingTests.PartlyFilled();
+        var batch = new InstanceBatch();
+
+        new ExcavatorRenderer().AddInstances(graphics, batch, excavator);
+
+        Assert.AreEqual(InstancesPerExcavator + 1, batch.Count);
+        var fill = batch.GetModelMatrix(InstancesPerExcavator);
+        var tool = excavator.Transforms[ComponentKind.Tool];
+        var scale = ExcavatorRenderer.FillScale(excavator.FillVolume / BuiltInParts.Bucket.Capacity);
+        var pivot = ExcavatorMeshes.FillPivot(BuiltInParts.Bucket);
+        var tip = BuiltInParts.Bucket.Profile.Tip;
+        JointTests.AssertVector(Vector3.Transform(pivot, tool), Vector3.Transform(pivot, fill), message: "The back of the shell stays put.");
+        JointTests.AssertVector(Vector3.Transform(pivot + (scale * (new Vector3(tip, 0) - pivot)), tool), Vector3.Transform(new Vector3(tip, 0), fill), message: "The soil shrinks toward the back.");
+        JointTests.AssertVector(Vector3.Transform(pivot + new Vector3(0, 0, 0.3f), tool), Vector3.Transform(pivot + new Vector3(0, 0, 0.3f), fill), message: "It keeps its width.");
+        Assert.AreEqual(SoilColors.Soil, graphics.Meshes[batch.MeshHandles[InstancesPerExcavator]].GetColor(0));
+    }
+
+    [TestMethod]
+    public void AddInstances_BuildsTheFillMeshOnceWhenFirstNeededAndReusesItAcrossRespawns()
+    {
+        var graphics = new FakeGraphicsDevice();
+        var renderer = new ExcavatorRenderer();
+        renderer.AddInstances(graphics, new InstanceBatch(), new Excavator(ExcavatorDefinitionTests.Default(), default));
+        var empty = graphics.Meshes.Count;
+
+        renderer.AddInstances(graphics, new InstanceBatch(), DiggingTests.PartlyFilled());
+        renderer.AddInstances(graphics, new InstanceBatch(), DiggingTests.PartlyFilled());
+        var batch = new InstanceBatch();
+        renderer.AddInstances(graphics, batch, DiggingTests.PartlyFilled());
+
+        Assert.AreEqual(empty + 1, graphics.Meshes.Count, "One fill mesh, built when the bucket first held soil.");
+        Assert.AreEqual(InstancesPerExcavator + 1, batch.Count);
+    }
+
+    [TestMethod]
+    public void FillScale_IsTheSquareRootOfTheShareClampedToOne()
+    {
+        Assert.AreEqual(0f, ExcavatorRenderer.FillScale(0));
+        Assert.AreEqual(0.5f, ExcavatorRenderer.FillScale(0.25));
+        Assert.AreEqual(1f, ExcavatorRenderer.FillScale(1));
+        Assert.AreEqual(1f, ExcavatorRenderer.FillScale(1.0000001));
+        Assert.AreEqual(0f, ExcavatorRenderer.FillScale(-1e-12));
     }
 
     [TestMethod]

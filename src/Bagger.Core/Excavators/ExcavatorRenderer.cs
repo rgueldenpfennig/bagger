@@ -15,13 +15,15 @@ public sealed class ExcavatorRenderer
     private int[] _partMeshes = [];
     private int[] _barrelMeshes = [];
     private int[] _rodMeshes = [];
+    private int _fillMesh = Unresolved;
+    private Vector3 _fillPivot;
 
     /// <summary>Number of meshes uploaded to the current device.</summary>
     public int MeshCount => _meshes.Count;
 
     /// <summary>
     /// Appends one instance per part of <paramref name="excavator"/>: undercarriage, upper structure, boom,
-    /// stick, tool, coupler, and barrel and rod of every cylinder.
+    /// stick, tool, coupler, and barrel and rod of every cylinder; and while the tool holds soil, the soil in it.
     /// </summary>
     public void AddInstances(IGraphicsDevice graphics, InstanceBatch batch, Excavator excavator)
     {
@@ -56,9 +58,33 @@ public sealed class ExcavatorRenderer
             batch.Add(_barrelMeshes[i], AlongY(cylinder.Base, axis, house));
             batch.Add(_rodMeshes[i], AlongY(cylinder.Rod, -axis, house));
         }
+
+        if (excavator.IsHoldingSoil)
+        {
+            var scale = FillScale(excavator.FillVolume / definition.Tool.Capacity);
+            batch.Add(ResolveFill(graphics, definition.Tool), Matrix4x4.CreateScale(new Vector3(scale, scale, 1), _fillPivot) * transforms[ComponentKind.Tool]);
+        }
     }
 
+    /// <summary>
+    /// How much the fill mesh is scaled in the bucket's side plane for a tool filled to <paramref name="fraction"/> of
+    /// its capacity: the square root, so the soil's volume grows in proportion to the fill. Clamped to [0, 1].
+    /// </summary>
+    public static float FillScale(double fraction) => (float)Math.Sqrt(Math.Clamp(fraction, 0, 1));
+
     private const int ComponentCount = 5;
+    private const int Unresolved = -1;
+
+    // The fill mesh is built the first time a tool holds soil, so a game without digging never uploads it.
+    private int ResolveFill(IGraphicsDevice graphics, ITool tool)
+    {
+        if (_fillMesh == Unresolved)
+        {
+            _fillMesh = GetMesh(graphics, (tool, "fill"), tool, static t => ExcavatorMeshes.BuildFill(t));
+        }
+
+        return _fillMesh;
+    }
 
     // Looks up (or builds) the meshes of a definition once, so drawing allocates nothing per frame.
     private void ResolveMeshes(IGraphicsDevice graphics, ExcavatorDefinition definition)
@@ -81,6 +107,8 @@ public sealed class ExcavatorRenderer
             _rodMeshes[i] = GetMesh(graphics, (spec, "rod"), spec, static s => ExcavatorMeshes.BuildRod(s));
         }
 
+        _fillMesh = Unresolved;
+        _fillPivot = ExcavatorMeshes.FillPivot(definition.Tool);
         _definition = definition;
     }
 
