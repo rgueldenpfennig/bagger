@@ -12,6 +12,15 @@
 <body>
   <main>
     <canvas id="game-canvas" data-testid="game-canvas" tabindex="0" aria-label="Bagger game"></canvas>
+    <section id="hud" class="hud" data-testid="hud" aria-live="polite" hidden>
+      <dl>
+        <div data-hud="tool"><dt></dt><dd data-testid="hud-tool"></dd></div>
+        <div data-hud="fill" hidden><dt></dt><dd data-testid="hud-fill"></dd></div>
+        <div data-hud="speed"><dt></dt><dd data-testid="hud-speed"></dd></div>
+        <div data-hud="camera"><dt></dt><dd data-testid="hud-camera"></dd></div>
+      </dl>
+    </section>
+    <section id="help-panel" class="help-panel" data-testid="help-panel" role="region" aria-labelledby="help-title" hidden></section>
     <div id="ui-overlay" class="ui-overlay" hidden></div>
     <button id="garage-button" class="hud-button" data-testid="garage-button" type="button" hidden></button>
     <div id="frame-rate" class="frame-rate" data-testid="frame-rate" hidden></div>

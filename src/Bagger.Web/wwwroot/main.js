@@ -1,8 +1,9 @@
-// Boots the .NET WebAssembly runtime and wires the browser (WebGL canvas, UI overlay, keyboard, focus,
+// Boots the .NET WebAssembly runtime and wires the browser (WebGL canvas, UI overlay, HUD, keyboard, focus,
 // animation frames) to the C# game shell. Keep this file thin: game logic belongs in C# (Bagger.Core).
 import { dotnet } from './_framework/dotnet.js';
 import * as webgl from './webgl.js';
 import * as ui from './ui.js';
+import * as hud from './hud.js';
 import * as storage from './storage.js';
 
 // All player-facing text comes translated from C#; only "Loading…" in index.html is shown before .NET runs.
@@ -14,6 +15,10 @@ ui.attach({
   frameRate: document.getElementById('frame-rate'),
   garage: document.getElementById('garage-button'),
 });
+hud.attach({
+  hud: document.getElementById('hud'),
+  help: document.getElementById('help-panel'),
+});
 const webGl2Supported = webgl.attach(canvas);
 
 const { setModuleImports, getAssemblyExports, getConfig, runMain } = await dotnet
@@ -23,6 +28,7 @@ const { setModuleImports, getAssemblyExports, getConfig, runMain } = await dotne
 // Functions C# can call via [JSImport("...", "bagger/<module>")].
 setModuleImports('bagger/webgl', webgl);
 setModuleImports('bagger/ui', ui);
+setModuleImports('bagger/hud', hud);
 setModuleImports('bagger/storage', storage);
 
 const exports = await getAssemblyExports(getConfig().mainAssemblyName);
