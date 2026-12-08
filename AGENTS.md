@@ -57,7 +57,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   Audio/                 IAudioDevice (sound abstraction; states Locked/Running/Suspended/Unavailable), SoundSynth
                          (deterministic clips from oscillators, noise and an envelope), SoundClip, AudioBatch
                          (per-frame voices), SoundPlayer (drops sounds unless running, one submit per frame),
-                         MenuSounds (tick, click and back click on NavigationCommands)
+                         MenuSounds (tick, click and back click on ScreenFeedback)
   Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests; FrameRateCounter (F3 readout);
                          BuildVersion (the version players see)
   Localization/          Translations (embedded tables Translations/<lang>.json) + TextKeys, NumberFormatter,
@@ -75,7 +75,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          (formatted values, compared to push only changes), HudPresenter (throttles gauges), KeyHelp
                          (help table generated from IInputBindings), HudTexts + HudJson (labels and table for hud.js)
   Ui/                    Screen system: ScreenStack, Screen + items (button, option group, text, note),
-                         NavigationCommand, ScreenKeyMap, ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
+                         NavigationCommand, ScreenFeedback (what a key, click or hover did), ScreenKeyMap, ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
   Excavators/            Modular excavator: components as data (records with mount points and joints),
                          ExcavatorDefinition (validated assembly), BuiltInParts, PartsCatalog,
                          ExcavatorKinematics (forward kinematics), Excavator (pose, joints, motion, tool change),
@@ -90,9 +90,9 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          respawns it from a catalog selection and cycles its tools
   GameSceneSystems.cs    The scene's world systems: player input, machine, camera
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
-                         ui.js is the generic screen renderer and the corner garage button,
-                         hud.js shows the HUD and key help, storage.js wraps localStorage, audio.js plays clips
-                         with Web Audio)
+                         ui.js is the generic screen renderer (mouse hover focuses items) and the corner garage
+                         button, hud.js shows the HUD and key help, storage.js wraps localStorage, audio.js plays
+                         clips with Web Audio)
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`): coverage
