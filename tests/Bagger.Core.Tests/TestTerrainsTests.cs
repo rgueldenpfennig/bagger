@@ -1,4 +1,5 @@
 using System.Numerics;
+using Bagger.Core.Localization;
 using Bagger.Core.Soil;
 
 namespace Bagger.Core.Tests;
@@ -77,31 +78,15 @@ public sealed class TestTerrainsTests
     }
 
     [TestMethod]
-    public void NamesRoundTrip()
+    public void Names_AreStableIdsWithTranslatedDisplayNames()
     {
         Assert.AreEqual("flat", TestTerrains.Name(TestTerrain.Flat));
         Assert.AreEqual("test-slope", TestTerrains.Name(TestTerrain.TestSlope));
         Assert.AreEqual("test-pit", TestTerrains.Name(TestTerrain.TestPit));
-        foreach (var terrain in Enum.GetValues<TestTerrain>())
-        {
-            Assert.IsTrue(TestTerrains.TryParse(TestTerrains.Name(terrain), out var parsed));
-            Assert.AreEqual(terrain, parsed);
-        }
-
-        Assert.IsFalse(TestTerrains.TryParse("Test-Slope", out var unknown));
-        Assert.AreEqual(TestTerrain.Flat, unknown);
-        Assert.IsFalse(TestTerrains.TryParse(null, out _));
-    }
-
-    [TestMethod]
-    public void GameOptions_ReadTheTerrainFromTheArguments()
-    {
-        Assert.AreEqual(TestTerrain.Flat, GameOptions.Parse([]).Terrain);
-        Assert.AreEqual(TestTerrain.TestSlope, GameOptions.Parse(["--terrain=test-slope"]).Terrain);
-        Assert.AreEqual(TestTerrain.TestPit, GameOptions.Parse(["--verbose", "--terrain=test-slope", "--terrain=test-pit"]).Terrain, "The last one wins.");
-        Assert.AreEqual(TestTerrain.TestSlope, GameOptions.Parse(["--terrain=test-slope", "--terrain=mountains"]).Terrain, "Unknown values are ignored.");
-        Assert.AreEqual(TestTerrain.Flat, GameOptions.Parse(["terrain=test-pit", "--terrain"]).Terrain);
-        Assert.ThrowsExactly<ArgumentNullException>(() => GameOptions.Parse(null!));
+        Assert.AreEqual(TextKeys.LevelFlat, TestTerrains.NameKey(TestTerrain.Flat));
+        Assert.AreEqual(TextKeys.LevelTestSlope, TestTerrains.NameKey(TestTerrain.TestSlope));
+        Assert.AreEqual(TextKeys.LevelTestPit, TestTerrains.NameKey(TestTerrain.TestPit));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TestTerrains.NameKey((TestTerrain)99));
     }
 
     [TestMethod]

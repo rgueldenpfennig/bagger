@@ -6,6 +6,7 @@ using Bagger.Core.Input;
 using Bagger.Core.Localization;
 using Bagger.Core.Settings;
 using Bagger.Core.Simulation;
+using Bagger.Core.Soil;
 using Bagger.Core.States;
 using Bagger.Core.Timing;
 using Bagger.Core.Ui;
@@ -42,6 +43,12 @@ public sealed class GameShell
 
     /// <summary>Pause screen item that returns to the main menu.</summary>
     public const string MainMenuItemId = "main-menu";
+
+    /// <summary>Pause screen item that opens the level menu (only when there is a scene).</summary>
+    public const string LevelsItemId = "levels";
+
+    /// <summary>Screen id of the level menu; its items are the levels' ids (see <see cref="TestTerrains.Name"/>).</summary>
+    public const string LevelsScreenId = "levels";
 
     /// <summary>Main menu and pause screen item that opens the settings screen.</summary>
     public const string SettingsItemId = "settings";
@@ -350,6 +357,7 @@ public sealed class GameShell
         CameraMode = _scene?.CameraMode,
         Version = Version,
         RecentEvents = _scene?.World.Events.GetRecent() ?? [],
+        Level = _scene?.Level is { } level ? TestTerrains.Name(level) : null,
         SoilVolume = _scene?.Soil.TotalVolume,
         ChunksRebuiltLastFrame = _scene?.ChunksRebuiltLastFrame ?? 0,
     };
@@ -396,6 +404,7 @@ public sealed class GameShell
         PauseScreenId => CreatePauseScreen(),
         SettingsScreenId => CreateSettingsScreen(),
         GarageScreenId => CreateGarageScreen(),
+        LevelsScreenId => CreateLevelsScreen(),
         _ => screen,
     };
 
@@ -483,15 +492,51 @@ public sealed class GameShell
         ],
         onBack: static () => { }); // The root screen: there is nothing to go back to.
 
-    private Screen CreatePauseScreen() => new(
-        PauseScreenId,
-        Locale.Text[TextKeys.PauseTitle],
-        [
-            new ButtonItem(ResumeItemId, Locale.Text[TextKeys.Resume], Resume),
-            new ButtonItem(SettingsItemId, Locale.Text[TextKeys.Settings], OpenSettings),
-            new ButtonItem(MainMenuItemId, Locale.Text[TextKeys.MainMenu], ReturnToMainMenu),
-        ],
-        onBack: Resume);
+    private Screen CreatePauseScreen()
+    {
+        var items = new List<ScreenItem> { new ButtonItem(ResumeItemId, Locale.Text[TextKeys.Resume], Resume) };
+        if (_scene is not null)
+        {
+            items.Add(new ButtonItem(LevelsItemId, Locale.Text[TextKeys.Levels], OpenLevels));
+        }
+
+        items.Add(new ButtonItem(SettingsItemId, Locale.Text[TextKeys.Settings], OpenSettings));
+        items.Add(new ButtonItem(MainMenuItemId, Locale.Text[TextKeys.MainMenu], ReturnToMainMenu));
+        return new(PauseScreenId, Locale.Text[TextKeys.PauseTitle], items, onBack: Resume);
+    }
+
+    // One button per level, the loaded one focused; Back returns to the pause screen.
+    private Screen CreateLevelsScreen()
+    {
+        var text = Locale.Text;
+        var items = new List<ScreenItem>();
+        foreach (var level in Enum.GetValues<TestTerrain>())
+        {
+            items.Add(new ButtonItem(TestTerrains.Name(level), text[TestTerrains.NameKey(level)], () => LoadLevel(level)));
+        }
+
+        items.Add(new ButtonItem(BackItemId, text[TextKeys.Back], () => Screens.Pop()));
+        var screen = new Screen(LevelsScreenId, text[TextKeys.LevelsTitle], items);
+        if (_scene!.Level is { } current)
+        {
+            screen.Focus(TestTerrains.Name(current));
+        }
+
+        return screen;
+    }
+
+    private void OpenLevels() => Screens.Push(CreateLevelsScreen());
+
+    // Loads the level and goes straight back to playing it (closes the level menu and the pause screen).
+    private void LoadLevel(TestTerrain level)
+    {
+        _scene!.LoadLevel(level);
+        States.TransitionTo(GameState.Playing);
+        while (Screens.Count > 0)
+        {
+            Screens.Pop();
+        }
+    }
 
     // Each language is listed in its own name, so players find theirs whatever is selected.
     private Screen CreateSettingsScreen()

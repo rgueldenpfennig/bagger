@@ -42,6 +42,21 @@ public static class TextKeys
     /// <summary>Pause-screen button that resumes play.</summary>
     public const string Resume = "pause.resume";
 
+    /// <summary>Pause-screen button that opens the level menu.</summary>
+    public const string Levels = "pause.levels";
+
+    /// <summary>Title of the level menu.</summary>
+    public const string LevelsTitle = "levels.title";
+
+    /// <summary>Level: flat ground.</summary>
+    public const string LevelFlat = "levels.flat";
+
+    /// <summary>Level: a ramp rising to a plateau.</summary>
+    public const string LevelTestSlope = "levels.testSlope";
+
+    /// <summary>Level: a dug pit.</summary>
+    public const string LevelTestPit = "levels.testPit";
+
     /// <summary>Pause-screen button that returns to the main menu.</summary>
     public const string MainMenu = "pause.mainMenu";
 

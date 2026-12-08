@@ -1,8 +1,12 @@
 using System.Numerics;
+using Bagger.Core.Localization;
 
 namespace Bagger.Core.Soil;
 
-/// <summary>The soil the game starts with; the test shapes let grounding be tried out before digging exists.</summary>
+/// <summary>
+/// The levels the player can choose in the pause menu; the test shapes let grounding be tried out before digging
+/// exists.
+/// </summary>
 public enum TestTerrain
 {
     /// <summary>A flat surface at height 0 (the default).</summary>
@@ -48,7 +52,7 @@ public static class TestTerrains
         _ => throw new ArgumentOutOfRangeException(nameof(terrain), terrain, null),
     };
 
-    /// <summary>The name used on the command line, e.g. <c>"test-slope"</c>.</summary>
+    /// <summary>The terrain's stable id, e.g. <c>"test-slope"</c> (item id in the level menu and snapshot value).</summary>
     public static string Name(TestTerrain terrain) => terrain switch
     {
         TestTerrain.Flat => "flat",
@@ -57,21 +61,14 @@ public static class TestTerrains
         _ => throw new ArgumentOutOfRangeException(nameof(terrain), terrain, null),
     };
 
-    /// <summary>Finds the terrain called <paramref name="name"/> (see <see cref="Name"/>).</summary>
-    public static bool TryParse(string? name, out TestTerrain terrain)
+    /// <summary>Translation key of the terrain's name in the level menu.</summary>
+    public static string NameKey(TestTerrain terrain) => terrain switch
     {
-        foreach (var candidate in Enum.GetValues<TestTerrain>())
-        {
-            if (string.Equals(Name(candidate), name, StringComparison.Ordinal))
-            {
-                terrain = candidate;
-                return true;
-            }
-        }
-
-        terrain = TestTerrain.Flat;
-        return false;
-    }
+        TestTerrain.Flat => TextKeys.LevelFlat,
+        TestTerrain.TestSlope => TextKeys.LevelTestSlope,
+        TestTerrain.TestPit => TextKeys.LevelTestPit,
+        _ => throw new ArgumentOutOfRangeException(nameof(terrain), terrain, null),
+    };
 
     /// <summary>Height of <see cref="TestTerrain.TestSlope"/> at (<paramref name="x"/>, <paramref name="z"/>).</summary>
     public static float Slope(float x, float z) => SlopeGrade * Math.Clamp(x - SlopeStart, 0f, SlopeEnd - SlopeStart);
