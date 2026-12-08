@@ -73,17 +73,20 @@ public abstract class BrowserTest
         }
     }
 
-    /// <summary>Opens the app and waits until the .NET runtime has started and shows the main menu.</summary>
-    protected async Task OpenMainMenuAsync()
+    /// <summary>
+    /// Opens the app at <paramref name="path"/> (e.g. <c>"./?arg=--terrain=test-slope"</c>) and waits until the .NET
+    /// runtime has started and shows the main menu.
+    /// </summary>
+    protected async Task OpenMainMenuAsync(string path = "./")
     {
-        await Page.GotoAsync("./");
+        await Page.GotoAsync(path);
         await Page.Locator("body[data-ready='true']").WaitForAsync(new LocatorWaitForOptions { Timeout = 60_000 });
     }
 
-    /// <summary>Opens the app and starts free play from the main menu, so the simulation is running.</summary>
-    protected async Task OpenGameAsync()
+    /// <summary>Opens the app at <paramref name="path"/> and starts free play from the main menu, so the simulation is running.</summary>
+    protected async Task OpenGameAsync(string path = "./")
     {
-        await OpenMainMenuAsync();
+        await OpenMainMenuAsync(path);
         await Page.GetByTestId("item-main-menu-free-play").ClickAsync();
         await WaitForStateAsync(s => s.GameState == "Playing");
     }
@@ -176,12 +179,14 @@ public sealed record EngineState(
     ExcavatorState? Excavator,
     string? CameraMode,
     string Version,
-    IReadOnlyList<EventState> RecentEvents)
+    IReadOnlyList<EventState> RecentEvents,
+    double? SoilVolume,
+    int ChunksRebuiltLastFrame)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
-        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} " +
+        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} soil={SoilVolume} chunksRebuilt={ChunksRebuiltLastFrame} " +
         $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}]";
 }
 
@@ -195,7 +200,9 @@ public sealed record ExcavatorState(
     PointState ToolTip,
     int SpawnCount,
     float Speed,
-    PointState Velocity);
+    PointState Velocity,
+    float Pitch,
+    float Roll);
 
 /// <summary>Mirror of Bagger.Core.Simulation.EventRecord: a delivered game event.</summary>
 public sealed record EventState(long Tick, string Type);
