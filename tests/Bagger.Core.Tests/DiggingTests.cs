@@ -152,6 +152,23 @@ public sealed class DiggingTests
         Assert.IsTrue(cutting.IsCutting);
     }
 
+    /// <summary>An excavator whose bucket curled a few ticks through flat soil: partly filled, not full.</summary>
+    internal static Excavator PartlyFilled()
+    {
+        var excavator = new Excavator(ExcavatorDefinitionTests.Default(), GameScene.SpawnPose) { Joints = new(0, 20 * Degrees, -115 * Degrees, -30 * Degrees) };
+        var soil = new HeightfieldSoil();
+        excavator.Dig(soil, Dt);
+        for (var i = 0; i < 6; i++)
+        {
+            excavator.Update(Curl, Dt, Area);
+            excavator.Dig(soil, Dt);
+        }
+
+        Assert.IsTrue(excavator.IsHoldingSoil);
+        Assert.IsLessThan(BuiltInParts.Bucket.Capacity, excavator.FillVolume);
+        return excavator;
+    }
+
     // Lowers the boom and curls the bucket into the flat soil of `scene` (a full bucket after 90 ticks of curling).
     private static void Fill(GameScene scene, int curlTicks = 90)
     {
