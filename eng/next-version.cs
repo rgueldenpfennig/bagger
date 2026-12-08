@@ -8,8 +8,18 @@
 //   dotnet run eng/next-version.cs                          prints previous-tag=…, version=…, commits=…
 //                                                           (key=value lines, ready for $GITHUB_OUTPUT)
 //   dotnet run eng/next-version.cs -- --notes <file> [--repo-url https://github.com/<owner>/<repo>]
+//                                     [--pull-requests <map file>]
 //                                                           also writes the release notes (Markdown)
 //   dotnet run eng/next-version.cs -- --self-test           checks the calculation against fixture commits
+//
+// Release notes link each entry to the pull request that brought the commit into main, taken from
+//   1. the map file (--pull-requests): one `<full commit sha><TAB><PR number>` line per commit, which CI
+//      fills from the GitHub API (GET /repos/{owner}/{repo}/commits/{sha}/pulls); the only way to find the
+//      PR of a rebase-merged commit. The script itself never goes online. Blank lines are skipped;
+//      malformed lines are ignored with a warning on stderr. Without the file, this source is skipped;
+//   2. a "Merge pull request #N" commit that brought the commit in (if merge commits are used);
+//   3. otherwise the entry has no PR link.
+// A trailing `(#N)` in the subject names the issue and is shown as the issue reference, next to the PR.
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -28,12 +38,33 @@ string? Option(string name)
 
 var notesPath = Option("--notes");
 var repoUrl = Option("--repo-url");
+var mapPath = Option("--pull-requests");
+
+IReadOnlyDictionary<string, int>? pullRequestMap = null;
+if (mapPath is not null)
+{
+    var warnings = new List<string>();
+    if (File.Exists(mapPath))
+    {
+        (pullRequestMap, warnings) = PullRequestMap.Parse(File.ReadAllText(mapPath));
+    }
+    else
+    {
+        warnings.Add($"pull-request map {mapPath} not found; entries are linked without it.");
+    }
+
+    foreach (var warning in warnings)
+    {
+        // A GitHub Actions workflow command shows the warning in the run's annotations.
+        Console.Error.WriteLine(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" ? $"::warning::{warning}" : $"warning: {warning}");
+    }
+}
 
 var head = Git.Run("rev-parse", "HEAD").Trim();
 var previous = Release.LatestTag(Git.Run("tag", "--merged", "HEAD", "--list", "v*").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 var range = previous is null ? "HEAD" : $"{previous.Value.Tag}..HEAD";
 var commits = GitCommit.ParseLog(Git.Run("log", "--format=%H%x1f%P%x1f%s%x1f%b%x1e", range));
-var plan = Release.Plan(previous?.Version, commits, head);
+var plan = Release.Plan(previous?.Version, commits, head, pullRequestMap);
 
 Console.WriteLine($"previous-tag={previous?.Tag}");
 Console.WriteLine($"version={plan.Version}");
@@ -125,8 +156,50 @@ internal sealed record CommitMessage(string? Type, string? Scope, bool Breaking,
     public Bump Bump => Breaking ? Bump.Major : Type == "feat" ? Bump.Minor : Bump.Patch;
 }
 
-/// <summary>A non-merge commit of a release with the pull request that brought it in, if known.</summary>
-internal sealed record Change(GitCommit Commit, CommitMessage Message, int? PullRequest);
+/// <summary>
+/// A non-merge commit of a release with the pull request that brought it in, if known. The issue is the
+/// subject's trailing <c>(#N)</c>.
+/// </summary>
+internal sealed record Change(GitCommit Commit, CommitMessage Message, int? PullRequest)
+{
+    public int? Issue => Message.Reference;
+}
+
+/// <summary>Reads the map file of <c>sha&lt;TAB&gt;number</c> lines the CI writes from the GitHub API.</summary>
+internal static class PullRequestMap
+{
+    private static readonly Regex Line = new(@"^(?<sha>[0-9A-Fa-f]{7,64})\t(?<number>\d+)$");
+
+    /// <summary>The PR number per commit sha; blank lines are skipped, malformed ones yield a warning.</summary>
+    public static (Dictionary<string, int> Map, List<string> Warnings) Parse(string text)
+    {
+        var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var warnings = new List<string>();
+        var lines = text.Split('\n');
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var line = lines[index].Trim(' ', '\r');
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            var match = Line.Match(line);
+            if (!match.Success
+                || !int.TryParse(match.Groups["number"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                || number == 0)
+            {
+                warnings.Add($"pull-request map line {index + 1} ignored (expected <sha><TAB><number>): {line}");
+            }
+            else if (!map.TryAdd(match.Groups["sha"].Value, number))
+            {
+                warnings.Add($"pull-request map line {index + 1} ignored (commit listed twice): {line}");
+            }
+        }
+
+        return (map, warnings);
+    }
+}
 
 internal sealed record ReleasePlan(SemVersion Version, IReadOnlyList<Change> Changes);
 
@@ -151,19 +224,21 @@ internal static class Release
     /// <summary>
     /// The version after <paramref name="previous"/> (null: no release yet) for the commits since it (all of
     /// <c>previous..head</c>, newest first as <c>git log</c> lists them, merge commits included). The changes are
-    /// the non-merge commits, oldest first.
+    /// the non-merge commits, oldest first. A change's pull request comes from <paramref name="pullRequestMap"/>
+    /// (the GitHub API's answer, if any), else from the merge commit that brought it in.
     /// </summary>
-    public static ReleasePlan Plan(SemVersion? previous, IReadOnlyList<GitCommit> commits, string head)
+    public static ReleasePlan Plan(SemVersion? previous, IReadOnlyList<GitCommit> commits, string head, IReadOnlyDictionary<string, int>? pullRequestMap = null)
     {
-        var pullRequests = PullRequests(commits, head);
+        var merged = PullRequests(commits, head);
         var changes = commits
             .Where(commit => !commit.IsMerge)
             .Reverse()
-            .Select(commit =>
-            {
-                var message = CommitMessage.Parse(commit.Subject, commit.Body);
-                return new Change(commit, message, pullRequests.TryGetValue(commit.Sha, out var number) ? number : message.Reference);
-            })
+            .Select(commit => new Change(
+                commit,
+                CommitMessage.Parse(commit.Subject, commit.Body),
+                pullRequestMap is not null && pullRequestMap.TryGetValue(commit.Sha, out var mapped) ? mapped
+                : merged.TryGetValue(commit.Sha, out var number) ? number
+                : null))
             .ToList();
 
         var bump = changes.Count == 0 ? Bump.None : changes.Max(change => change.Message.Bump);
@@ -172,7 +247,7 @@ internal static class Release
     }
 
     // Each "Merge pull request #N" on head's first-parent chain brought in the commits reachable from its
-    // second parent but not from its first. Rebase merges leave no merge commit; their (#N) is used instead.
+    // second parent but not from its first. Rebase merges leave no merge commit; only the map knows their PR.
     private static Dictionary<string, int> PullRequests(IReadOnlyList<GitCommit> commits, string head)
     {
         var bySha = commits.ToDictionary(commit => commit.Sha);
@@ -219,7 +294,7 @@ internal static class ReleaseNotes
 {
     /// <summary>
     /// Features (<c>feat</c>), fixes (<c>fix</c>, <c>perf</c>) and a collapsed list of other changes (the other
-    /// types and non-conventional subjects), each entry linked to its pull request.
+    /// types and non-conventional subjects), each entry linked to its pull request and issue, as far as known.
     /// </summary>
     public static string Render(IReadOnlyList<Change> changes, string? repoUrl)
     {
@@ -269,16 +344,33 @@ internal static class ReleaseNotes
             }
 
             notes.Append(message.Description);
-            if (change.PullRequest is { } number)
+            var references = References(change, repoUrl?.TrimEnd('/'));
+            if (references.Count > 0)
             {
-                // /issues/N also opens a pull request, so a (#N) that names an issue links correctly too.
-                notes.Append(repoUrl is null
-                    ? $" (#{number})"
-                    : $" ([#{number}]({repoUrl.TrimEnd('/')}/issues/{number}))");
+                notes.Append(" (").AppendJoin(", ", references).Append(')');
             }
 
             notes.Append('\n');
         }
+    }
+
+    // The PR, then the issue unless it is the same number (an issue and a PR never share a number).
+    private static List<string> References(Change change, string? repoUrl)
+    {
+        string Link(int number, string path) => repoUrl is null ? $"#{number}" : $"[#{number}]({repoUrl}/{path}/{number})";
+
+        var references = new List<string>();
+        if (change.PullRequest is { } pullRequest)
+        {
+            references.Add(Link(pullRequest, "pull"));
+        }
+
+        if (change.Issue is { } issue && issue != change.PullRequest)
+        {
+            references.Add($"issue {Link(issue, "issues")}");
+        }
+
+        return references;
     }
 }
 
@@ -322,7 +414,11 @@ internal static class SelfTest
         NonConventional_BumpsPatch();
         Header_ParsesTypeScopeAndBang();
         MergeCommits_AreIgnored();
-        PullRequest_FromMergeCommitOrSubject();
+        PullRequest_FromMergeCommitWithoutMap();
+        PullRequest_MapWinsOverMergeCommitAndSubject();
+        PullRequest_RebaseMergedCommitsLinkedFromMap();
+        Notes_ShowPullRequestAndIssue();
+        Map_ParsesLinesAndWarnsAboutMalformedOnes();
         LatestTag_PicksHighestVersionTag();
         Notes_GroupFeaturesFixesAndOtherChanges();
         Log_ParsesGitFormat();
@@ -403,28 +499,96 @@ internal static class SelfTest
         Expect("merge ignored in changes", "a,b", string.Join(',', plan.Changes.Select(change => change.Commit.Sha)));
     }
 
-    private static void PullRequest_FromMergeCommitOrSubject()
+    // main: a ← m1 (PR #7: b, c) ← d (rebase-merged, "(#9)") ← m2 (PR #8: e, which references issue #3;
+    // the branch also merged main back in, which must not re-attribute b and c).
+    private static readonly GitCommit[] MixedHistory =
+    [
+        Commit("m2", "Merge pull request #8 from owner/e", "d", "x"),
+        Commit("x", "Merge branch 'main' into e", "e", "d"),
+        Commit("e", "feat: e (#3)", "a"),
+        Commit("d", "fix: d (#9)", "m1"),
+        Commit("m1", "Merge pull request #7 from owner/bc", "a", "c"),
+        Commit("c", "fix: c", "b"),
+        Commit("b", "fix: b", "a"),
+        Commit("a", "chore: a"),
+    ];
+
+    private static void PullRequest_FromMergeCommitWithoutMap()
     {
-        // main: a ← m1 (PR #7: b, c) ← d (rebase-merged, "(#9)") ← m2 (PR #8: e, which references issue #3;
-        // the branch also merged main back in, which must not re-attribute b and c).
+        // Without a map only merge commits name PRs; a subject's (#N) is the issue, never the PR.
+        var plan = Release.Plan(new(0, 1, 0), MixedHistory, "m2");
+        Expect("pull requests without map", "a:-,b:7,c:7,d:-,e:8", PullRequests(plan));
+        Expect("issues without map", "a:-,b:-,c:-,d:9,e:3", Issues(plan));
+    }
+
+    private static void PullRequest_MapWinsOverMergeCommitAndSubject()
+    {
+        var plan = Release.Plan(new(0, 1, 0), MixedHistory, "m2", new Dictionary<string, int> { ["b"] = 17, ["d"] = 21, ["x"] = 99 });
+        Expect("map wins", "a:-,b:17,c:7,d:21,e:8", PullRequests(plan));
+        Expect("issues with map", "a:-,b:-,c:-,d:9,e:3", Issues(plan));
+    }
+
+    private static void PullRequest_RebaseMergedCommitsLinkedFromMap()
+    {
+        // Rebase merges leave a straight history with neither merge commits nor (#N) to go by.
         var plan = Release.Plan(
             new(0, 1, 0),
-            [
-                Commit("m2", "Merge pull request #8 from owner/e", "d", "x"),
-                Commit("x", "Merge branch 'main' into e", "e", "d"),
-                Commit("e", "feat: e (#3)", "a"),
-                Commit("d", "fix: d (#9)", "m1"),
-                Commit("m1", "Merge pull request #7 from owner/bc", "a", "c"),
-                Commit("c", "fix: c", "b"),
-                Commit("b", "fix: b", "a"),
-                Commit("a", "chore: a"),
-            ],
-            "m2");
-        Expect(
-            "pull requests",
-            "a:-,b:7,c:7,d:9,e:8",
-            string.Join(',', plan.Changes.OrderBy(change => change.Commit.Sha, StringComparer.Ordinal).Select(change => $"{change.Commit.Sha}:{change.PullRequest?.ToString(CultureInfo.InvariantCulture) ?? "-"}")));
+            [Commit("c", "docs: c", "b"), Commit("b", "feat(core): b", "a"), Commit("a", "fix: a")],
+            "c",
+            new Dictionary<string, int> { ["a"] = 19, ["b"] = 19 });
+        Expect("rebase merged", "a:19,b:19,c:-", PullRequests(plan));
     }
+
+    private static void Notes_ShowPullRequestAndIssue()
+    {
+        var plan = Release.Plan(
+            null,
+            [
+                Commit("d", "fix: only the issue (#14)", "c"),
+                Commit("c", "fix: same number (#20)", "b"),
+                Commit("b", "fix: only the pr", "a"),
+                Commit("a", "fix(core): both (#14)"),
+            ],
+            "d",
+            new Dictionary<string, int> { ["a"] = 19, ["b"] = 19, ["c"] = 20 });
+        Expect(
+            "pr and issue",
+            """
+            ## Fixes
+
+            - **core:** both ([#19](https://github.com/o/r/pull/19), issue [#14](https://github.com/o/r/issues/14))
+            - only the pr ([#19](https://github.com/o/r/pull/19))
+            - same number ([#20](https://github.com/o/r/pull/20))
+            - only the issue (issue [#14](https://github.com/o/r/issues/14))
+
+            """.ReplaceLineEndings("\n") + "\n",
+            ReleaseNotes.Render(plan.Changes, "https://github.com/o/r"));
+        Expect(
+            "pr and issue without repo url",
+            "## Fixes\n\n- **core:** both (#19, issue #14)\n- only the pr (#19)\n- same number (#20)\n- only the issue (issue #14)\n\n",
+            ReleaseNotes.Render(plan.Changes, null));
+    }
+
+    private static void Map_ParsesLinesAndWarnsAboutMalformedOnes()
+    {
+        var (map, warnings) = PullRequestMap.Parse(
+            "d258edd0aa\t19\r\n\nABCDEF1\t7\nnot a sha\t3\nabcdef12 4\nabcdef12\t\nabcdef12\t0\nabcdef12\t99999999999\nd258edd0aa\t20\n");
+        Expect("map entries", "ABCDEF1:7,d258edd0aa:19", string.Join(',', map.OrderBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase).Select(entry => $"{entry.Key}:{entry.Value}")));
+        Expect("map sha ignores case", "7", map.TryGetValue("abcdef1", out var number) ? number.ToString(CultureInfo.InvariantCulture) : null);
+        Expect("map warning lines", "4,5,6,7,8,9", string.Join(',', warnings.Select(warning => warning.Split(' ')[3])));
+        Expect("map warning names the line", "pull-request map line 4 ignored (expected <sha><TAB><number>): not a sha\t3", warnings[0]);
+        Expect("map duplicate", "pull-request map line 9 ignored (commit listed twice): d258edd0aa\t20", warnings[^1]);
+        Expect("empty map", "0,0", $"{PullRequestMap.Parse(string.Empty).Map.Count},{PullRequestMap.Parse("\n \n").Warnings.Count}");
+    }
+
+    private static string PullRequests(ReleasePlan plan) => References(plan, change => change.PullRequest);
+
+    private static string Issues(ReleasePlan plan) => References(plan, change => change.Issue);
+
+    private static string References(ReleasePlan plan, Func<Change, int?> reference) =>
+        string.Join(',', plan.Changes
+            .OrderBy(change => change.Commit.Sha, StringComparer.Ordinal)
+            .Select(change => $"{change.Commit.Sha}:{reference(change)?.ToString(CultureInfo.InvariantCulture) ?? "-"}"));
 
     private static void LatestTag_PicksHighestVersionTag()
     {
@@ -450,24 +614,24 @@ internal static class SelfTest
             """
             ## Features
 
-            - **BREAKING:** **core:** show the version ([#2](https://github.com/o/r/issues/2))
+            - **BREAKING:** **core:** show the version (issue [#2](https://github.com/o/r/issues/2))
 
             ## Fixes
 
             - keep the menu visible
-            - **render:** batch draws ([#4](https://github.com/o/r/issues/4))
+            - **render:** batch draws (issue [#4](https://github.com/o/r/issues/4))
 
             <details>
             <summary>Other changes</summary>
 
             - Tweak things
-            - **agents:** describe releases ([#5](https://github.com/o/r/issues/5))
+            - **agents:** describe releases ([#5](https://github.com/o/r/pull/5))
 
             </details>
 
             """.ReplaceLineEndings("\n"),
             ReleaseNotes.Render(plan.Changes, "https://github.com/o/r/"));
-        Expect("notes without repo url", "## Fixes\n\n- x (#3)\n\n", ReleaseNotes.Render(Release.Plan(null, [Commit("a", "fix: x (#3)")], "a").Changes, null));
+        Expect("notes without repo url", "## Fixes\n\n- x (issue #3)\n\n", ReleaseNotes.Render(Release.Plan(null, [Commit("a", "fix: x (#3)")], "a").Changes, null));
         Expect("empty notes", "No changes.\n", ReleaseNotes.Render([], null));
         foreach (var type in new[] { "refactor", "test", "docs", "ci", "build", "chore", "style" })
         {
