@@ -12,10 +12,13 @@ description: >
 
 ## Boot sequence (`src/Bagger.Web/wwwroot/main.js`)
 
-1. `webgl.attach(canvas)` creates the WebGL2 context (its result is passed to `GameHost.Start`).
+1. `webgl.attach(canvas)` creates the WebGL2 context (its result is passed to `GameHost.Start`);
+   `audio.attach()` waits for the first user gesture, which creates and resumes the `AudioContext`
+   (browsers allow that only inside a click, tap or key press).
 2. `dotnet.create()` loads the runtime; `setModuleImports('bagger/webgl', webgl)`,
-   `setModuleImports('bagger/ui', ui)` and `setModuleImports('bagger/storage', storage)` register the
-   JS modules that C# `[JSImport]`s refer to by module name.
+   `setModuleImports('bagger/ui', ui)`, `setModuleImports('bagger/storage', storage)` and
+   `setModuleImports('bagger/audio', audio)` register the JS modules that C# `[JSImport]`s refer to by
+   module name.
 3. `getAssemblyExports(mainAssemblyName)` returns the `[JSExport]`s, e.g.
    `exports.Bagger.Web.GameHost.OnFrame(ts)` (namespace path + class + method).
 4. `runMain()` runs `Program.cs`, then `GameHost.Start(navigator.languages, webGl2Supported)` loads the
@@ -23,7 +26,8 @@ description: >
    (one `ui.setPage` and one `ui.render` call); without WebGL2 it only shows a translated status;
    `requestAnimationFrame` drives `OnFrame`. Keys, focus loss and clicks on screen items go to
    `OnKey`, `OnFocusLost` and `OnUiActivate`. `GameHost` pushes the screen model to `ui.render` only
-   when `UiPresenter` reports a change.
+   when `UiPresenter` reports a change. audio.js reports state changes (unlocked, tab hidden or shown,
+   failure) to `OnAudioStateChanged`, so C# reads the audio state without a call per frame.
 5. `document.body.dataset.ready = 'true'` signals to tests that the game runs.
 
 ## Calling JS from C# ([JSImport])
@@ -72,6 +76,10 @@ See `WebGlGraphicsDevice` and `webgl.js`.
 - Every interop call has fixed overhead. **Batch**: build a per-frame command/vertex/instance buffer
   in C# (a `Span<float>` over a pooled array) and pass it in **one** call; JS copies it into a
   typed array or GL buffer.
+- **A per-frame call can return what JS measured** instead of adding a second call: `audio.js`'s
+  `submit` starts the frame's voices (`AudioBatch`, float bits) and returns the output level as a
+  `double` (see `WebAudioDevice`). State that changes rarely (e.g. the audio state) is pushed from JS
+  to a `[JSExport]` when it changes, rather than polled every frame.
 - Don't allocate per frame in hot paths (no LINQ, no closures; reuse buffers).
 - Prefer numeric handles (int ids) for GPU resources over passing `JSObject`s every frame.
 - Measure before optimizing (`performance.now()` in JS, `Stopwatch` in C#). Consider AOT

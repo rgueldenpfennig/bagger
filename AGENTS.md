@@ -35,6 +35,7 @@ Planning metadata on GitHub:
 | Language / runtime | C# (latest), .NET 11 (`global.json` pins SDK 11.0.100, `latestFeature`)   |
 | Browser host       | `Microsoft.NET.Sdk.WebAssembly` (standalone WASM app, `wasm-tools` workload) |
 | Rendering          | WebGL2 via thin JS module (`wwwroot/webgl.js`) behind `IGraphicsDevice`   |
+| Sound              | Web Audio via thin JS module (`wwwroot/audio.js`) behind `IAudioDevice`; clips synthesized in Core |
 | Unit tests         | MSTest (`MSTest.Sdk`, Microsoft.Testing.Platform)                         |
 | Browser tests      | Microsoft.Playwright (.NET) + MSTest, headless Chromium                   |
 | Coverage           | Microsoft.Testing.Extensions.CodeCoverage + `eng/check-coverage.cs` gate  |
@@ -53,6 +54,10 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          IInputBindings (the active device's bindings as players see them; KeyboardBindings + KeyLabels)
   Graphics/              IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh, Camera, GlProjection,
                          SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
+  Audio/                 IAudioDevice (sound abstraction; states Locked/Running/Suspended/Unavailable), SoundSynth
+                         (deterministic clips from oscillators, noise and an envelope), SoundClip, AudioBatch
+                         (per-frame voices), SoundPlayer (drops sounds unless running, one submit per frame),
+                         MenuSounds (tick, click and back click on NavigationCommands)
   Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests; FrameRateCounter (F3 readout);
                          BuildVersion (the version players see)
   Localization/          Translations (embedded tables Translations/<lang>.json) + TextKeys, NumberFormatter,
@@ -86,7 +91,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   GameSceneSystems.cs    The scene's world systems: player input, machine, camera
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
                          ui.js is the generic screen renderer and the corner garage button,
-                         hud.js shows the HUD and key help, storage.js wraps localStorage)
+                         hud.js shows the HUD and key help, storage.js wraps localStorage, audio.js plays clips
+                         with Web Audio)
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`): coverage
@@ -106,7 +112,9 @@ site/                    The website (Astro, English and German) with the latest
    No wall-clock time, `DateTime.Now`, or unseeded randomness inside the simulation; pass seeds in.
    Rendering may interpolate with `alpha`.
 4. **Rendering goes through `IGraphicsDevice`.** Extend the interface (and its WebGL2 implementation
-   and the unit-test fake) instead of calling JS from game code.
+   and the unit-test fake) instead of calling JS from game code. **Sound goes through `IAudioDevice`**
+   the same way (Web Audio implementation, unit-test fake): Core synthesizes the clips (`SoundSynth`)
+   and decides what plays; audio is output only and never feeds back into the simulation.
 5. **Interop is a hot path.** Minimize JS↔.NET calls per frame; batch data (spans/arrays) rather than
    calling once per object. See the `wasm-interop` skill.
 6. **Trimming-safe code.** The app is published trimmed. Avoid reflection-based serialization; use
