@@ -1,0 +1,123 @@
+name: Website
+
+# Builds the website in site/ with the latest released game at /play/ and deploys it to GitHub Pages:
+# https://rgueldenpfennig.github.io/bagger/. Runs after every release (called by ci.yml), on pushes to main
+# that change the site, and by hand. See "Website" in AGENTS.md.
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["site/**"]
+
+permissions:
+  contents: read
+
+# Deploys never overlap or cancel each other; a newer queued deploy replaces an older queued one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      game-files: ${{ steps.release.outputs.game-files }}
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: site/.nvmrc
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Check
+        run: npm run check
+
+      # Fetches the latest GitHub Release and unpacks its game build unmodified into public/play/.
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run build
+
+      - name: Read the released version
+        id: release
+        run: |
+          echo "version=$(jq -r .version src/data/release.json)" >> "$GITHUB_OUTPUT"
+          # The game's files, for measuring what a player downloads from Pages after the deploy.
+          echo "game-files=$(cd dist/play && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+          echo "### Website with game version $(jq -r .version src/data/release.json)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+      # Fails the run unless the home page and the game answer 200 and the home page shows the released
+      # version. Retries for a few minutes while the Pages CDN picks up the new deployment.
+      - name: Smoke check
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          site="${SITE_URL%/}/"
+          for attempt in $(seq 1 20); do
+            home=$(curl -s -o "$RUNNER_TEMP/home.html" -w '%{http_code}' "${site}?smoke=$GITHUB_RUN_ID-$attempt")
+            play=$(curl -s -o /dev/null -w '%{http_code}' "${site}play/?smoke=$GITHUB_RUN_ID-$attempt")
+            if [[ "$home" == 200 && "$play" == 200 ]] && grep -q "data-version=\"$VERSION\"" "$RUNNER_TEMP/home.html"; then
+              echo "The site at $site shows version $VERSION, and the game answers."
+              exit 0
+            fi
+            echo "Attempt $attempt: home $home, play $play; waiting for version $VERSION…"
+            sleep 15
+          done
+          echo "::error::$site did not serve version $VERSION (home $home, play $play)."
+          exit 1
+
+      # Pages compresses some files on the fly (it cannot serve the release's .br/.gz copies), so this is
+      # what a player actually downloads. Reported in the run summary only; it never fails the deploy.
+      - name: Measure the game's transfer size
+        continue-on-error: true
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+          GAME_FILES: ${{ needs.build.outputs.game-files }}
+        run: |
+          play="${SITE_URL%/}/play/"
+          total=0
+          raw=0
+          for file in $GAME_FILES; do
+            sent=$(curl -s -o "$RUNNER_TEMP/file" -H 'Accept-Encoding: br, gzip' -w '%{size_download}' "$play$file")
+            total=$((total + sent))
+            raw=$((raw + $(curl -s --compressed -o - "$play$file" | wc -c)))
+          done
+          echo "### Game transfer size on Pages: $((total / 1024)) KiB ($((raw / 1024)) KiB uncompressed)" >> "$GITHUB_STEP_SUMMARY"
