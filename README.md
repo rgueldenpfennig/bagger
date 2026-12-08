@@ -70,6 +70,7 @@ the version. The version is calculated from the
 [Conventional Commits](https://www.conventionalcommits.org) since the last release, and **every commit
 counts**, not just the pull request title: one `feat` gives a new minor version, anything else a patch,
 and a breaking change (`feat!:`, `BREAKING CHANGE:`) a minor version before 1.0 and a major one after.
+The notes link each change to its pull request.
 Builds that are not releases show `<next>-dev+<commit>` (`0.0.0-dev+<commit>` locally). Details:
 [AGENTS.md](AGENTS.md#releases).
 
