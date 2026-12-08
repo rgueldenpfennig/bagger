@@ -1,0 +1,128 @@
+namespace Bagger.E2E;
+
+[TestClass]
+public sealed class AudioTests : BrowserTest
+{
+    // A spot of the page outside every menu item and button: a click there only counts as a user gesture.
+    private async Task ClickEmptySpotAsync() => await Page.Mouse.ClickAsync(8, 8);
+
+    private async Task UnlockAsync()
+    {
+        await OpenMainMenuAsync();
+        await ClickEmptySpotAsync();
+        await WaitForStateAsync(s => s.Audio.State == "Running");
+    }
+
+    // The level lasts only as long as a sound (a few frames), so the page samples it every frame, starting before
+    // the key press; the returned task resolves with the highest level seen. window.levelTrace keeps every sample
+    // (time:one-shots:level) for the failure message.
+    private async Task<Func<Task<double>>> StartLevelProbeAsync(int frames)
+    {
+        await Page.EvaluateAsync("""
+            frames => {
+              window.levelProbe = new Promise(resolve => {
+                let max = 0;
+                window.levelTrace = [];
+                const sample = (left) => {
+                  const audio = window.bagger.getState().audio;
+                  window.levelTrace.push(`${performance.now().toFixed(0)}:${audio.oneShotsPlayed}:${audio.outputLevel.toFixed(4)}`);
+                  max = Math.max(max, audio.outputLevel);
+                  if (left === 0 || max > 0) {
+                    resolve(max);
+                  } else {
+                    requestAnimationFrame(() => sample(left - 1));
+                  }
+                };
+                sample(frames);
+              });
+            }
+            """, frames);
+        return () => Page.EvaluateAsync<double>("() => window.levelProbe");
+    }
+
+    private async Task SetVisibilityAsync(string visibility) => await Page.EvaluateAsync("""
+        visibility => {
+          Object.defineProperty(document, 'visibilityState', { value: visibility, configurable: true });
+          document.dispatchEvent(new Event('visibilitychange'));
+        }
+        """, visibility);
+
+    [TestMethod]
+    public async Task AfterLoad_AudioIsLockedAndSilent()
+    {
+        await OpenMainMenuAsync();
+
+        var state = await WaitForStateAsync(s => s.Frame > 5);
+
+        Assert.AreEqual(new AudioStateSnapshot("Locked", 0, 0), state.Audio);
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task Click_UnlocksAudio()
+    {
+        await OpenMainMenuAsync();
+
+        await ClickEmptySpotAsync();
+
+        var state = await WaitForStateAsync(s => s.Audio.State == "Running");
+        Assert.AreEqual("MainMenu", state.GameState, "The click only unlocks audio.");
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    // Alone, because the measured level depends on frame timing: the analyser sees the last ~0.18 s of output, and
+    // with eight busy pages frames can be half a second apart, so a 35 ms tick falls between two frames.
+    [TestMethod]
+    [DoNotParallelize]
+    public async Task ArrowDown_InMainMenu_PlaysTheTick()
+    {
+        await UnlockAsync();
+        var before = await GetStateAsync();
+        var maxLevel = await StartLevelProbeAsync(frames: 60);
+
+        await Page.Keyboard.PressAsync("ArrowDown");
+
+        await WaitForStateAsync(s => s.Audio.OneShotsPlayed == before.Audio.OneShotsPlayed + 1);
+        Assert.IsGreaterThan(0, await maxLevel(), "The tick should reach the master output. " + await Page.EvaluateAsync<string>("() => window.levelTrace.join(' ')"));
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task FirstKeyPress_UnlocksAudioAndStillNavigates()
+    {
+        await OpenMainMenuAsync();
+
+        await Page.Keyboard.PressAsync("ArrowDown");
+
+        var state = await WaitForStateAsync(s => s.Audio.State == "Running");
+        Assert.AreEqual("settings", state.FocusedItem);
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task HiddenTab_SuspendsAudio_AndVisibleResumesIt()
+    {
+        await UnlockAsync();
+
+        await SetVisibilityAsync("hidden");
+        await WaitForStateAsync(s => s.Audio.State == "Suspended");
+        await SetVisibilityAsync("visible");
+
+        await WaitForStateAsync(s => s.Audio.State == "Running");
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task WithoutWebAudio_GameRunsSilently()
+    {
+        await Page.AddInitScriptAsync("delete window.AudioContext; delete window.webkitAudioContext;");
+        await OpenMainMenuAsync();
+
+        await ClickEmptySpotAsync();
+        await Page.Keyboard.PressAsync("ArrowDown");
+
+        var state = await WaitForStateAsync(s => s.FocusedItem == "settings");
+        Assert.AreEqual(new AudioStateSnapshot("Unavailable", 0, 0), state.Audio);
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+}
