@@ -49,9 +49,13 @@ Planning metadata on GitHub:
 ```
 src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or Web APIs.
   Timing/                FixedTimestep, GameTime
-  Input/                 InputBuffer, InputState (keys = KeyboardEvent.code strings); KeyMap (actions → keys,
-                         plain data) and ControlInput (per-step analog axes in [−1, 1]); game code reads actions only;
-                         IInputBindings (the active device's bindings as players see them; KeyboardBindings + KeyLabels)
+  Input/                 Device-neutral action layer: ActionFrame (per-step analog axes in [−1, 1] plus held/pressed
+                         actions; sources merged, the larger absolute value wins) and ControlInput (the machine's axes);
+                         game code reads actions only. Keyboard: InputBuffer, InputState (keys = KeyboardEvent.code
+                         strings), KeyMap (actions → keys, plain data). Gamepad (standard mapping): GamepadState,
+                         GamepadMap (actions → inputs, plain data, ISO layout), GamepadResponse (radial dead zone,
+                         triggers). IInputBindings (the active device's bindings as players see them;
+                         KeyboardBindings + KeyLabels, GamepadBindings + GamepadLabels)
   Graphics/              IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh, Camera, GlProjection,
                          SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
   Audio/                 IAudioDevice (sound abstraction; states Locked/Running/Suspended/Unavailable), SoundSynth
@@ -76,7 +80,9 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          (formatted values, compared to push only changes), HudPresenter (throttles gauges), KeyHelp
                          (help table generated from IInputBindings), HudTexts + HudJson (labels and table for hud.js)
   Ui/                    Screen system: ScreenStack, Screen + items (button, option group, text, note),
-                         NavigationCommand, ScreenFeedback (what a key, click or hover did), ScreenKeyMap, ScreenViewModel (+ ScreenJson), UiPresenter (change detection)
+                         NavigationCommand, ScreenFeedback (what a key, click or hover did), ScreenKeyMap,
+                         GamepadNavigation (D-pad/stick with repeat delay, A, B), ScreenViewModel (+ ScreenJson),
+                         UiPresenter (change detection)
   Excavators/            Modular excavator: components as data (records with mount points and joints),
                          ExcavatorDefinition (validated assembly), BuiltInParts, PartsCatalog,
                          ExcavatorKinematics (forward kinematics), Excavator (pose, joints, motion, tool change,
@@ -96,7 +102,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
                          ui.js is the generic screen renderer (mouse hover focuses items) and the corner garage
                          button, hud.js shows the HUD and key help, storage.js wraps localStorage, audio.js plays
-                         clips with Web Audio)
+                         clips with Web Audio, gamepad.js polls navigator.getGamepads() once per frame)
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`): coverage

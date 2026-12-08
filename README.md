@@ -12,30 +12,38 @@ An arcade 3D excavator simulation for the browser, written in C# and compiled to
 > (English/German, metric/imperial units) and garage (`M` or the corner button) to respawn the
 > excavator with another configuration. The pause screen's **Levels** menu switches between flat
 > ground, a test slope and a test pit. `F3` shows or hides the frame rate. A HUD shows the tool,
-> ground speed and camera view, and a key table in the lower right corner lists all controls
-> (`H` shows or hides it). The excavator can be driven and operated on 64 m × 64 m of soil, and
-> it tilts with the ground under its tracks or wheels (see Controls below). It digs: curling the
-> bucket into the soil fills it, a bucket tilted past horizontal dumps its soil as a pile, and
-> pit walls and piles slump to about 35°.
+> ground speed and camera view, and a key table in the lower right corner lists all controls of the
+> active input device (`H` shows or hides it). The excavator can be driven and operated on 64 m × 64 m
+> of soil, and it tilts with the ground under its tracks or wheels (see Controls below). It digs:
+> curling the bucket into the soil fills it, a bucket tilted past horizontal dumps its soil as a pile,
+> and pit walls and piles slump to about 35°. Keyboard and gamepad work side by side; the gamepad uses
+> the two-joystick layout of real excavators.
 > Gameplay is defined and delivered issue by issue.
 
 ## Controls
 
-All functions work at the same time; the right-hand cluster works like a joystick.
+All functions work at the same time; the right-hand cluster works like a joystick. A gamepad with
+the browser's standard mapping (most USB and Bluetooth pads) follows the **ISO operator pattern** of
+real excavators (ISO 10968): the left stick swings and moves the stick, the right stick moves the boom
+and the tool. Its sticks and triggers are analog. Whichever device was used last is active, and the
+key table shows its controls.
 
-| Action                        | Keys                                       |
-|-------------------------------|--------------------------------------------|
-| Drive forward / backward      | `W` / `S`                                  |
-| Turn left / right             | `A` / `D`                                  |
-| Swing house left / right      | `Q` / `E`                                  |
-| Boom raise / lower            | `I` / `K` (also `↑` / `↓`)                 |
-| Stick in / out                | `J` / `L` (also `←` / `→`)                 |
-| Tool curl / dump              | `U` / `O`                                  |
-| Change tool                   | `T` (only while the arm is still and the bucket empty) |
-| Camera: chase / cab           | `C`                                        |
-| Garage                        | `M`                                        |
-| Pause / back                  | `Escape`, `P`                              |
-| Show / hide the key table     | `H`                                        |
+| Action                        | Keys                                       | Gamepad                         |
+|-------------------------------|--------------------------------------------|---------------------------------|
+| Drive forward / backward      | `W` / `S`                                  | `RT` / `LT` (analog)            |
+| Turn left / right             | `A` / `D`                                  | `LB` / `RB`                     |
+| Swing house left / right      | `Q` / `E`                                  | Left stick ← / →                |
+| Boom raise / lower            | `I` / `K` (also `↑` / `↓`)                 | Right stick ↓ / ↑               |
+| Stick in / out                | `J` / `L` (also `←` / `→`)                 | Left stick ↓ / ↑                |
+| Tool curl / dump              | `U` / `O`                                  | Right stick ← / →               |
+| Change tool                   | `T` (only while the arm is still and the bucket empty) | `Y`                 |
+| Camera: chase / cab           | `C`                                        | `X`                             |
+| Garage                        | `M`                                        | Back / View                     |
+| Pause / back                  | `Escape`, `P`                              | Start / Menu; `B` goes back     |
+| Show / hide the key table     | `H`                                        | –                               |
+
+In menus, the D-pad or the left stick moves the focus (held, it repeats), `A` confirms and `B` goes
+back.
 
 ## Quick start
 
