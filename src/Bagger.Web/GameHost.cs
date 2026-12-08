@@ -99,8 +99,8 @@ public static partial class GameHost
     [JSExport]
     public static string GetStateJson() => EngineSnapshotJson.Serialize(Shell.Snapshot());
 
-    // At most one interop call each, and only when the page texts, the top screen's model or the
-    // frame-rate text changed.
+    // At most one interop call each, and only when the page texts, the top screen's model, the
+    // frame-rate text, the HUD's texts or the HUD's values changed.
     private static void PushUi()
     {
         if (Shell.TryTakePageUpdate(out var page))
@@ -116,6 +116,16 @@ public static partial class GameHost
         if (Shell.TryTakeFrameRateUpdate(out var frameRate))
         {
             UiInterop.SetFrameRate(frameRate);
+        }
+
+        if (Shell.TryTakeHudTextsUpdate(out var hudTexts))
+        {
+            HudInterop.SetTexts(hudTexts);
+        }
+
+        if (Shell.TryTakeHudUpdate(out var hud))
+        {
+            HudInterop.Update(hud.Visible, hud.KeyHelpVisible, hud.Tool, hud.Fill, hud.Speed, hud.Camera);
         }
     }
 }
