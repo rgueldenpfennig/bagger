@@ -3,6 +3,9 @@
 An arcade 3D excavator simulation for the browser, written in C# and compiled to WebAssembly with
 .NET 11 (no Blazor). Rendering uses WebGL2.
 
+**Play it now:** https://rgueldenpfennig.github.io/bagger/ (the website, with the latest release at
+[`/play/`](https://rgueldenpfennig.github.io/bagger/play/)).
+
 > **Status:** engine foundation (game loop, input, test harness), a lit, flat-shaded 3D scene
 > rendered with WebGL2 showing a modular excavator (tracked or wheeled, bucket or ditch bucket)
 > on a ground plane, and a main menu, pause screen (`Escape` or `P` pauses), settings screen
@@ -87,4 +90,5 @@ Where the game is heading: [docs/game-design.md](docs/game-design.md).
 | `tests/Bagger.E2E`       | Playwright browser tests against the published app          |
 | `eng/`                   | Build/CI helper scripts (coverage gate, next version)       |
 | `docs/`                  | Game design concept (vision, gameplay loop, roadmap)        |
+| `site/`                  | The website (Astro) on GitHub Pages, see [AGENTS.md](AGENTS.md#website) |
 | `.claude/skills/`        | Agent skills for this project                               |

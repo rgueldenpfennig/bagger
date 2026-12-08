@@ -16,6 +16,10 @@ description: >
   `bin/<Configuration>/net11.0/app/wwwroot`.
 - `E2EEnvironment` (`[AssemblyInitialize]`) serves that folder with an in-process Kestrel server on a
   random port (`StaticAppServer`) and launches one headless Chromium.
+- When the website is built (`site/dist`, or `BAGGER_E2E_SITE_PATH`), the same server also serves it
+  at `/bagger/` with the published game at `/bagger/play/`, as GitHub Pages does. Website tests derive
+  from `WebsiteTest` (`WebsiteTests.cs`); they are inconclusive locally without a built site and fail
+  in CI (`CI=true`). Build it with `npm ci && npm run build` in `site/`.
 - Each test class derives from `BrowserTest`: a fresh browser context and page per test; console
   errors, uncaught exceptions and HTTP ≥ 400 responses are collected in `PageErrors`; a screenshot is
   attached to the test results on failure.

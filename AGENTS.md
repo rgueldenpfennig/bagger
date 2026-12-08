@@ -38,7 +38,8 @@ Planning metadata on GitHub:
 | Coverage           | Microsoft.Testing.Extensions.CodeCoverage + `eng/check-coverage.cs` gate  |
 | CI and releases    | GitHub Actions (`.github/workflows/ci.yml`), `eng/next-version.cs`        |
 | Test report        | `dorny/test-reporter` (TRX → passed/failed/skipped in the CI run summary) |
-| Packages           | Central package management (`Directory.Packages.props`)                   |
+| Website            | Astro (static, `site/`) on GitHub Pages (`.github/workflows/pages.yml`)   |
+| Packages           | Central package management (`Directory.Packages.props`); npm only in `site/` |
 
 ## Repository layout
 
@@ -79,6 +80,7 @@ tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.We
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`): coverage
                          gate (check-coverage.cs), release version and notes (next-version.cs)
 docs/game-design.md      Game vision, gameplay loop and planned systems (direction, not requirements)
+site/                    The website (Astro, English and German) with the latest release at /play/ (see "Website")
 .claude/skills/          Project-specific agent skills (see "Skills" below)
 ```
 
@@ -145,6 +147,15 @@ dotnet test --project tests/Bagger.Core.Tests --coverage --coverage-output-forma
 dotnet run eng/check-coverage.cs -- TestResults/unit/coverage.cobertura.xml
 ```
 
+Website (from `site/`; Node LTS as pinned in `site/.nvmrc`):
+
+```bash
+npm ci           # install the exact locked dependencies
+npm run dev      # dev server at http://localhost:4321/bagger/ (fetches the game once if missing)
+npm run build    # fetch the latest release into public/play/, then build the static site into dist/
+npm run check    # astro check: types and templates (CI runs it)
+```
+
 Browser tests need Chromium. Locally/CI: `pwsh tests/Bagger.E2E/bin/Debug/net11.0/playwright.ps1 install chromium`.
 Where Playwright's download is blocked but a Chromium exists (e.g. Claude Code cloud containers),
 set `BAGGER_E2E_CHROMIUM_PATH` (cloud: `/opt/pw-browsers/chromium`).
@@ -170,7 +181,8 @@ set `BAGGER_E2E_CHROMIUM_PATH` (cloud: `/opt/pw-browsers/chromium`).
   right-handed, Y-up, 1 unit = 1 meter (see the `webgl-rendering` skill).
 - Tests: `Method_Scenario_Expectation` names, Arrange/Act/Assert, one behavior per test, no sleeps in
   E2E tests (poll state with `WaitForStateAsync`).
-- JavaScript: ES modules, no frameworks, no bundler, no npm dependencies unless an issue asks.
+- JavaScript: ES modules, no frameworks, no bundler, no npm dependencies unless an issue asks. npm is
+  allowed **only** in `site/` (the website, #31); the game itself never depends on npm.
 - New NuGet packages: add the version to `Directory.Packages.props`; justify the dependency in the PR.
 
 ## Workflow (issue → branch → PR)
@@ -234,6 +246,37 @@ merge**, so `main` has no merge commits and every commit of a PR reaches it.
   pull requests.
 - **Dry run:** *Run workflow* with `dry-run` on any branch builds and tests with the release version
   and uploads the `release` artifact (zip + notes, also shown in the run summary) without tagging.
+
+## Website
+
+The public website is the Astro project in `site/`, deployed to GitHub Pages at
+https://rgueldenpfennig.github.io/bagger/ (English) and `/bagger/de/` (German). It shows what the game
+is, a screenshot, the current version with its release date and notes, how to play and what players
+need, and links **Play now** to `/bagger/play/`.
+
+- **The game is never rebuilt for the site.** `npm run build` runs `site/scripts/fetch-game.mjs`, which
+  downloads the latest GitHub Release asset `bagger-web-vX.Y.Z.zip`, unpacks it unmodified into
+  `site/public/play/` and writes `site/src/data/release.json` (version, date, notes URL). Both are
+  generated and ignored by Git.
+- **Only Astro core**, plus `@astrojs/check` and `typescript` for `astro check`; no UI framework or
+  integration without a reason in the PR. All texts live in `site/src/i18n/ui.ts`, in both languages
+  (a missing German text fails `astro check`).
+- **Privacy:** no cookies, analytics or third-party requests (fonts, CDNs, embeds). Everything is
+  self-hosted; a browser test proves that every request stays on the same origin.
+- **Shared origin and storage:** all of the account's `github.io` project sites share the origin
+  `https://rgueldenpfennig.github.io`, and with it `localStorage`. Every key the game stores must keep
+  the `bagger.` prefix (today `bagger.settings`), so it cannot collide with another project site.
+- **Pages limits:** no custom headers (so no COOP/COEP and no multi-threaded WebAssembly) and no
+  precompressed `.br`/`.gz` files (the release zip leaves them out; Pages compresses on the fly).
+- **Deployment** (`.github/workflows/pages.yml`, concurrency group `pages`, never cancelled): after
+  every release (called by `ci.yml`), on pushes to `main` that change `site/**`, and by hand. After
+  deploying, a smoke check requires `/bagger/` and `/bagger/play/` to answer 200 and the home page to
+  show the released version; the run summary reports the game's transfer size on Pages. One-time
+  setup (done): Settings → Pages → Source: **GitHub Actions**.
+- **CI on every run** installs, checks and builds the site, and the browser tests in
+  `tests/Bagger.E2E` (`Website*Tests`) serve it at `/bagger/` with the current game build at
+  `/bagger/play/`. Locally they are skipped (inconclusive) until the site is built; with `CI=true` a
+  missing site fails them. `BAGGER_E2E_SITE_PATH` points them at another build.
 
 ## Skills
 
