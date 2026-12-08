@@ -70,7 +70,12 @@ Rules:
   `Viewport` in a test class to test other languages or screen sizes. Assert visible texts in the
   language the test sets; each context starts with empty `localStorage`, so saved settings never leak
   between tests.
-- Tests run in parallel (method level); never share mutable state between tests.
+- Sound (`audio` in the snapshot): audio is `Locked` until the first user gesture; click an empty
+  spot (`Page.Mouse.ClickAsync(8, 8)`) and wait for `Running` before expecting sounds. Short sounds
+  show in `outputLevel` only for a few frames, so sample it in the page every frame
+  (`AudioTests.StartLevelProbeAsync`). Headless Chromium renders audio (muted) for real.
+- Tests run in parallel (method level); never share mutable state between tests. A test that depends
+  on frame timing (e.g. the output level) gets `[DoNotParallelize]`, so it runs alone after the rest.
 - Keep each test focused on one user-visible behavior; logic details belong in unit tests.
 
 ## Running
