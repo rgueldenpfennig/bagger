@@ -3,7 +3,8 @@ name: issue-to-pr
 description: >
   End-to-end workflow for implementing a GitHub issue in the bagger repo and delivering it as a pull
   request for review. USE FOR: "work on issue #N", "implement #N", "pick up the next issue", picking a
-  branch name, the pre-PR checklist, writing the PR description, responding to review comments.
+  branch name, opening the draft PR, the pre-review checklist, writing the PR description, marking it
+  ready for review, responding to review comments.
   DO NOT USE FOR: drafting new issues (use write-issue).
 ---
 
@@ -41,7 +42,20 @@ gh api repos/{owner}/{repo}/issues/<N>/dependencies/blocked_by \
 - Name: `issue-<N>-<short-kebab-slug>`, created from an up-to-date `main`.
 - If the environment assigns a branch (e.g. `claude/...` in Claude Code cloud sessions), use it.
 
-## 3. Implement test-first
+## 3. Open a draft PR after the first commit
+
+Make a first small commit early (for example the first unit tests of step 4), then push the branch
+and open a **draft** PR right away, so the issue shows as
+*In progress* on the maintainer's project board (its *Pull request linked to issue* workflow reacts to
+a PR that closes the issue; agents cannot edit the board directly).
+
+- Title in Conventional Commits format with the issue number, e.g. `feat(render): add orbit camera (#7)`.
+- Body: the PR template with at least `Closes #<N>` and a one-line summary; fill in the rest in step 6.
+- REST (where `gh pr` is unavailable):
+  `gh api repos/{owner}/{repo}/pulls -f title=... -f head=<branch> -f base=main -F draft=true -F body=@body.md`.
+- Keep committing and pushing to the branch; CI runs on the draft as well.
+
+## 4. Implement test-first
 
 1. Write/extend unit tests in `tests/Bagger.Core.Tests` for new logic; watch them fail.
 2. Implement in `src/Bagger.Core`; make the tests pass.
@@ -53,7 +67,7 @@ gh api repos/{owner}/{repo}/issues/<N>/dependencies/blocked_by \
    why; footer `Refs #<N>`. Typical sequence for a feature: `feat(core): …`, `feat(web): …`,
    `test(e2e): …`, `docs(agents): …`.
 
-## 4. Pre-PR checklist (run all, fix all)
+## 5. Pre-review checklist (run all, fix all)
 
 ```bash
 dotnet build                                  # zero warnings (warnings are errors)
@@ -67,18 +81,18 @@ dotnet test --project tests/Bagger.E2E
 
 Also update any docs the change affects (`AGENTS.md`, `README.md`, skills).
 
-## 5. Open the PR
+## 6. Mark the PR ready for review
 
-- Base `main`, title in Conventional Commits format with the issue number, e.g.
-  `feat(render): add orbit camera (#7)`. PRs are merged with **rebase and merge**, so **every
-  commit** on the branch reaches `main` and counts for the release version (see "Releases" in
-  `AGENTS.md`); the title follows the same rules in case of a squash merge.
-- Fill every section of `.github/pull_request_template.md`; include `Closes #<N>`.
-- If `gh pr` is unavailable, use the REST API:
-  `gh api repos/{owner}/{repo}/pulls -f title=... -f head=<branch> -f base=main -F body=@body.md`.
+- PRs are merged with **rebase and merge**, so **every commit** on the branch reaches `main` and
+  counts for the release version (see "Releases" in `AGENTS.md`); the title follows the same rules
+  in case of a squash merge.
+- Fill every section of `.github/pull_request_template.md` in the PR body (keep `Closes #<N>`):
+  `gh api -X PATCH repos/{owner}/{repo}/pulls/<PR> -F body=@body.md`.
+- Mark it ready: `gh pr ready <PR>`. Marking ready needs GraphQL; where only REST works, follow the
+  environment's own instructions for it (Claude Code cloud sessions document an endpoint).
 - Report the PR link to the user. Do not merge, do not approve.
 
-## 6. Review feedback
+## 7. Review feedback
 
 - Address each comment with a new commit; reply briefly with what changed.
 - Do not force-push once review has started. Do not resolve threads you did not address.

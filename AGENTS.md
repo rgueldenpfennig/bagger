@@ -23,8 +23,10 @@ Planning metadata on GitHub:
 - **Dependencies** use GitHub's native *blocked by* relationship between issues (shown in the issue
   sidebar). They are the source of truth for ordering; issue bodies may mention them in prose too.
 - **Milestones** group issues into phases (`Phase 1: Drivable excavator`, `Phase 2: Digging`, …).
-- The maintainer's GitHub Project board tracks status. Agents cannot edit it; it updates
-  automatically when PRs with `Closes #<N>` are merged.
+- The maintainer's GitHub Project board tracks status. Agents cannot edit it; it follows the PRs:
+  an issue moves to **In progress** as soon as a PR with `Closes #<N>` exists (the project workflow
+  *Pull request linked to issue*), which is why agents open a draft PR right after their first commit,
+  and to **Done** when that PR is merged.
 
 ## Tech stack
 
@@ -185,7 +187,8 @@ set `BAGGER_E2E_CHROMIUM_PATH` (cloud: `/opt/pw-browsers/chromium`).
 - [ ] `dotnet build` has zero warnings (warnings are errors) and `dotnet test` passes.
 - [ ] `dotnet format --verify-no-changes` passes.
 - [ ] Docs updated when behavior, commands or architecture change (this file, README, skills).
-- [ ] PR opened with the template filled in and `Closes #<issue>`.
+- [ ] PR (opened as a draft at the start, see Workflow) has the template filled in, `Closes #<issue>`,
+  and is marked ready for review.
 
 ## Coding conventions
 
@@ -223,9 +226,12 @@ set `BAGGER_E2E_CHROMIUM_PATH` (cloud: `/opt/pw-browsers/chromium`).
    PRs are merged with **rebase and merge** (merge commits would work too), so every commit lands on
    `main` and **every commit's type counts for the release version** (see Releases), not only the PR
    title. Choose each type honestly: a `feat` commit makes the next release a minor one.
-5. Run the full Definition of Done locally before pushing.
-6. Open a PR to `main` using `.github/pull_request_template.md`. Never merge yourself; the maintainer
-   reviews and merges. Address review comments with new commits (no force-push after review starts).
+5. **Open a draft PR right after the first commit**: push the branch and open a draft PR to `main`
+   whose title follows the rules above and whose body contains `Closes #<N>`. This moves the issue to
+   *In progress* on the project board and shows the work early. Keep pushing to it.
+6. Run the full Definition of Done locally, fill in `.github/pull_request_template.md` in the PR body
+   and mark the PR **ready for review**. The maintainer reviews only PRs that are ready; never merge
+   yourself. Address review comments with new commits (no force-push after review starts).
 
 ## Releases
 
