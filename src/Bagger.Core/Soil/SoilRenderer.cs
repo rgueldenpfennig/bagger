@@ -40,6 +40,25 @@ public sealed class SoilRenderer
     public int PendingChunks => _pending.Count;
 
     /// <summary>
+    /// Deletes every chunk mesh from the device it was uploaded to (e.g. when the scene switches to other soil). The
+    /// next <see cref="AddInstances"/> uploads them again.
+    /// </summary>
+    public void Release()
+    {
+        if (_owner is not null)
+        {
+            foreach (var handle in _handles.Values)
+            {
+                _owner.DeleteMesh(handle);
+            }
+        }
+
+        _handles.Clear();
+        _pending.Clear();
+        _owner = null;
+    }
+
+    /// <summary>
     /// Rebuilds what changed (see <see cref="SoilRenderer"/>), then appends one instance per chunk, placed with the
     /// identity matrix (chunk meshes are in world coordinates).
     /// </summary>

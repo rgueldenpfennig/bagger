@@ -229,6 +229,51 @@ public sealed class GameSceneTests
     }
 
     [TestMethod]
+    public void NewScene_LoadsTheFlatLevelUnlessGivenItsOwnSoil()
+    {
+        Assert.AreEqual(TestTerrain.Flat, new GameScene().Level);
+        Assert.IsNull(new GameScene(soil: new HeightfieldSoil()).Level);
+    }
+
+    [TestMethod]
+    public void LoadLevel_ReplacesTheSoilAndRespawnsTheSameConfigurationAtTheSpawnPoint()
+    {
+        var scene = new GameScene();
+        scene.TryRespawn(new ExcavatorSelection("wheeled", "ditch-bucket"), out _);
+        scene.Excavator.Pose = new VehiclePose(new Vector3(5, 0, 5), 1);
+        var oldSoil = scene.Soil;
+        var oldId = scene.MachineId;
+
+        scene.LoadLevel(TestTerrain.TestPit);
+
+        Assert.AreEqual(TestTerrain.TestPit, scene.Level);
+        Assert.AreNotSame(oldSoil, scene.Soil);
+        Assert.AreEqual(-TestTerrains.PitDepth, scene.Soil.SurfaceHeight(TestTerrains.PitCenter.X, TestTerrains.PitCenter.Y));
+        Assert.AreEqual(new ExcavatorSelection("wheeled", "ditch-bucket"), scene.Selection);
+        Assert.AreEqual(GameScene.SpawnPose, scene.Excavator.Pose);
+        Assert.AreEqual(3, scene.SpawnCount);
+        Assert.IsFalse(scene.World.Contains(oldId));
+        Assert.AreEqual(new ExcavatorCamera(scene.Excavator).Camera, scene.Camera);
+    }
+
+    [TestMethod]
+    public void LoadLevel_DeletesTheOldChunkMeshesAndDrawsTheNewSoil()
+    {
+        var graphics = new FakeGraphicsDevice();
+        var scene = new GameScene();
+        scene.Render(graphics, alpha: 0);
+        var oldChunks = graphics.Draws[0].Meshes[..SoilChunks];
+
+        scene.LoadLevel(TestTerrain.TestSlope);
+        scene.Render(graphics, alpha: 0);
+
+        CollectionAssert.AreEquivalent(oldChunks, graphics.DeletedMeshes);
+        Assert.AreEqual(SoilChunks, scene.ChunksRebuiltLastFrame);
+        Assert.AreEqual(SoilChunks + 12, graphics.Meshes.Count, "New chunks; the excavator meshes are reused.");
+        Assert.HasCount(SoilChunks + ExcavatorInstances, graphics.Draws[1].Meshes);
+    }
+
+    [TestMethod]
     public void NewScene_OnRaisedGround_SpawnsOnTheSurface()
     {
         var scene = new GameScene(soil: new HeightfieldSoil(surface: static (_, _) => 1.5f));

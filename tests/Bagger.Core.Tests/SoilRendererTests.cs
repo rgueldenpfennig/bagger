@@ -116,6 +116,36 @@ public sealed class SoilRendererTests
     }
 
     [TestMethod]
+    public void Release_DeletesTheChunkMeshesAndUploadsThemAgainNextFrame()
+    {
+        var (soil, renderer, graphics, batch) = Create(maxChunksPerFrame: 1);
+        renderer.AddInstances(graphics, batch);
+        Dig(soil, 0, 0);
+        renderer.AddInstances(graphics, batch);
+
+        renderer.Release();
+
+        CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, graphics.DeletedMeshes);
+        Assert.IsEmpty(graphics.Meshes);
+        Assert.AreEqual(0, renderer.PendingChunks);
+        renderer.AddInstances(graphics, batch);
+        Assert.AreEqual(4, graphics.Meshes.Count, "Uploaded again under new handles.");
+        Assert.AreEqual(4, renderer.ChunksRebuiltLastFrame);
+    }
+
+    [TestMethod]
+    public void Release_BeforeTheFirstFrame_DoesNothing()
+    {
+        var (_, renderer, graphics, batch) = Create();
+
+        renderer.Release();
+        renderer.AddInstances(graphics, batch);
+
+        Assert.IsEmpty(graphics.DeletedMeshes);
+        Assert.AreEqual(4, graphics.Meshes.Count);
+    }
+
+    [TestMethod]
     public void Constructor_RejectsMissingPartsAndNoChunksPerFrame()
     {
         var soil = new HeightfieldSoil(Small);

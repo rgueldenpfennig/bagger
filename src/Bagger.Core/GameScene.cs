@@ -27,18 +27,19 @@ public sealed class GameScene : IGame
 
     private readonly InstanceBatch _batch = new(32);
     private readonly ExcavatorRenderer _renderer = new();
-    private readonly SoilRenderer _soilRenderer;
+    private SoilRenderer _soilRenderer;
     private readonly PlayerInputSystem _input;
 
     /// <summary>Creates the scene with the catalog's default configuration spawned.</summary>
     /// <param name="catalog">Parts to choose from; defaults to <see cref="PartsCatalog.Default"/>.</param>
     /// <param name="keyMap">Which keys control the excavator; defaults to <see cref="KeyMap.Default"/>.</param>
-    /// <param name="soil">The ground; defaults to flat <see cref="HeightfieldSoil"/> (see <see cref="TestTerrains"/>).</param>
+    /// <param name="soil">The ground; defaults to the <see cref="TestTerrain.Flat"/> level (see <see cref="LoadLevel"/>).</param>
     /// <param name="mesher">Meshes <paramref name="soil"/>; may be left out for a <see cref="HeightfieldSoil"/>.</param>
     public GameScene(PartsCatalog? catalog = null, KeyMap? keyMap = null, ISoilVolume? soil = null, ISoilMesher? mesher = null)
     {
         Catalog = catalog ?? PartsCatalog.Default;
         KeyMap = keyMap ?? KeyMap.Default;
+        Level = soil is null ? TestTerrain.Flat : null;
         Soil = soil ?? TestTerrains.Create(TestTerrain.Flat);
         mesher ??= Soil is HeightfieldSoil heightfield
             ? new HeightfieldMesher(heightfield)
@@ -68,7 +69,10 @@ public sealed class GameScene : IGame
     public KeyMap KeyMap { get; }
 
     /// <summary>The ground: soil the excavator stands on and (later) digs.</summary>
-    public ISoilVolume Soil { get; }
+    public ISoilVolume Soil { get; private set; }
+
+    /// <summary>The loaded level, or null when the scene was given its own soil.</summary>
+    public TestTerrain? Level { get; private set; }
 
     /// <summary>Soil chunk meshes built in the last rendered frame (all of them in the first frame).</summary>
     public int ChunksRebuiltLastFrame => _soilRenderer.ChunksRebuiltLastFrame;
@@ -120,6 +124,22 @@ public sealed class GameScene : IGame
         Excavator = Spawn(definition);
         CameraRig.Snap(Excavator);
         return true;
+    }
+
+    /// <summary>
+    /// Replaces the soil with a fresh one of <paramref name="level"/> and respawns the excavator in its current
+    /// configuration at the spawn point (see <see cref="TryRespawn"/>). The old soil's meshes are deleted.
+    /// </summary>
+    public void LoadLevel(TestTerrain level)
+    {
+        var soil = TestTerrains.Create(level);
+        _soilRenderer.Release();
+        _soilRenderer = new SoilRenderer(soil, new HeightfieldMesher(soil));
+        Soil = soil;
+        Level = level;
+        World.Despawn(MachineId);
+        Excavator = Spawn(Excavator.Definition);
+        CameraRig.Snap(Excavator);
     }
 
     /// <summary>

@@ -55,6 +55,9 @@ public sealed record EngineSnapshot(
     /// <summary>The game's version as the main menu shows it, e.g. <c>"0.2.0"</c> or <c>"0.3.0-dev+abc1234"</c>.</summary>
     public string Version { get; init; } = BuildVersion.Unknown;
 
+    /// <summary>The loaded level's id (e.g. <c>"test-slope"</c>), or null when the game has no level.</summary>
+    public string? Level { get; init; }
+
     /// <summary>The volume of all soil in m³, or null when the game has no soil.</summary>
     public double? SoilVolume { get; init; }
 
