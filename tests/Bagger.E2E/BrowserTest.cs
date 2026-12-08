@@ -191,13 +191,14 @@ public sealed record EngineState(
     IReadOnlyList<EventState> RecentEvents,
     string? Level,
     double? SoilVolume,
-    int ChunksRebuiltLastFrame)
+    int ChunksRebuiltLastFrame,
+    bool KeyHelpVisible)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
         $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} level={Level} soil={SoilVolume} chunksRebuilt={ChunksRebuiltLastFrame} " +
-        $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}]";
+        $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}] keyHelp={KeyHelpVisible}";
 }
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.ExcavatorSnapshot.</summary>
