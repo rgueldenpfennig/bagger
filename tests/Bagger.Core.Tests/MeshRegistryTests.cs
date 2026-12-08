@@ -93,7 +93,7 @@ public sealed class MeshRegistryTests
     [TestMethod]
     public void SceneLighting_NormalizesDirectionAndShadesLambert()
     {
-        var lighting = new SceneLighting(new Vector3(0, -2, 0), new Vector3(0.6f), new Vector3(0.4f));
+        var lighting = new SceneLighting(new Vector3(0, -2, 0), new Vector3(0.6f), new Vector3(0.4f), new Vector3(0.4f));
 
         Assert.AreEqual(-Vector3.UnitY, lighting.LightDirection);
         Assert.AreEqual(new Vector3(1f), lighting.Shade(Vector3.UnitY));
@@ -102,10 +102,43 @@ public sealed class MeshRegistryTests
     }
 
     [TestMethod]
+    public void SceneLighting_HemisphericAmbient_UpIsSkyDownIsGroundHorizontalIsMidpoint()
+    {
+        var sky = new Vector3(0.4f, 0.5f, 0.6f);
+        var ground = new Vector3(0.2f, 0.1f, 0f);
+        // The light shines straight up from below the ground, so it never reaches the normals tested here.
+        var lighting = new SceneLighting(Vector3.UnitY, Vector3.One, sky, ground);
+
+        Assert.AreEqual(sky, lighting.Shade(Vector3.UnitY));
+        Assert.AreEqual(sky, lighting.Ambient(Vector3.UnitY));
+        Assert.AreEqual(ground, lighting.Ambient(-Vector3.UnitY));
+        foreach (var horizontal in (Vector3[])[Vector3.UnitX, -Vector3.UnitZ, Vector3.Normalize(new Vector3(1, 0, 1))])
+        {
+            AssertClose(new Vector3(0.3f, 0.3f, 0.3f), lighting.Shade(horizontal), $"Horizontal {horizontal}");
+        }
+
+        // 60° above the horizon: n.y = 0.5 → three quarters of the way from ground to sky.
+        AssertClose(new Vector3(0.35f, 0.4f, 0.45f), lighting.Ambient(new Vector3(MathF.Sqrt(0.75f), 0.5f, 0)), "60° up");
+    }
+
+    [TestMethod]
+    public void SceneLighting_Shade_AddsTheSunToTheHemisphericAmbient()
+    {
+        var lighting = new SceneLighting(new Vector3(1, 0, 0), new Vector3(0.5f), new Vector3(0.4f), new Vector3(0.2f));
+
+        AssertClose(new Vector3(0.8f), lighting.Shade(-Vector3.UnitX), "Facing the sun: midpoint ambient + full light.");
+        AssertClose(new Vector3(0.3f), lighting.Shade(Vector3.UnitX), "Facing away: ambient only.");
+        AssertClose(new Vector3(0.2f), lighting.Shade(-Vector3.UnitY), "Facing down: ground only.");
+    }
+
+    private static void AssertClose(Vector3 expected, Vector3 actual, string message) =>
+        Assert.IsLessThan(1e-6f, Vector3.Distance(expected, actual), $"{message}: expected {expected}, got {actual}.");
+
+    [TestMethod]
     public void SceneLighting_RejectsZeroOrNonFiniteDirection()
     {
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SceneLighting(Vector3.Zero, Vector3.One, Vector3.Zero));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SceneLighting(new Vector3(float.NaN), Vector3.One, Vector3.Zero));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SceneLighting(new Vector3(float.PositiveInfinity, 0, 0), Vector3.One, Vector3.Zero));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SceneLighting(Vector3.Zero, Vector3.One, Vector3.Zero, Vector3.Zero));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SceneLighting(new Vector3(float.NaN), Vector3.One, Vector3.Zero, Vector3.Zero));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SceneLighting(new Vector3(float.PositiveInfinity, 0, 0), Vector3.One, Vector3.Zero, Vector3.Zero));
     }
 }

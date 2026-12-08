@@ -28,21 +28,25 @@ precision highp float;
 
 uniform vec3 u_lightDirection; // direction the light travels, normalized
 uniform vec3 u_lightColor;
-uniform vec3 u_ambientColor;
+uniform vec3 u_skyColor;    // hemispheric ambient from above
+uniform vec3 u_groundColor; // hemispheric ambient from below
 
-in vec3 v_normal;
+in vec3 v_normal; // world space; interpolated, so renormalize (smooth side walls vary across a face)
 in vec3 v_color;
 
 out vec4 o_color;
 
+// Matches SceneLighting.Shade in C#.
 void main() {
-  float diffuse = max(dot(normalize(v_normal), -u_lightDirection), 0.0);
-  o_color = vec4(v_color * (u_ambientColor + u_lightColor * diffuse), 1.0);
+  vec3 normal = normalize(v_normal);
+  vec3 ambient = mix(u_groundColor, u_skyColor, normal.y * 0.5 + 0.5);
+  float diffuse = max(dot(normal, -u_lightDirection), 0.0);
+  o_color = vec4(v_color * (ambient + u_lightColor * diffuse), 1.0);
 }`;
 
 const FLOATS_PER_VERTEX = 9; // position, normal, color
 const FLOATS_PER_INSTANCE = 16; // model matrix
-const FRAME_FLOATS = 25; // view-projection, light direction, light color, ambient
+const FRAME_FLOATS = 28; // view-projection, light direction, light color, sky, ground
 
 let gl = null;
 let program = null;
@@ -99,7 +103,8 @@ function initState() {
     model: gl.getUniformLocation(program, 'u_model'),
     lightDirection: gl.getUniformLocation(program, 'u_lightDirection'),
     lightColor: gl.getUniformLocation(program, 'u_lightColor'),
-    ambientColor: gl.getUniformLocation(program, 'u_ambientColor'),
+    skyColor: gl.getUniformLocation(program, 'u_skyColor'),
+    groundColor: gl.getUniformLocation(program, 'u_groundColor'),
   };
   resize();
 }
@@ -229,7 +234,8 @@ export function beginFrame(bits) {
   gl.uniformMatrix4fv(uniforms.viewProj, false, frameFloats, 0, 16);
   gl.uniform3fv(uniforms.lightDirection, frameFloats, 16, 3);
   gl.uniform3fv(uniforms.lightColor, frameFloats, 19, 3);
-  gl.uniform3fv(uniforms.ambientColor, frameFloats, 22, 3);
+  gl.uniform3fv(uniforms.skyColor, frameFloats, 22, 3);
+  gl.uniform3fv(uniforms.groundColor, frameFloats, 25, 3);
 }
 
 /** Draws all instances of the frame: one draw call each, switching VAOs only when the mesh changes. */
