@@ -134,4 +134,103 @@ public static class TextKeys
 
     /// <summary>Ditch-cleaning bucket.</summary>
     public const string PartDitchBucket = "part.tool.ditchBucket";
+
+    /// <summary>Accessible name of the HUD with the machine's values.</summary>
+    public const string HudLabel = "hud.label";
+
+    /// <summary>HUD label of the current tool.</summary>
+    public const string HudTool = "hud.tool";
+
+    /// <summary>HUD label of the tool's fill.</summary>
+    public const string HudFill = "hud.fill";
+
+    /// <summary>The tool's fill; placeholder <c>{percent}</c> (a whole number).</summary>
+    public const string HudFillValue = "hud.fillValue";
+
+    /// <summary>HUD label of the ground speed.</summary>
+    public const string HudSpeed = "hud.speed";
+
+    /// <summary>HUD label of the camera view.</summary>
+    public const string HudCamera = "hud.camera";
+
+    /// <summary>The chase camera view.</summary>
+    public const string CameraChase = "camera.chase";
+
+    /// <summary>The cab camera view.</summary>
+    public const string CameraCab = "camera.cab";
+
+    /// <summary>Title and accessible name of the key help panel.</summary>
+    public const string HelpTitle = "help.title";
+
+    /// <summary>Key help group: driving.</summary>
+    public const string HelpGroupDriving = "help.group.driving";
+
+    /// <summary>Key help group: house and arm.</summary>
+    public const string HelpGroupHouseArm = "help.group.houseArm";
+
+    /// <summary>Key help group: the tool.</summary>
+    public const string HelpGroupTool = "help.group.tool";
+
+    /// <summary>Key help group: view and menus.</summary>
+    public const string HelpGroupView = "help.group.view";
+
+    /// <summary>Key help row: drive forward and backward.</summary>
+    public const string HelpDrive = "help.action.drive";
+
+    /// <summary>Key help row: turn the undercarriage.</summary>
+    public const string HelpTurn = "help.action.turn";
+
+    /// <summary>Key help row: swing the house.</summary>
+    public const string HelpSwing = "help.action.swing";
+
+    /// <summary>Key help row: raise and lower the boom.</summary>
+    public const string HelpBoom = "help.action.boom";
+
+    /// <summary>Key help row: pull the stick in and push it out.</summary>
+    public const string HelpStick = "help.action.stick";
+
+    /// <summary>Key help row: curl and dump the tool.</summary>
+    public const string HelpToolCurlDump = "help.action.tool";
+
+    /// <summary>Key help row: cycle the tools.</summary>
+    public const string HelpChangeTool = "help.action.changeTool";
+
+    /// <summary>Key help row: switch the camera view.</summary>
+    public const string HelpCamera = "help.action.camera";
+
+    /// <summary>Key help row: show or hide this panel.</summary>
+    public const string HelpKeyHelp = "help.action.keyHelp";
+
+    /// <summary>Key help row: open or close the garage.</summary>
+    public const string HelpGarage = "help.action.garage";
+
+    /// <summary>Key help row: pause the game.</summary>
+    public const string HelpPause = "help.action.pause";
+
+    /// <summary>Name of the space bar.</summary>
+    public const string KeySpace = "key.space";
+
+    /// <summary>Name of the escape key.</summary>
+    public const string KeyEscape = "key.escape";
+
+    /// <summary>Name of the enter key.</summary>
+    public const string KeyEnter = "key.enter";
+
+    /// <summary>Name of the tab key.</summary>
+    public const string KeyTab = "key.tab";
+
+    /// <summary>Name of the backspace key.</summary>
+    public const string KeyBackspace = "key.backspace";
+
+    /// <summary>Name of the delete key.</summary>
+    public const string KeyDelete = "key.delete";
+
+    /// <summary>Name of a shift key.</summary>
+    public const string KeyShift = "key.shift";
+
+    /// <summary>Name of a control key.</summary>
+    public const string KeyControl = "key.control";
+
+    /// <summary>Name of an alt key.</summary>
+    public const string KeyAlt = "key.alt";
 }

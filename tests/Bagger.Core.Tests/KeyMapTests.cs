@@ -27,6 +27,7 @@ public sealed class KeyMapTests
     [DataRow(ControlAction.CameraMode, new[] { "KeyC" })]
     [DataRow(ControlAction.Garage, new[] { "KeyM" })]
     [DataRow(ControlAction.Pause, new[] { "Escape", "KeyP" })]
+    [DataRow(ControlAction.KeyHelp, new[] { "KeyH" })]
     public void Default_BindsTheDocumentedKeys(ControlAction action, string[] keys)
     {
         CollectionAssert.AreEqual(keys, KeyMap.Default.KeysFor(action).ToArray());
@@ -39,7 +40,6 @@ public sealed class KeyMapTests
 
         Assert.IsTrue(Enum.GetValues<ControlAction>().All(action => KeyMap.Default.KeysFor(action).Count > 0));
         Assert.HasCount(keys.Length, keys.Distinct());
-        CollectionAssert.DoesNotContain(keys, "KeyH", "Reserved for the help overlay (#7).");
         CollectionAssert.DoesNotContain(keys, "Space", "Reserved for tool functions (#8, #9).");
         CollectionAssert.DoesNotContain(keys, "KeyX", "Reserved for tool functions (#8, #9).");
     }

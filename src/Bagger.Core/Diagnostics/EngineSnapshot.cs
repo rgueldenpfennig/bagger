@@ -66,4 +66,7 @@ public sealed record EngineSnapshot(
 
     /// <summary>The last delivered game events (at most 32), oldest first; empty when the game has no world.</summary>
     public IReadOnlyList<EventRecord> RecentEvents { get; init; } = [];
+
+    /// <summary>Whether the key help panel is shown.</summary>
+    public bool KeyHelpVisible { get; init; }
 }

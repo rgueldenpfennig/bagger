@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Bagger.Core.Diagnostics;
 using Bagger.Core.Excavators;
 using Bagger.Core.Graphics;
+using Bagger.Core.Hud;
 using Bagger.Core.Input;
 using Bagger.Core.Localization;
 using Bagger.Core.Settings;
@@ -19,7 +20,8 @@ namespace Bagger.Core;
 /// open screen or to the game, and defines the main-menu, pause, settings and garage screens. All their texts
 /// come from the translation tables of the current <see cref="PlayerSettings"/>; when a setting changes,
 /// every open screen is rebuilt in the new language. Host-independent; the web host only forwards
-/// browser events here.
+/// browser events here. Next to the screens it presents two non-modal layers: the HUD with the machine's values
+/// and the key help panel generated from the active device's bindings; both are hidden while a modal screen is open.
 /// </summary>
 public sealed class GameShell
 {
@@ -83,11 +85,15 @@ public sealed class GameShell
     private readonly HashSet<string> _keysDown = new(StringComparer.Ordinal);
     private readonly UiPresenter _presenter;
     private readonly FrameRateCounter _frameRate = new();
+    private readonly HudPresenter _hud = new();
     private static readonly UnitSystem[] UnitSystemChoices = [UnitSystem.Metric, UnitSystem.Imperial];
 
     private readonly GameScene? _scene;
     private string _lastFrameRateText = string.Empty;
     private PageText? _lastPageText;
+    private double _lastFrameMs;
+    private bool _keyHelpOn = true;
+    private Localizer? _hudTextsLocale;
 
     // The garage's pending choice (catalog indices) and the errors of the last failed respawn; kept here so
     // the screen survives a rebuild in another language.
@@ -111,6 +117,7 @@ public sealed class GameShell
         Version = version ?? BuildVersion.Unknown;
         _scene = scene;
         KeyMap = keyMap ?? scene?.KeyMap ?? KeyMap.Default;
+        ActiveBindings = new KeyboardBindings(KeyMap);
         Loop = new GameLoop(game, graphics, timestep) { IsSimulating = false };
         _presenter = new UiPresenter(Screens);
         Settings = settings ?? new PlayerSettings(Translations.FallbackLanguage, UnitSystem.Metric);
@@ -137,8 +144,22 @@ public sealed class GameShell
     /// <summary>The game's version, shown in the main menu and the snapshot.</summary>
     public string Version { get; }
 
-    /// <summary>The keys of the menu actions (garage, pause).</summary>
+    /// <summary>The keys of the shell's actions (garage, pause, key help).</summary>
     public KeyMap KeyMap { get; }
+
+    /// <summary>The bindings of the active input device, which the key help panel lists (the keyboard for now).</summary>
+    public IInputBindings ActiveBindings { get; }
+
+    /// <summary>
+    /// Whether the key help panel is shown: it is toggled on (as on first load) with the <see cref="ControlAction.KeyHelp"/>
+    /// keys, the game is playing and no modal screen is open. Closing the screen brings it back in its toggled state.
+    /// </summary>
+    public bool KeyHelpVisible => _keyHelpOn && IsInPlay;
+
+    /// <summary>Whether the HUD is shown: there is a scene, the game is playing and no modal screen is open.</summary>
+    public bool HudVisible => _scene is not null && IsInPlay;
+
+    private bool IsInPlay => States.Current == GameState.Playing && !Screens.IsModalOpen;
 
     /// <summary>Whether the frame-rate readout is shown; toggled with <see cref="FrameRateKey"/>.</summary>
     public bool ShowFrameRate { get; private set; }
@@ -162,6 +183,7 @@ public sealed class GameShell
     /// </summary>
     public void OnFrame(double timestampMs)
     {
+        _lastFrameMs = timestampMs;
         _frameRate.AddFrame(timestampMs);
         Loop.OnFrame(timestampMs);
         if (!Loop.IsSimulating)
@@ -175,10 +197,10 @@ public sealed class GameShell
     /// readout in every state. While a modal screen is open, keys navigate it and never reach the game, so every
     /// vehicle action is ignored (the <see cref="ControlAction.Garage"/> keys also close the garage). While playing,
     /// the <see cref="ControlAction.Pause"/> keys pause, the <see cref="ControlAction.Garage"/> keys open the garage,
-    /// and other keys go to the game.
+    /// the <see cref="ControlAction.KeyHelp"/> keys show or hide the key help, and other keys go to the game.
     /// </summary>
     /// <returns>
-    /// True when the shell consumed the key (screen navigation, pause, frame-rate toggle), so the host should
+    /// True when the shell consumed the key (screen navigation, pause, frame-rate or key help toggle), so the host should
     /// suppress the browser's default action, e.g. clicking the focused button or moving the DOM focus.
     /// </returns>
     public bool OnKey(string code, bool isDown)
@@ -244,6 +266,16 @@ public sealed class GameShell
             if (!isRepeat)
             {
                 Pause();
+            }
+
+            return true;
+        }
+
+        if (States.Current == GameState.Playing && KeyMap.IsBound(ControlAction.KeyHelp, code))
+        {
+            if (!isRepeat)
+            {
+                _keyHelpOn = !_keyHelpOn;
             }
 
             return true;
@@ -325,6 +357,40 @@ public sealed class GameShell
     }
 
     /// <summary>
+    /// Returns what the HUD and the key help panel show when it changed since the last call (see
+    /// <see cref="HudPresenter"/>: speed changes at most every <see cref="HudPresenter.GaugeIntervalMs"/> of frame time).
+    /// </summary>
+    public bool TryTakeHudUpdate([NotNullWhen(true)] out HudModel? hud)
+    {
+        var current = !HudVisible ? HudModel.Hidden with { KeyHelpVisible = KeyHelpVisible }
+            : HudModel.Create(
+                Locale,
+                _scene!.Excavator.Definition.Tool.NameKey,
+                fill: null, // Tools carry no soil before digging (#6).
+                _scene.Excavator.Drive.Speed,
+                _scene.CameraMode,
+                KeyHelpVisible);
+        return _hud.TryTakeUpdate(current, _lastFrameMs, out hud);
+    }
+
+    /// <summary>
+    /// Returns the serialized <see cref="HudTexts"/> (HUD labels and key help panel) when the language changed since
+    /// the last call; the first call always returns them.
+    /// </summary>
+    public bool TryTakeHudTextsUpdate([NotNullWhen(true)] out string? json)
+    {
+        if (ReferenceEquals(_hudTextsLocale, Locale))
+        {
+            json = null;
+            return false;
+        }
+
+        _hudTextsLocale = Locale;
+        json = HudJson.Serialize(HudTexts.Create(Locale.Text, ActiveBindings));
+        return true;
+    }
+
+    /// <summary>
     /// Returns the page's language and canvas label when they changed since the last call (the first call
     /// always returns them), so the host can update the document outside the screens.
     /// </summary>
@@ -360,6 +426,7 @@ public sealed class GameShell
         Level = _scene?.Level is { } level ? TestTerrains.Name(level) : null,
         SoilVolume = _scene?.Soil.TotalVolume,
         ChunksRebuiltLastFrame = _scene?.ChunksRebuiltLastFrame ?? 0,
+        KeyHelpVisible = KeyHelpVisible,
     };
 
     /// <summary>A player-readable, translated description of why an excavator could not be assembled.</summary>

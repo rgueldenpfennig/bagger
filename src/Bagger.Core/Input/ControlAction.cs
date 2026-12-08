@@ -53,4 +53,7 @@ public enum ControlAction
 
     /// <summary>Pause the game (inside screens, <c>Escape</c> goes back).</summary>
     Pause,
+
+    /// <summary>Show or hide the key-binding help panel.</summary>
+    KeyHelp,
 }
