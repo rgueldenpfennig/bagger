@@ -58,6 +58,26 @@ public sealed class ToolShapeTests
     }
 
     [TestMethod]
+    public void Transform_MovesTheBoxRigidlyIntoTheTargetFrame()
+    {
+        // A tool-frame box (itself turned 30° about Z) carried by a frame turned 90° about Y and moved to (5, 1, -2).
+        var local = new OrientedBox(new Vector3(1, 0.5f, 0), new Vector3(0.6f, 0.2f, 0.4f), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 6));
+        var frame = Matrix4x4.CreateRotationY(MathF.PI / 2) * Matrix4x4.CreateTranslation(5, 1, -2);
+
+        var world = local.Transform(frame);
+
+        Assert.AreEqual(local.HalfExtents, world.HalfExtents);
+        var center = Vector3.Transform(local.Center, frame);
+        Assert.AreEqual(center.X, world.Center.X, Tolerance);
+        Assert.AreEqual(center.Y, world.Center.Y, Tolerance);
+        Assert.AreEqual(center.Z, world.Center.Z, Tolerance);
+        foreach (var point in new[] { new Vector3(1.5f, 0.6f, 0.3f), new Vector3(0.5f, 0.4f, -0.3f), new Vector3(1.7f, 0.5f, 0), new Vector3(1, 0.75f, 0) })
+        {
+            Assert.AreEqual(local.Contains(point), world.Contains(Vector3.Transform(point, frame)), $"{point}");
+        }
+    }
+
+    [TestMethod]
     public void VerticalCapsule_SpanIncludesTheRoundedEnds()
     {
         var capsule = new Capsule(new Vector3(0, 1, 0), new Vector3(0, 3, 0), 0.5f);

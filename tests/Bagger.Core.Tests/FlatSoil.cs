@@ -25,5 +25,9 @@ internal sealed class FlatSoil : ISoilVolume
 
     public double Deposit(Vector3 position, double volume) => _inner.Deposit(position, volume);
 
+    public bool IsSettled => _inner.IsSettled;
+
+    public int Settle(int budget) => _inner.Settle(budget);
+
     public IReadOnlyList<SoilChunkId> ConsumeDirtyChunks() => _inner.ConsumeDirtyChunks();
 }
