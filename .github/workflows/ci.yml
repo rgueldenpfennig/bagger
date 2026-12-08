@@ -2,7 +2,8 @@ name: CI
 
 # Every run builds and tests one version of the game. A push to main that changed game files since the last
 # release (or a manual run on main) is released: the build the tests ran against is tagged vX.Y.Z and
-# attached to a GitHub Release. Other builds carry a <next>-dev version. See "Releases" in AGENTS.md.
+# attached to a GitHub Release, and the website is redeployed with it (pages.yml). Other builds carry a <next>-dev
+# version. See "Releases" and "Website" in AGENTS.md.
 on:
   pull_request:
   push:
@@ -171,6 +172,38 @@ jobs:
       - name: Coverage gate
         run: dotnet run eng/check-coverage.cs -- TestResults/unit/coverage.cobertura.xml
 
+      # The website (site/) is checked and built on every run: its browser tests need it, and they serve it at
+      # /bagger/ with this build of the game at /bagger/play/. The build fetches the latest release. These steps
+      # overlap the background browser download and, like the browser tests, run even when an earlier check failed.
+      - uses: actions/setup-node@v6
+        id: node
+        if: ${{ !cancelled() }}
+        with:
+          node-version-file: site/.nvmrc
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: "Website: install"
+        id: site-install
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        working-directory: site
+        run: npm ci
+
+      - name: "Website: astro check"
+        if: ${{ !cancelled() && steps.site-install.outcome == 'success' }}
+        working-directory: site
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: npm run check
+
+      - name: "Website: build"
+        if: ${{ !cancelled() && steps.site-install.outcome == 'success' }}
+        working-directory: site
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run build
+
       # Runs even when formatting, the unit tests or the coverage gate failed, so the browser tests still run.
       - name: Wait for Playwright Chromium
         id: playwright
@@ -269,3 +302,13 @@ jobs:
           gh release create "$TAG" "release/bagger-web-$TAG.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "$TAG" --notes-file release/release-notes.md
+
+  # Every release goes live on the website (https://rgueldenpfennig.github.io/bagger/) right away.
+  website:
+    name: Website
+    needs: release
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
