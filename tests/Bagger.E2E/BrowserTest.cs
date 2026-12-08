@@ -192,12 +192,14 @@ public sealed record EngineState(
     string? Level,
     double? SoilVolume,
     int ChunksRebuiltLastFrame,
-    bool KeyHelpVisible)
+    bool KeyHelpVisible,
+    AudioStateSnapshot Audio)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
         $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} level={Level} soil={SoilVolume} chunksRebuilt={ChunksRebuiltLastFrame} " +
+        $"audio={Audio.State}/{Audio.OneShotsPlayed}/{Audio.OutputLevel:0.####} " +
         $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}] keyHelp={KeyHelpVisible}";
 }
 
@@ -214,6 +216,9 @@ public sealed record ExcavatorState(
     PointState Velocity,
     float Pitch,
     float Roll);
+
+/// <summary>Mirror of Bagger.Core.Diagnostics.AudioSnapshot.</summary>
+public sealed record AudioStateSnapshot(string State, long OneShotsPlayed, double OutputLevel);
 
 /// <summary>Mirror of Bagger.Core.Simulation.EventRecord: a delivered game event.</summary>
 public sealed record EventState(long Tick, string Type);
