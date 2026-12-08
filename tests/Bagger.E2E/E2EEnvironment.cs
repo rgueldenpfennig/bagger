@@ -14,6 +14,12 @@ public static class E2EEnvironment
     /// </summary>
     public const string ChromiumPathVariable = "BAGGER_E2E_CHROMIUM_PATH";
 
+    /// <summary>
+    /// Optional path to the built website (default: <c>site/dist</c> of this repository). Without a built
+    /// site the website tests are inconclusive locally and fail in CI.
+    /// </summary>
+    public const string SitePathVariable = "BAGGER_E2E_SITE_PATH";
+
     private static StaticAppServer? _server;
     private static IPlaywright? _playwright;
     private static IBrowser? _browser;
@@ -22,12 +28,19 @@ public static class E2EEnvironment
 
     public static IBrowser Browser => _browser ?? throw NotInitialized();
 
+    /// <summary>The built website served at <see cref="SiteUrl"/>, or null when it has not been built.</summary>
+    public static string? SiteRoot { get; private set; }
+
+    /// <summary>The website's home page: <c>/bagger/</c> on the test server, as on GitHub Pages.</summary>
+    public static Uri SiteUrl => new(BaseUrl, StaticAppServer.SitePath.TrimStart('/') + "/");
+
     [AssemblyInitialize]
     public static async Task InitializeAsync(TestContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         var appRoot = Path.Combine(AppContext.BaseDirectory, "app", "wwwroot");
-        _server = await StaticAppServer.StartAsync(appRoot);
+        SiteRoot = FindSite();
+        _server = await StaticAppServer.StartAsync(appRoot, SiteRoot);
 
         _playwright = await Playwright.CreateAsync();
         var executablePath = Environment.GetEnvironmentVariable(ChromiumPathVariable);
@@ -52,6 +65,26 @@ public static class E2EEnvironment
         {
             await _server.DisposeAsync();
         }
+    }
+
+    private static string? FindSite()
+    {
+        var configured = Environment.GetEnvironmentVariable(SitePathVariable);
+        var path = string.IsNullOrWhiteSpace(configured) ? FindRepositorySite() : Path.GetFullPath(configured);
+        return path is not null && File.Exists(Path.Combine(path, "index.html")) ? path : null;
+    }
+
+    private static string? FindRepositorySite()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "Bagger.slnx")))
+            {
+                return Path.Combine(dir.FullName, "site", "dist");
+            }
+        }
+
+        return null;
     }
 
     private static InvalidOperationException NotInitialized() =>
