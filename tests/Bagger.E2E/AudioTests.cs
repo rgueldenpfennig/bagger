@@ -91,13 +91,43 @@ public sealed class AudioTests : BrowserTest
     public async Task ClickOnMenuItem_PlaysTheClick()
     {
         await UnlockAsync();
-        var before = await GetStateAsync();
+        var settings = Page.GetByTestId("item-main-menu-settings");
+        await settings.HoverAsync(); // ticks: the mouse always moves onto an item before clicking it
+        var before = await WaitForStateAsync(s => s.FocusedItem == "settings" && s.Audio.OneShotsPlayed == 1);
 
-        await Page.GetByTestId("item-main-menu-settings").ClickAsync();
+        await settings.ClickAsync();
 
         var state = await WaitForStateAsync(s => s.Audio.OneShotsPlayed == before.Audio.OneShotsPlayed + 1);
         CollectionAssert.AreEqual(new[] { "main-menu", "settings" }, state.Screens.ToArray());
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task HoverOnMenuItem_FocusesItAndPlaysTheTick()
+    {
+        await UnlockAsync();
+        var before = await GetStateAsync();
+
+        await Page.GetByTestId("item-main-menu-settings").HoverAsync();
+
+        var state = await WaitForStateAsync(s => s.FocusedItem == "settings");
+        Assert.AreEqual(before.Audio.OneShotsPlayed + 1, state.Audio.OneShotsPlayed);
+        Assert.AreEqual("true", await Page.GetByTestId("item-main-menu-settings").GetAttributeAsync("data-focused"));
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task KeyboardFocus_IsNotPulledBackByARestingMouse()
+    {
+        await OpenMainMenuAsync();
+        await Page.GetByTestId("item-main-menu-settings").HoverAsync();
+        await WaitForStateAsync(s => s.FocusedItem == "settings");
+
+        await Page.Keyboard.PressAsync("ArrowUp");
+
+        var state = await WaitForStateAsync(s => s.FocusedItem == "free-play");
+        await WaitForStateAsync(s => s.Frame > state.Frame + 10);
+        Assert.AreEqual("free-play", (await GetStateAsync()).FocusedItem);
     }
 
     [TestMethod]
