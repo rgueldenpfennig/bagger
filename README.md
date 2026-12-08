@@ -14,7 +14,9 @@ An arcade 3D excavator simulation for the browser, written in C# and compiled to
 > ground, a test slope and a test pit. `F3` shows or hides the frame rate. A HUD shows the tool,
 > ground speed and camera view, and a key table in the lower right corner lists all controls
 > (`H` shows or hides it). The excavator can be driven and operated on 64 m × 64 m of soil, and
-> it tilts with the ground under its tracks or wheels (see Controls below).
+> it tilts with the ground under its tracks or wheels (see Controls below). It digs: curling the
+> bucket into the soil fills it, a bucket tilted past horizontal dumps its soil as a pile, and
+> pit walls and piles slump to about 35°.
 > Gameplay is defined and delivered issue by issue.
 
 ## Controls
@@ -29,7 +31,7 @@ All functions work at the same time; the right-hand cluster works like a joystic
 | Boom raise / lower            | `I` / `K` (also `↑` / `↓`)                 |
 | Stick in / out                | `J` / `L` (also `←` / `→`)                 |
 | Tool curl / dump              | `U` / `O`                                  |
-| Change tool                   | `T` (only while the arm is still)          |
+| Change tool                   | `T` (only while the arm is still and the bucket empty) |
 | Camera: chase / cab           | `C`                                        |
 | Garage                        | `M`                                        |
 | Pause / back                  | `Escape`, `P`                              |
