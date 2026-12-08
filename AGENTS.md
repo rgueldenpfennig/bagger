@@ -99,6 +99,8 @@ eng/                     Build/CI helper scripts (C# file-based apps: `dotnet ru
                          gate (check-coverage.cs), release version and notes (next-version.cs)
 docs/game-design.md      Game vision, gameplay loop and planned systems (direction, not requirements)
 site/                    The website (Astro, English and German) with the latest release at /play/ (see "Website")
+tools/sound-lab/         Dev tool: tune SynthParameters by ear in the browser, copy the C# back (see its README);
+                         SoundLabTests (E2E) keep its JS port and values identical to SoundSynth and the C# sounds
 .claude/skills/          Project-specific agent skills (see "Skills" below)
 ```
 
@@ -114,7 +116,9 @@ site/                    The website (Astro, English and German) with the latest
 4. **Rendering goes through `IGraphicsDevice`.** Extend the interface (and its WebGL2 implementation
    and the unit-test fake) instead of calling JS from game code. **Sound goes through `IAudioDevice`**
    the same way (Web Audio implementation, unit-test fake): Core synthesizes the clips (`SoundSynth`)
-   and decides what plays; audio is output only and never feeds back into the simulation.
+   and decides what plays; audio is output only and never feeds back into the simulation. Tune new
+   sounds in `tools/sound-lab` and list them in its `sounds.js`; a change to `SoundSynth` is ported to
+   its `synth.js` (`SoundLabTests` fails until both agree).
 5. **Interop is a hot path.** Minimize JS↔.NET calls per frame; batch data (spans/arrays) rather than
    calling once per object. See the `wasm-interop` skill.
 6. **Trimming-safe code.** The app is published trimmed. Avoid reflection-based serialization; use
@@ -207,7 +211,8 @@ set `BAGGER_E2E_CHROMIUM_PATH` (cloud: `/opt/pw-browsers/chromium`).
   right-handed, Y-up, 1 unit = 1 meter (see the `webgl-rendering` skill).
 - Tests: `Method_Scenario_Expectation` names, Arrange/Act/Assert, one behavior per test, no sleeps in
   E2E tests (poll state with `WaitForStateAsync`).
-- JavaScript: ES modules, no frameworks, no bundler, no npm dependencies unless an issue asks. npm is
+- JavaScript: ES modules, no frameworks, no bundler, no npm dependencies unless an issue asks (the sound
+  lab uses classic scripts, because browsers refuse module imports on `file://` pages). npm is
   allowed **only** in `site/` (the website, #31); the game itself never depends on npm.
 - New NuGet packages: add the version to `Directory.Packages.props`; justify the dependency in the PR.
 
