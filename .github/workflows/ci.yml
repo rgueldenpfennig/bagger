@@ -139,6 +139,7 @@ jobs:
         run: dotnet format --verify-no-changes --no-restore
 
       - name: Install Playwright Chromium
+        id: playwright
         run: pwsh tests/Bagger.E2E/bin/$CONFIGURATION/net11.0/playwright.ps1 install --with-deps chromium
 
       - name: Unit tests with coverage
@@ -151,10 +152,25 @@ jobs:
       - name: Coverage gate
         run: dotnet run eng/check-coverage.cs -- TestResults/unit/coverage.cobertura.xml
 
+      # Runs even when the unit tests or the coverage gate failed, so the test report covers both suites.
       - name: Browser (E2E) tests
+        if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
         run: >
           dotnet test --project tests/Bagger.E2E -c "$CONFIGURATION" --no-build
           --report-trx --results-directory "$PWD/TestResults/e2e"
+
+      # Shows the passed, failed and skipped tests of both suites in the run summary (from the TRX files).
+      # The action writes only the job summary (use-actions-summary defaults to true), so it needs no
+      # checks: write and also works for pull requests from forks. The test steps already fail the job.
+      - name: Test report
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@v3
+        with:
+          name: Test results
+          path: TestResults/**/*.trx
+          reporter: dotnet-trx
+          fail-on-error: false
+          fail-on-empty: false # a failed build leaves no results; the build step already says why
 
       - name: Upload test results
         if: always()
