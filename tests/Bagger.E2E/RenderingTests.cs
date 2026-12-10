@@ -76,6 +76,25 @@ public sealed class RenderingTests : BrowserTest
         AssertGround(pixels[1]);
         var state = await GetStateAsync();
         Assert.IsGreaterThanOrEqualTo(2, state.DrawCalls);
+
+        // The shadow map (a depth texture and its framebuffer) was recreated, and the shadow is back on the ground.
+        var shadowMap = await Page.EvaluateAsync<int[]?>("""
+            async () => {
+              const webgl = await import(new URL('webgl.js', document.baseURI).href);
+              const info = webgl.shadowMapInfo();
+              return info ? [info.size, info.complete ? 1 : 0] : null;
+            }
+            """);
+        CollectionAssert.AreEqual(new[] { 1024, 1 }, shadowMap, "Shadow map size and framebuffer completeness.");
+        var reference = ShadowReference.From(state);
+        var shadowed = ShadowReference.Spread(reference.ClassifyGround(halfSize: 8, spacing: 0.5f, radius: 0.12f).Shadowed, 10);
+        Assert.IsNotEmpty(shadowed);
+        var shade = await ReadPixelsAsync([.. shadowed.Select(reference.ToScreen)]);
+        for (var i = 0; i < shade.Length; i++)
+        {
+            AssertColor(reference.ShadowedGrass, shade[i], Tolerance, $"Ground at {shadowed[i]} in the shadow after the restore");
+        }
+
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
 

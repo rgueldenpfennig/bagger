@@ -210,7 +210,9 @@ public sealed record EngineState(
     string GamepadStyle,
     bool TouchControlsVisible,
     string TouchMode,
-    double PixelRatio)
+    double PixelRatio,
+    CameraState? Camera,
+    ShadowState? Shadow)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
@@ -234,6 +236,12 @@ public sealed record ExcavatorState(
     PointState Velocity,
     float Pitch,
     float Roll);
+
+/// <summary>Mirror of Bagger.Core.Diagnostics.CameraSnapshot.</summary>
+public sealed record CameraState(PointState Position, PointState Target, float FieldOfViewY, float NearPlane, float FarPlane);
+
+/// <summary>Mirror of Bagger.Core.Diagnostics.ShadowSnapshot.</summary>
+public sealed record ShadowState(int Resolution, float Size);
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.AudioSnapshot.</summary>
 public sealed record AudioStateSnapshot(
