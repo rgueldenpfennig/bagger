@@ -156,11 +156,40 @@ public sealed class SoundSynthTests
     }
 
     [TestMethod]
+    public void Render_LowPass_KeepsLowTonesAndDampsHighOnes()
+    {
+        var loop = new Envelope(0, 1, 0);
+        var low = new SynthParameters(Waveform.Sine, 50, 50, loop);
+        var high = low with { Frequency = 5_000, EndFrequency = 5_000 };
+
+        var lowRatio = Rms(SoundSynth.Render(low with { LowPass = 200 })) / Rms(SoundSynth.Render(low));
+        var highRatio = Rms(SoundSynth.Render(high with { LowPass = 200 })) / Rms(SoundSynth.Render(high));
+
+        Assert.IsGreaterThan(0.9, lowRatio, "an octave and more below the cutoff: nearly unchanged");
+        Assert.IsLessThan(0.01, highRatio, "almost five octaves above: −40 dB and more");
+    }
+
+    [TestMethod]
+    public void Render_LowPassedLoop_HasNoStepAtItsSeam()
+    {
+        var samples = SoundSynth.Render(new SynthParameters(Waveform.Square, 50, 50, new Envelope(0, 1, 0), LowPass: 150));
+        var largestStep = 0f;
+        for (var i = 1; i < samples.Length; i++)
+        {
+            largestStep = Math.Max(largestStep, Math.Abs(samples[i] - samples[i - 1]));
+        }
+
+        Assert.IsLessThanOrEqualTo(largestStep, Math.Abs(samples[0] - samples[^1]), "From the last sample back to the first is a step like any other.");
+        Assert.IsGreaterThan(0.1f, Math.Abs(samples[0]), "The filter starts where the loop's end left it, not at silence.");
+    }
+
+    [TestMethod]
     public void Render_InvalidPulse_Throws()
     {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundSynth.Render(Tone with { Pulse = -1 }));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundSynth.Render(Tone with { PulseDepth = -0.1f }));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundSynth.Render(Tone with { PulseDepth = 1.1f }));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundSynth.Render(Tone with { LowPass = -1 }));
     }
 
     [TestMethod]

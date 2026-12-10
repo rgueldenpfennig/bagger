@@ -68,13 +68,38 @@
       const tone = oscillator(p.waveform, phase);
       random = (Math.imul(random, 1664525) + 1013904223) >>> 0; // the same 32-bit LCG as C#
       const white = f(f((random >>> 8) / 8388608) - 1);
-      const level = f(levelAt(envelope, time) * pulseLevel(pulse, pulseDepth, time));
-      const value = f(f(f(f(f(1 - noise) * tone) + f(noise * white)) * level) * gain);
-      samples[i] = Math.min(1, Math.max(-1, value));
+      samples[i] = f(f(f(1 - noise) * tone) + f(noise * white));
       phase += frequency * Math.exp(glide * time / duration) / sampleRate;
       phase -= Math.floor(phase);
     }
+    const lowPassCutoff = f(p.lowPass ?? 0);
+    if (lowPassCutoff > 0) {
+      lowPass(samples, lowPassCutoff, sampleRate);
+    }
+    for (let i = 0; i < samples.length; i++) {
+      const time = f(i / sampleRate);
+      const level = f(levelAt(envelope, time) * pulseLevel(pulse, pulseDepth, time));
+      const value = f(f(samples[i] * level) * gain);
+      samples[i] = Math.min(1, Math.max(-1, value));
+    }
     return samples;
+  }
+
+  // SoundSynth.LowPass: two one-pole stages in floats; the first pass finds the state at the clip's end, the second
+  // starts from it, so a loop has no step at its seam.
+  function lowPass(samples, cutoff, sampleRate) {
+    const a = f(1 - Math.exp(-2 * Math.PI * cutoff / sampleRate));
+    let first = 0;
+    let second = 0;
+    for (const sample of samples) {
+      first = f(first + f(a * f(sample - first)));
+      second = f(second + f(a * f(first - second)));
+    }
+    for (let i = 0; i < samples.length; i++) {
+      first = f(first + f(a * f(samples[i] - first)));
+      second = f(second + f(a * f(first - second)));
+      samples[i] = second;
+    }
   }
 
   globalThis.SoundSynth = Object.freeze({ SAMPLE_RATE, WAVEFORMS, render });

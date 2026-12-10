@@ -17,6 +17,7 @@
     ['seed', 0, 100, 1, '', 1],
     ['pulse', 0, 40, 0.5, 'Hz', 1],
     ['pulseDepth', 0, 1, 0.01, '', 1],
+    ['lowPass', 0, 4000, 5, 'Hz', 1],
   ];
 
   const defaults = Object.fromEntries(globalThis.LAB_SOUNDS.map((sound) => [sound.csharp, sound.params]));
@@ -165,8 +166,9 @@
   const csInt = (value) => Math.round(value).toLocaleString('en-US').replaceAll(',', '_');
   const csFloat = (value) => `${+value.toFixed(4)}f`;
 
-  // Only pulsed sounds name the pulse, as the C# code does (both default to 0).
-  const pulse = (p) => (p.pulseDepth > 0 ? `, Pulse: ${csFloat(p.pulse)}, PulseDepth: ${csFloat(p.pulseDepth)}` : '');
+  // Only pulsed or filtered sounds name the pulse or the cutoff, as the C# code does (they default to 0).
+  const pulse = (p) => (p.pulseDepth > 0 ? `, Pulse: ${csFloat(p.pulse)}, PulseDepth: ${csFloat(p.pulseDepth)}` : '')
+    + (p.lowPass > 0 ? `, LowPass: ${csFloat(p.lowPass)}` : '');
 
   function writeCSharp() {
     const byClass = new Map();
