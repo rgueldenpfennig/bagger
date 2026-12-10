@@ -371,7 +371,7 @@ public sealed class ExcavatorMotionTests
     [TestMethod]
     public void StepDrive_RejectsUnknownUndercarriages()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => ExcavatorMotion.StepDrive(new HoverUndercarriage(), default, 1, 0, Dt));
+        Assert.ThrowsExactly<ArgumentException>(() => ExcavatorMotion.StepDrive(new HoverUndercarriage { TravelSound = BuiltInParts.Tracked.TravelSound }, default, 1, 0, Dt));
     }
 
     [TestMethod]

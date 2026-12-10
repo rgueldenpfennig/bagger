@@ -61,7 +61,7 @@ public readonly record struct Envelope(float Attack, float Hold, float Release)
 /// the clatter of tracks).
 /// </summary>
 /// <remarks>
-/// A clip meant to loop loops without a click when it has no attack, release or
+/// A clip meant to loop (see <see cref="AudioBatch.AddLoop"/>) loops without a click when it has no attack, release or
 /// glide and whole numbers of oscillator periods and pulses fit into its length.
 /// </remarks>
 /// <param name="Waveform">The oscillator's shape.</param>

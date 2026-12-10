@@ -1,4 +1,5 @@
 using System.Numerics;
+using Bagger.Core.Audio;
 using Bagger.Core.Diagnostics;
 using Bagger.Core.Excavators;
 using Bagger.Core.Graphics;
@@ -15,7 +16,8 @@ namespace Bagger.Core;
 /// and cannot leave it. It can be respawned with another configuration from the <see cref="PartsCatalog"/>, and its
 /// tool can be changed in place.
 /// The excavator is an entity of the scene's <see cref="World"/>, whose systems update it every tick: player input,
-/// then the machine, then its tool digging and the soil settling, then the camera (see <see cref="SystemPhase"/>).
+/// then the machine, then its tool digging and the soil settling, then the camera and the machine's sound (see
+/// <see cref="SystemPhase"/>).
 /// </summary>
 public sealed class GameScene : IGame
 {
@@ -57,10 +59,16 @@ public sealed class GameScene : IGame
         World.AddSystem(new DiggingSystem(this));
         World.AddSystem(new SettlingSystem(this));
         World.AddSystem(new CameraSystem(this));
+        World.AddSystem(new MachineAudioSystem(this));
+        World.Events.Subscribe<JointLimitReached>(OnJointLimitReached);
+        World.Events.Subscribe<ToolChanged>(OnToolChanged);
     }
 
     /// <summary>The entities, systems and game events of the scene.</summary>
     public World World { get; } = new();
+
+    /// <summary>What the current excavator sounds like; the shell turns it into voices every frame.</summary>
+    public MachineAudio MachineAudio { get; } = new();
 
     /// <summary>The current excavator's entity id; a respawn gives the new excavator a new id.</summary>
     public EntityId MachineId { get; private set; }
@@ -254,9 +262,26 @@ public sealed class GameScene : IGame
         graphics.DrawInstances(_batch);
     }
 
-    // Adds a new excavator entity at the spawn point, standing on the soil, and announces it.
+    private void OnJointLimitReached(in JointLimitReached limit)
+    {
+        if (limit.Machine == MachineId)
+        {
+            MachineAudio.OnJointLimitReached(limit.Joint, limit.IsMaximum);
+        }
+    }
+
+    private void OnToolChanged(in ToolChanged change)
+    {
+        if (change.Machine == MachineId)
+        {
+            MachineAudio.OnToolChanged();
+        }
+    }
+
+    // Adds a new excavator entity at the spawn point, standing on the soil, and announces it; its sound starts at idle.
     private Excavator Spawn(ExcavatorDefinition definition)
     {
+        MachineAudio.Reset();
         var excavator = new Excavator(definition, SpawnPose);
         excavator.SettleOn(Soil);
         MachineId = World.Spawn(excavator);

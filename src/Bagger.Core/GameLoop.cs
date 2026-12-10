@@ -44,6 +44,12 @@ public sealed class GameLoop
     public long Frame { get; private set; }
 
     /// <summary>
+    /// The fraction (0..1) of the next step already elapsed at the last frame, as passed to <see cref="IGame.Render"/>;
+    /// sound interpolates with it too.
+    /// </summary>
+    public double Alpha => _timestep.Alpha;
+
+    /// <summary>
     /// Whether frames advance the simulation. While false, no <see cref="IGame.Update"/> runs and the time
     /// that passes is discarded (so resuming does not catch up), but every frame is still rendered.
     /// </summary>

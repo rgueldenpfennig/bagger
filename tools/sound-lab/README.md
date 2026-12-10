@@ -34,6 +34,12 @@ every sound.
 | `seed` | Picks the noise pattern. The same seed always gives the same samples |
 | `pulse`, `pulseDepth` | Loudness pulses per second, and how far the level drops between two (0 = steady, 1 = to silence): the chug of an engine, the clatter of tracks |
 
+The machine's looped sounds (`MachineSounds`: engine, hydraulics, relief, tracks, tyres) are one second long
+(`hold` 1000 ms, no `attack` or `release`) with whole numbers of periods (`frequency`) and pulses per second, so
+they loop without a click; a unit test checks this. The lab plays one second of them. In the game their pitch and
+gain change while they play: that tuning (idle and full pitch, gains, how fast the engine revs) is component data,
+e.g. `EngineSound` on the house in `src/Bagger.Core/Excavators/BuiltInParts.cs`.
+
 Tips: high pitches (above about 2 kHz) and Square or Sawtooth waves sound sharp, especially on laptop
 speakers; Sine and Triangle at a few hundred Hz sound softer. A short `attack` (about 1 ms) avoids a click at
 the start. The master volume only affects the lab.
@@ -52,9 +58,8 @@ the same samples as `SoundSynth.Render`. So the lab never silently drifts from t
 
 ## When the synthesizer changes
 
-`synth.js` is a line-by-line port of `SoundSynth.Render` and `Envelope.LevelAt`. Sounds that are still to come
-will need more than one-shot clips (e.g. looping engine sounds whose pitch follows the engine speed); when
-`SoundSynth` or `SynthParameters` gain a feature for them:
+`synth.js` is a line-by-line port of `SoundSynth.Render` and `Envelope.LevelAt`. When `SoundSynth` or
+`SynthParameters` gain a feature:
 
 - port the change to `synth.js`;
 - add a control for each new parameter in `CONTROLS` in `lab.js`, and include it in the generated C#

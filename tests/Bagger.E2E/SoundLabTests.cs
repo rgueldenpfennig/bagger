@@ -16,6 +16,12 @@ public sealed class SoundLabTests : BrowserTest
     private static readonly Dictionary<string, SynthParameters> CSharpSounds = new()
     {
         ["MenuSounds.Click"] = MenuSounds.Click,
+        ["MachineSounds.Engine"] = MachineSounds.Engine,
+        ["MachineSounds.Hydraulics"] = MachineSounds.Hydraulics,
+        ["MachineSounds.Relief"] = MachineSounds.Relief,
+        ["MachineSounds.Tracks"] = MachineSounds.Tracks,
+        ["MachineSounds.Tyres"] = MachineSounds.Tyres,
+        ["MachineSounds.ToolClunk"] = MachineSounds.ToolClunk,
     };
 
     private async Task OpenLabAsync()
@@ -101,6 +107,10 @@ public sealed class SoundLabTests : BrowserTest
         StringAssert.Contains(
             csharp,
             "public static SynthParameters Click { get; } = new(Waveform.Triangle, 1_800, 1_700, new Envelope(0.001f, 0.004f, 0.03f), Noise: 0.05f, Gain: 0.1f, Seed: 1);");
+        StringAssert.Contains(csharp, "// MachineSounds.cs");
+        StringAssert.Contains(
+            csharp,
+            "public static SynthParameters Engine { get; } = new(Waveform.Sawtooth, 55, 55, new Envelope(0f, 1f, 0f), Noise: 0.3f, Gain: 0.5f, Seed: 2, Pulse: 25f, PulseDepth: 0.5f);");
         foreach (var id in CSharpSounds.Keys)
         {
             StringAssert.Contains(csharp, $"public static SynthParameters {id.Split('.')[1]} {{ get; }}");

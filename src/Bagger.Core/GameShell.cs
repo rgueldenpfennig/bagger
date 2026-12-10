@@ -161,7 +161,7 @@ public sealed class GameShell
     public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null, KeyMap? keyMap = null, string? version = null, IAudioDevice? audio = null, GamepadMap? gamepadMap = null, IDisplay? display = null)
     {
         _display = display ?? FixedDisplay.Instance;
-        Sound = new SoundPlayer(audio ?? SilentAudioDevice.Instance, MenuSounds.CreateClips());
+        Sound = new SoundPlayer(audio ?? SilentAudioDevice.Instance, [.. MenuSounds.CreateClips(), .. MachineSounds.CreateClips()]);
         Screens.Feedback += OnScreenFeedback;
         Version = version ?? BuildVersion.Unknown;
         _scene = scene;
@@ -333,8 +333,8 @@ public sealed class GameShell
     /// pause and garage buttons act like the gamepad's), and a finger touching the game makes the touch screen the
     /// <see cref="ActiveDevice"/>, which shows them; the touch that reveals them controls nothing. While the simulation is
     /// stopped (menus, pause), game events raised by the menus are delivered at the end of the frame instead of a tick.
-    /// The frame's sounds (at most one menu click, also when an item was confirmed and a volume changed) go to the audio
-    /// device last, in one call.
+    /// The frame's sounds (at most one menu click, also when an item was confirmed and a volume changed, and the machine's
+    /// voices while playing or paused, see <see cref="MachineAudio.AddVoices"/>) go to the audio device last, in one call.
     /// </summary>
     public void OnFrame(double timestampMs, GamepadState gamepad, ReadOnlySpan<PointerInput> pointers)
     {
@@ -356,6 +356,7 @@ public sealed class GameShell
             Sound.PlayOneShot(MenuSounds.ClickClipId);
         }
 
+        AddMachineVoices();
         Sound.EndFrame();
     }
 
@@ -639,7 +640,7 @@ public sealed class GameShell
         IsCutting = _scene?.Excavator.IsCutting ?? false,
         ChunksRebuiltLastFrame = _scene?.ChunksRebuiltLastFrame ?? 0,
         KeyHelpVisible = KeyHelpVisible,
-        Audio = Sound.Snapshot(),
+        Audio = Sound.Snapshot() with { EngineLoad = _scene?.MachineAudio.EngineLoad ?? 0 },
         ActiveInputDevice = ActiveDevice,
         GamepadConnected = GamepadConnected,
         GamepadStyle = GamepadStyle,
@@ -797,6 +798,16 @@ public sealed class GameShell
         Locale.Text[TextKeys.RotateTitle],
         [new NoteItem(RotateTextItemId, Locale.Text[TextKeys.RotateText])],
         onBack: static () => { });
+
+    // The machine sounds while playing (also with the garage open, where it idles), idles quietly while paused and is
+    // silent in the main menu. Every frame lists its voices anew, so none keeps sounding after a state change.
+    private void AddMachineVoices()
+    {
+        if (_scene is not null && States.Current is GameState.Playing or GameState.Paused)
+        {
+            _scene.MachineAudio.AddVoices(Sound, _scene.Excavator, Loop.Alpha, paused: States.Current == GameState.Paused);
+        }
+    }
 
     // Only Playing simulates; every transition is also a game event of the scene's world.
     private void OnTransitioned(GameStateTransition transition)

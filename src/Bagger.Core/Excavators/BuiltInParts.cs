@@ -28,7 +28,10 @@ public static class BuiltInParts
         TrackHeight: 0.85f,
         SlewingRingHeight: 0.95f,
         SwingMotion: Swing,
-        Drive: new TrackDrive(MaxSpeed: 3f, Acceleration: 2.5f, Braking: 4f, MaxTurnRate: 45 * Degrees, TurnAcceleration: 120 * Degrees));
+        Drive: new TrackDrive(MaxSpeed: 3f, Acceleration: 2.5f, Braking: 4f, MaxTurnRate: 45 * Degrees, TurnAcceleration: 120 * Degrees))
+    {
+        TravelSound = new TravelSound(FullSpeed: 3f, Gain: 0.6f, MinPitch: 0.5f, MaxPitch: 1.5f),
+    };
 
     /// <summary>Wheeled chassis: 2.6 m wheelbase, four wheels.</summary>
     public static WheeledUndercarriage Wheeled { get; } = new(
@@ -41,7 +44,10 @@ public static class BuiltInParts
         ChassisLength: 3.6f,
         SlewingRingHeight: 1.3f,
         SwingMotion: Swing,
-        Drive: new WheelDrive(MaxSpeed: 8f, Acceleration: 3f, Braking: 4f, MaxSteeringAngle: 35 * Degrees, SteeringRate: 70 * Degrees));
+        Drive: new WheelDrive(MaxSpeed: 8f, Acceleration: 3f, Braking: 4f, MaxSteeringAngle: 35 * Degrees, SteeringRate: 70 * Degrees))
+    {
+        TravelSound = new TravelSound(FullSpeed: 8f, Gain: 0.5f, MinPitch: 0.6f, MaxPitch: 1.6f),
+    };
 
     /// <summary>House with the cab on the left front and the counterweight at the rear.</summary>
     public static UpperStructure House { get; } = new(
@@ -58,7 +64,11 @@ public static class BuiltInParts
         CabHeight: 1.65f,
         BoomPin: new Vector3(0.75f, 1.05f, 0),
         BoomJoint: JointDefinition.Limited(JointKind.Boom, Vector3.UnitZ, -45 * Degrees, 60 * Degrees, 20 * Degrees, new JointMotion(40 * Degrees, 250 * Degrees)),
-        BoomCylinderBase: new Vector3(1.0f, 0.05f, 0.36f));
+        BoomCylinderBase: new Vector3(1.0f, 0.05f, 0.36f))
+    {
+        EngineSound = new EngineSound(IdlePitch: 1f, FullPitch: 1.7f, IdleGain: 0.35f, FullGain: 0.8f, RiseRate: 2f, FallRate: 1.25f, PausedGain: 0.15f),
+        HydraulicsSound = new HydraulicsSound(FullJointSpeed: 1.2f, Gain: 0.5f, MinPitch: 0.85f, MaxPitch: 1.25f, ReliefGain: 0.5f, ReliefPitch: 1f),
+    };
 
     /// <summary>Banana boom, 5.2 m pin to pin.</summary>
     public static Boom Boom { get; } = new(
