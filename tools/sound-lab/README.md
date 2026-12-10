@@ -32,6 +32,7 @@ every sound.
 | `noise` | Share of white noise mixed into the tone, 0 to 1. A little gives a "mechanical" edge |
 | `gain` | Peak level, 0 to 1 |
 | `seed` | Picks the noise pattern. The same seed always gives the same samples |
+| `pulse`, `pulseDepth` | Loudness pulses per second, and how far the level drops between two (0 = steady, 1 = to silence): the chug of an engine, the clatter of tracks |
 
 Tips: high pitches (above about 2 kHz) and Square or Sawtooth waves sound sharp, especially on laptop
 speakers; Sine and Triangle at a few hundred Hz sound softer. A short `attack` (about 1 ms) avoids a click at

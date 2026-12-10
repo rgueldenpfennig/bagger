@@ -132,6 +132,38 @@ public sealed class SoundSynthTests
     }
 
     [TestMethod]
+    public void Render_Pulse_PeaksOnTheBeatAndDipsBetween()
+    {
+        // A steady square at full level, pulsed 10 times a second to a quarter: samples are ±level.
+        var steady = new SynthParameters(Waveform.Square, 100, 100, new Envelope(0, 1, 0));
+
+        var samples = SoundSynth.Render(steady with { Pulse = 10, PulseDepth = 0.75f });
+
+        Assert.AreEqual(1f, Math.Abs(samples[0]), 1e-6f, "on the beat");
+        Assert.AreEqual(1f, Math.Abs(samples[4_800]), 1e-6f, "on the next beat");
+        Assert.AreEqual(0.25f, Math.Abs(samples[2_400]), 1e-6f, "halfway between two beats");
+        Assert.IsLessThan(0.6f, Math.Abs(samples[1_200]), "a pulse is a short peak, not a slow swell");
+    }
+
+    [TestMethod]
+    public void Render_PulseDepthZero_IsSteady()
+    {
+        var steady = new SynthParameters(Waveform.Square, 100, 100, new Envelope(0, 0.1f, 0));
+
+        var samples = SoundSynth.Render(steady with { Pulse = 10 });
+
+        Assert.IsTrue(samples.All(sample => Math.Abs(sample) == 1f));
+    }
+
+    [TestMethod]
+    public void Render_InvalidPulse_Throws()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundSynth.Render(Tone with { Pulse = -1 }));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundSynth.Render(Tone with { PulseDepth = -0.1f }));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundSynth.Render(Tone with { PulseDepth = 1.1f }));
+    }
+
+    [TestMethod]
     public void Envelope_RisesHoldsAndFalls()
     {
         var envelope = new Envelope(0.1f, 0.2f, 0.1f);
