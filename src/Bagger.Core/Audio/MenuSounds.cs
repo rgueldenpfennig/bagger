@@ -5,7 +5,8 @@ namespace Bagger.Core.Audio;
 /// <summary>
 /// The sound of the menus: a short click when an item is confirmed, whatever the input (Enter or Space, a click or a
 /// tap; see <see cref="ScreenFeedback.Confirmed"/>). Moving the focus (arrow keys, Tab, mouse hover), changing an
-/// option with Left/Right and going back are silent.
+/// option with Left/Right and going back are silent. Changing a volume in the settings plays the same click as a preview
+/// at the new level (see <see cref="GameShell"/>).
 /// </summary>
 public static class MenuSounds
 {
