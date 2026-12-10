@@ -258,8 +258,8 @@ always exists, even then, because a `sampler2DShadow` must always see a valid co
   render 9× the CSS pixels. The scene reads `IGraphicsDevice.Width/Height` every frame for the aspect
   ratio.
 - **Full screen:** the `Viewport` report also says whether the browser supports full screen and whether
-  the page is in it (also on `fullscreenchange`); `Viewport.OffersFullscreen` (touch screen, landscape,
-  supported) puts a *Full screen* / *Exit full screen* button on the main menu and the pause screen.
+  the page is in it (also on `fullscreenchange`); `Viewport.OffersFullscreen` (supported, and not a
+  touch screen held upright) puts a *Full screen* / *Exit full screen* button on the main menu and the pause screen.
   The button calls `IDisplay` (`RequestFullscreen`/`ExitFullscreen`; `display.js` in the browser,
   `FixedDisplay` by default), which makes the whole document full screen; the resize that follows goes
   through the ordinary viewport handling.
