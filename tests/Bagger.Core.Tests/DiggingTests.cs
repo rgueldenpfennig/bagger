@@ -263,6 +263,8 @@ public sealed class DiggingTests
         Assert.AreEqual(0.0, empty.ToolFill);
         Assert.AreEqual(BuiltInParts.Bucket.Capacity, empty.ToolCapacity!.Value, 1e-6);
         Assert.IsFalse(empty.IsCutting);
+        Assert.AreEqual(1f, empty.DigResistance, "Nothing slows the arm.");
+        Assert.AreEqual(scene.Excavator.DigResistance, cutting.DigResistance);
         Assert.AreEqual(0f, empty.ToolDepth!.Value, "The bucket starts above the soil.");
         Assert.IsGreaterThan(0f, touching.ToolDepth!.Value, "Its teeth touch the soil.");
         Assert.AreEqual(scene.Excavator.ToolDepth, cutting.ToolDepth!.Value);
@@ -276,6 +278,7 @@ public sealed class DiggingTests
         var shell = new GameShell(new GameScene(), new FakeGraphicsDevice(), new FixedTimestep(Dt, maxFrameSeconds: 1));
 
         Assert.IsNull(shell.Snapshot().ToolDepth);
+        Assert.IsNull(shell.Snapshot().DigResistance);
     }
 
     /// <summary>An excavator whose bucket curled a few ticks through flat soil: partly filled, not full.</summary>
