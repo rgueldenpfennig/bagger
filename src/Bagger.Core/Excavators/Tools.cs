@@ -41,6 +41,18 @@ public interface ITool : IExcavatorComponent
 /// </param>
 public sealed record ToolDigging(OrientedBox CuttingShape, Vector3 OpeningNormal, IReadOnlyList<Vector3> Outline)
 {
+    /// <summary>
+    /// How wide the tool cuts in meters: the cutting shape's extent along its Z axis (for a bucket, between the side
+    /// plates).
+    /// </summary>
+    public float CuttingWidth => 2 * CuttingShape.HalfExtents.Z;
+
+    /// <summary>
+    /// How long the opening is in meters, from its upper edge to the cutting edge: the cutting shape's extent along its X
+    /// axis. A cut never takes a thicker slice than this.
+    /// </summary>
+    public float OpeningLength => 2 * CuttingShape.HalfExtents.X;
+
     /// <summary>Equal when the shape, the opening and every outline point (in order) are equal.</summary>
     public bool Equals(ToolDigging? other) =>
         other is not null && CuttingShape == other.CuttingShape && OpeningNormal == other.OpeningNormal && Outline.SequenceEqual(other.Outline);

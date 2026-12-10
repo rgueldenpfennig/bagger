@@ -8,10 +8,22 @@ namespace Bagger.Core.Excavators;
 /// cylinder strokes are chosen together: every cylinder stays between its retracted and extended length
 /// over its joint's whole range.
 /// </summary>
+/// <remarks>
+/// The joints' digging forces (<see cref="JointMotion.MaxForce"/>) are those of a Komatsu PC170LC-11 (17.5–18.7 t,
+/// 2.61 m arm) in its brochure, ISO 6015 rating without Power Max: bucket digging force 113 kN (the tool) and arm
+/// crowd force 80.4 kN (the stick). Spec sheets give no boom force; the boom's cylinders are the strongest of the
+/// three, so it gets the bucket digging force.
+/// </remarks>
 public static class BuiltInParts
 {
     /// <summary>Coupler class of the built-in stick and tools.</summary>
     public const string CouplerClass = "20t";
+
+    /// <summary>The tool's (and the boom's) digging force at the cutting edge in N (see the remarks).</summary>
+    public const float BucketDiggingForce = 113_000f;
+
+    /// <summary>The stick's digging force at the cutting edge in N (see the remarks).</summary>
+    public const float StickDiggingForce = 80_400f;
 
     private const float Degrees = MathF.PI / 180f;
 
@@ -57,7 +69,7 @@ public static class BuiltInParts
         CabWidth: 0.8f,
         CabHeight: 1.65f,
         BoomPin: new Vector3(0.75f, 1.05f, 0),
-        BoomJoint: JointDefinition.Limited(JointKind.Boom, Vector3.UnitZ, -45 * Degrees, 60 * Degrees, 20 * Degrees, new JointMotion(40 * Degrees, 250 * Degrees)),
+        BoomJoint: JointDefinition.Limited(JointKind.Boom, Vector3.UnitZ, -45 * Degrees, 60 * Degrees, 20 * Degrees, new JointMotion(40 * Degrees, 250 * Degrees, BucketDiggingForce)),
         BoomCylinderBase: new Vector3(1.0f, 0.05f, 0.36f));
 
     /// <summary>Banana boom, 5.2 m pin to pin.</summary>
@@ -70,7 +82,7 @@ public static class BuiltInParts
         FootHeight: 0.5f,
         KneeHeight: 0.7f,
         TipHeight: 0.45f,
-        StickJoint: JointDefinition.Limited(JointKind.Stick, Vector3.UnitZ, -155 * Degrees, -35 * Degrees, -115 * Degrees, new JointMotion(45 * Degrees, 250 * Degrees)),
+        StickJoint: JointDefinition.Limited(JointKind.Stick, Vector3.UnitZ, -155 * Degrees, -35 * Degrees, -115 * Degrees, new JointMotion(45 * Degrees, 250 * Degrees, StickDiggingForce)),
         BoomCylinderRodPin: new Vector3(2.9f, 0.25f, 0.36f),
         BoomCylinder: new CylinderSpec(RetractedLength: 2.14f, ExtendedLength: 3.79f, BarrelRadius: 0.09f, RodRadius: 0.05f),
         StickCylinderBase: new Vector3(2.4f, 1.2f, 0),
@@ -88,7 +100,7 @@ public static class BuiltInParts
         ToolCylinderBase: new Vector3(0.3f, 0.5f, 0),
         ToolLinkPin: new Vector3(0.42f * MathF.Cos(130 * Degrees), 0.42f * MathF.Sin(130 * Degrees), 0),
         ToolCylinder: new CylinderSpec(RetractedLength: 1.91f, ExtendedLength: 2.8f, BarrelRadius: 0.075f, RodRadius: 0.045f),
-        ToolJoint: JointDefinition.Limited(JointKind.Tool, Vector3.UnitZ, -140 * Degrees, 35 * Degrees, -75 * Degrees, new JointMotion(60 * Degrees, 350 * Degrees)),
+        ToolJoint: JointDefinition.Limited(JointKind.Tool, Vector3.UnitZ, -140 * Degrees, 35 * Degrees, -75 * Degrees, new JointMotion(60 * Degrees, 350 * Degrees, BucketDiggingForce)),
         CouplerClass: CouplerClass);
 
     /// <summary>Digging bucket: 1.0 m wide, five teeth, 0.7 m³.</summary>
