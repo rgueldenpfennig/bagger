@@ -11,6 +11,9 @@ public sealed record Point3(float X, float Y, float Z)
 {
     /// <summary>Copies <paramref name="vector"/>.</summary>
     public static Point3 From(Vector3 vector) => new(vector.X, vector.Y, vector.Z);
+
+    /// <summary>The point as a vector.</summary>
+    public Vector3 ToVector3() => new(X, Y, Z);
 }
 
 /// <summary>The excavator as seen by browser tests (part of <see cref="EngineSnapshot"/>).</summary>

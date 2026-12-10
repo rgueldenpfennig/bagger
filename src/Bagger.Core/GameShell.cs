@@ -603,6 +603,8 @@ public sealed class GameShell
         MenuOpen = IsGarageOpen,
         Excavator = _scene?.Snapshot(),
         CameraMode = _scene?.CameraMode,
+        Camera = _scene is null ? null : CameraSnapshot.From(_scene.Camera),
+        Shadow = _scene?.LastShadowPass is { } shadow ? ShadowSnapshot.From(shadow) : null,
         Version = Version,
         RecentEvents = _scene?.World.Events.GetRecent() ?? [],
         Level = _scene?.Level is { } level ? TestTerrains.Name(level) : null,
