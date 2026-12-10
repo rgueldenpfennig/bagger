@@ -10,6 +10,10 @@ description: >
 
 # 3D rendering (WebGL2)
 
+The pipeline as built (frame flow, meshes, camera, lighting, backend, frame budget) is described in
+[`src/Bagger.Core/Graphics/README.md`](../../../src/Bagger.Core/Graphics/README.md). Keep it up to
+date when you change rendering.
+
 ## Layers
 
 ```

@@ -56,8 +56,9 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          GamepadMap (actions → inputs, plain data, ISO layout), GamepadResponse (radial dead zone,
                          triggers), GamepadStyle (Xbox or PlayStation button names, from Gamepad.id). IInputBindings (the active device's bindings as players see them;
                          KeyboardBindings + KeyLabels, GamepadBindings + GamepadLabels)
-  Graphics/              IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh, Camera, GlProjection,
-                         SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
+  Graphics/              (overview in Graphics/README.md) IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh
+                         (flat or smooth side walls), Camera, GlProjection, SceneLighting (sun + hemispheric ambient),
+                         InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
   Audio/                 IAudioDevice (sound abstraction; states Locked/Running/Suspended/Unavailable), SoundSynth
                          (deterministic clips from oscillators, noise and an envelope), SoundClip, AudioBatch
                          (per-frame voices), SoundPlayer (drops sounds unless running, one submit per frame),
