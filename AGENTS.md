@@ -61,6 +61,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          KeyboardBindings + KeyLabels, GamepadBindings + GamepadLabels)
   Graphics/              (overview in Graphics/README.md) IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh
                          (flat or smooth side walls), Camera, GlProjection, SceneLighting (sun + hemispheric ambient),
+                         ShadowSettings + ShadowProjection + ShadowPass (sun shadow map fitted around the excavator),
                          InstanceBatch (per-frame draw list), MeshRegistry, RenderStats, Viewport (window size,
                          devicePixelRatio, touch screen) + PixelRatio (the cap at 2)
   Audio/                 IAudioDevice (sound abstraction; states Locked/Running/Suspended/Unavailable), SoundSynth
@@ -69,7 +70,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          one submit per frame), AudioVolume (master/effects in 10 % steps, mute; gain = square of
                          the slider), MenuSounds (a click when an item is confirmed or a volume changes; focus
                          moves and Back are silent)
-  Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests; FrameRateCounter (F3 readout);
+  Diagnostics/           EngineSnapshot (+ JSON; with camera and shadow map) exposed to browser tests; FrameRateCounter (F3 readout);
                          BuildVersion (the version players see)
   Localization/          Translations (embedded tables Translations/<lang>.json) + TextKeys, NumberFormatter,
                          UnitFormatter (SI → metric/imperial), UnitConversion, LocaleDefaults, Localizer

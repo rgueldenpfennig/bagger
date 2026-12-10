@@ -24,7 +24,8 @@ flowchart TD
 | Layer | Where | Responsibility |
 |---|---|---|
 | Scene | `GameScene`, `SoilRenderer`, `ExcavatorRenderer` (Bagger.Core) | Decides *what* to draw: camera, lighting, which meshes and where. |
-| Abstraction | `IGraphicsDevice` (Bagger.Core) | Backend-neutral API: `Clear`, `CreateMesh`, `UpdateMesh`, `DeleteMesh`, `BeginFrame`, `DrawInstances`, `PixelRatio`. |
+| Abstraction | `IGraphicsDevice` (Bagger.Core) | Backend-neutral API: `Clear`, `CreateMesh`, `UpdateMesh`, `DeleteMesh`, `BeginFrame`, `DrawShadowCasters`, `DrawInstances`, `PixelRatio`. |
+| Shadow math | `ShadowSettings`, `ShadowProjection`, `ShadowPass` (Bagger.Core) | Fits the sun's shadow map around the excavator, deterministically and snapped to texels. |
 | Geometry | `MeshBuilder`, `Mesh`, `ExcavatorMeshes`, `HeightfieldMesher` (Bagger.Core) | Builds vertex data in C#. No model files and no textures. |
 | Backend | `WebGlGraphicsDevice`, `WebGlInterop` (Bagger.Web) | Translates device calls into a few interop calls per frame. |
 | GPU | `wwwroot/webgl.js` | Shaders, GL state, buffers and VAOs. It makes no rendering decisions. |
@@ -44,10 +45,15 @@ Bagger.Core.Tests.
 3. **Render.** `GameScene.Render(graphics, alpha)` runs once per display frame:
    1. `Clear(SkyColor)` fills the background with the sky color (0.53, 0.71, 0.88).
    2. `BeginFrame(view, projection, lighting)` sets the camera matrices and lighting for the frame.
-   3. `_batch.Clear()`, then `SoilRenderer.AddInstances` and `ExcavatorRenderer.AddInstances` append
-      one entry per mesh instance: a mesh handle and a model matrix.
-   4. `_batch.SortByMesh()` orders the instances by mesh, so the backend switches vertex arrays rarely.
-   5. `DrawInstances(_batch)` sends the whole batch to JS in **one** interop call.
+   3. `SoilRenderer.AddInstances` appends one entry per soil chunk to `_batch`, and
+      `ExcavatorRenderer.AddInstances` one per excavator part to `_casters`: a mesh handle and a model
+      matrix each. The excavator renderer also reports the parts' world-space bounds.
+   4. `ShadowProjection.Fit` fits the shadow map around those bounds, and
+      `DrawShadowCasters(pass, _casters)` renders the excavator's depth into it from the sun, in **one**
+      interop call (see [Shadows](#shadows)). Skipped while `GameScene.Shadows.Enabled` is false.
+   5. The casters are appended to `_batch`, and `_batch.SortByMesh()` orders the instances by mesh, so
+      the backend switches vertex arrays rarely.
+   6. `DrawInstances(_batch)` sends the whole batch to JS in **one** interop call.
 
    `alpha`, the fraction of a simulation step left over, is passed through but not used yet: nothing is
    interpolated between steps.
@@ -55,8 +61,8 @@ Bagger.Core.Tests.
    Then `GameHost` pushes changed HUD and screen models to `hud.js` and `ui.js`. These are DOM overlays,
    not part of the WebGL frame.
 
-A frame therefore costs **two interop calls for 3D**, `beginFrame` and `drawInstances`, plus
-`clear`. The exceptions are frames that upload meshes: the first frame on a device, a respawn into a
+A frame therefore costs **three interop calls for 3D**, `beginFrame`, `drawShadowCasters` and
+`drawInstances`, plus `clear`. The exceptions are frames that upload meshes: the first frame on a device, a respawn into a
 new configuration, and soil edits.
 
 ## Coordinates and matrices
@@ -137,7 +143,7 @@ Round excavator parts (wheels, sprockets, idlers, rollers, pin bosses, the slewi
 - **Level change:** `SoilRenderer.Release` deletes the old chunk meshes, and the new soil is uploaded
   on the next frame.
 - **Context loss:** `webgl.js` calls `preventDefault()` on `webglcontextlost` and forgets every GL
-  object. On `webglcontextrestored`, it rebuilds the program and GL state, then calls
+  object. On `webglcontextrestored`, it rebuilds the programs, the shadow map and GL state, then calls
   `GameHost.OnContextRestored`, which re-uploads every mesh from `MeshRegistry` under the same handles.
   Game code notices nothing.
 
@@ -155,13 +161,18 @@ The chase state keeps following while the cab view is active, so switching back 
 ## Lighting and shading
 
 `SceneLighting` holds one directional light plus **hemispheric ambient** light. The fragment shader
-computes the same factor as `SceneLighting.Shade(n)`, with `n` the renormalized world-space normal:
+computes the same factor as `SceneLighting.Shade(n, lit)`, with `n` the renormalized world-space normal
+and `lit` the fraction of the sun the shadow map lets through (0 in full shadow, 1 in full sun):
 
 ```
 ambient = mix(groundColor, skyColor, n.y / 2 + 0.5)    // up: sky, down: ground, horizontal: midpoint
 diffuse = max(dot(n, −lightDirection), 0)
-color   = vertexColor × (ambient + lightColor × diffuse)
+color   = vertexColor × (ambient + lightColor × diffuse × lit)
 ```
+
+Shadows dim only the sun's part: a shaded surface keeps its ambient light. `GameScene.Lighting` is
+settable from Core (for a later day and night cycle); it stays a plain input, so the sun's direction and
+the shadow are deterministic.
 
 | Parameter (`GameScene.Lighting`) | Value |
 |---|---|
@@ -170,25 +181,66 @@ color   = vertexColor × (ambient + lightColor × diffuse)
 | Sky color (ambient from above) | (0.36, 0.38, 0.42), slightly cool |
 | Ground color (ambient from below) | (0.18, 0.16, 0.13), darker and warm |
 
-There are no textures, shadows, fog, specular highlights or gamma correction: vertex colors are
-treated as linear and written to the canvas as they are. `Shade` is useful for computing expected
-pixel colors in tests.
+There are no textures, fog, specular highlights or gamma correction: vertex colors are treated as
+linear and written to the canvas as they are. `Shade` is useful for computing expected pixel colors in
+tests.
+
+## Shadows
+
+The excavator casts a sun shadow onto the soil and onto itself (the house shades the tracks, the boom
+the house). It is one **shadow map**: a depth texture rendered from the sun every frame.
+
+| `ShadowSettings` (`GameScene.Shadows`) | Default | Meaning |
+|---|---|---|
+| `Enabled` | true | Off: no shadow pass, frames are drawn unshadowed (as `default(ShadowSettings)`). |
+| `Resolution` | 1024 | Edge length of the square map in texels (64–4096). |
+| `DepthBias` | 0.01 m | Constant bias along the light, converted to depth-buffer units over the pass's depth range. |
+| `NormalOffset` | 1.5 texels | The receiver is looked up this far along its normal, scaled by 1 − n·l (more on grazing faces). |
+
+**Fitting (Core, `ShadowProjection.Fit`).** The light view is a pure rotation from the world origin
+along the light direction (`LightView`). The world bounds of the excavator's parts (each mesh's box,
+placed by its model matrix) are transformed into it. The square around them gets a margin of 0.25 m,
+its edge is rounded up to whole 0.5 m steps (twice, which leaves slack for the snapping), and its corner
+is snapped to whole texels. While the machine drives, the map therefore moves by whole texels and keeps
+its texel size, so the shadow's edges do not shimmer; the size changes only when the machine's extent
+crosses a step (turning, stretching the arm). The default map covers about 10–14 m (about 1 cm per
+texel), not the 64 m of soil. The orthographic depth range (`GlProjection.Orthographic`, depth mapped to
+[−1, 1]) covers only the casters plus the margin. `ShadowPass` carries the matrices and the biases in
+shader units; `ShadowPass.ToShadowMap` maps a world point into the map for tests.
+
+**Depth pass (`webgl.js`, `drawShadowCasters`).** A depth-only program draws every caster into a
+`DEPTH_COMPONENT24` texture attached to a framebuffer without color. **Front faces are culled**, so
+the map holds the casters' back faces: a lit face never compares against itself, which keeps the flat
+low-poly faces free of acne without a large bias. Only the excavator casts; the soil does not yet.
+
+**Lookup (fragment shader, `sunlight()`).** The world position, pushed along the normal by the normal
+offset, is projected into the map. Outside the map the fragment is lit. Depths beyond the far plane
+(the ground under the machine) are clamped to it, so they stay shadowed where a caster is in front of
+them. The constant bias is subtracted, and **3 × 3 PCF** taps of a `sampler2DShadow` with `LINEAR`
+filtering (each tap a bilinear 2 × 2 comparison) give soft edges. Faces turned away from the sun skip
+the lookup: they get no direct light anyway.
+
+**Without a shadow pass** (`beginFrame` resets it), the frame is drawn unshadowed. The shadow texture
+always exists, even then, because a `sampler2DShadow` must always see a valid comparison texture.
 
 ## WebGL2 backend
 
 - **Context:** `canvas.getContext('webgl2', { antialias: true, depth: true })`. Depth test is on,
   back faces are culled, and front faces are counter-clockwise. Without WebGL2, the game shows a
   translated message instead of starting.
-- **Shaders:** GLSL ES 3.00, one program. The vertex shader transforms the position and the normal.
-  The fragment shader does the lighting above. A compile or link failure throws with the driver's info
-  log.
+- **Shaders:** GLSL ES 3.00, two programs. The main vertex shader transforms the position and the
+  normal and passes the world position on; the fragment shader does the lighting and the shadow lookup
+  above. The depth program only transforms positions with the light's view-projection. A compile or
+  link failure throws with the driver's info log.
 - **Frame data:** `BeginFrame` packs 28 floats into one interop call: view-projection (16), light
-  direction (3), light color (3), sky (3) and ground (3).
+  direction (3), light color (3), sky (3) and ground (3). `DrawShadowCasters` packs 19: the light's
+  view-projection (16), resolution, depth bias and normal offset, plus the casters' handles and
+  matrices.
 - **Draw data:** `DrawInstances` sends the mesh handles and 16 floats per model matrix. JS
   interop cannot marshal `Span<float>`, so floats travel as their raw IEEE-754 bits in
   `Span<int>`. `webgl.js` copies them into reusable `Int32Array`s that share their buffers with
   `Float32Array`s, so nothing is converted or allocated per frame.
-- **Per instance:** one `uniformMatrix4fv` and one `drawElements` call. The VAO is bound only when the
+- **Per instance:** one `uniformMatrix4fv` and one `drawElements` call, in both passes. The VAO is bound only when the
   mesh changes, which is why the batch is sorted by mesh.
 - **Resizing:** a `ResizeObserver` keeps the drawing buffer at CSS size × `IGraphicsDevice.PixelRatio`
   and updates the viewport. `GameShell.OnViewportChanged` sets that ratio to the device's
@@ -204,30 +256,45 @@ pixel colors in tests.
 | Excavator, tracked with bucket: 5 components + coupler + 4 cylinders × (barrel + rod) | 14 | 2,772 |
 | Excavator, wheeled with bucket | 14 | 2,372 |
 | Soil in the bucket, only while it holds soil | +1 | + one flat prism |
-| **Frame (tracked, empty bucket)** | **78** | **133,844** |
+| Shadow pass: the excavator again (tracked, empty bucket) | 14 | 2,772 |
+| **Frame (tracked, empty bucket)** | **92** | **136,616** |
+
+The shadow pass draws every caster again, so draw calls must stay at most **twice those without
+shadows plus 4** (78 → at most 160). Since only the excavator casts, it adds 14.
 
 `IGraphicsDevice.LastFrameStats` (`RenderStats`) reports the draw calls and triangles of the last
 frame. `MeshRegistry.Measure` computes them and validates every handle before anything reaches JS.
 `EngineSnapshot.DrawCalls` and `Triangles` expose them to browser tests. `F3` shows the frame rate. The
-unit test `GameSceneTests.Render_RoundPartsAddABoundedNumberOfTrianglesAndNoDrawCalls` pins the numbers
-above.
+unit tests `GameSceneTests.Render_RoundPartsAddABoundedNumberOfTrianglesAndNoDrawCalls` (without
+shadows) and `ShadowSceneTests.Render_DrawCallsAtMostDoubleThoseWithoutShadowsPlusASmallConstant` pin
+the numbers above; `ShadowTests` checks the bound in the browser.
 
 ## Testing
 
 - **Unit tests** (`tests/Bagger.Core.Tests`): `FakeGraphicsDevice` records `Clear`, `BeginFrame`,
   created meshes and draws. Tests assert the call order, sorted batches, draw calls and triangles.
   `MeshAssert` checks unit normals, outward winding (flat or smooth) and closed surfaces for every
-  primitive. `SceneLighting` and `GlProjection` are tested as plain math.
+  primitive. `SceneLighting`, `GlProjection` and `ShadowProjection` are tested as plain math; the fake
+  records shadow passes (`ShadowPasses`), so tests assert the pass structure.
 - **Browser tests** (`tests/Bagger.E2E/RenderingTests`): these drive the published app in headless
   Chromium. They read pixels inside the next animation frame and compare them with colors computed from
-  `Shade` (±3 per channel). They also cover context loss and restore, shader error messages, and
-  `updateMesh`. Probe flat faces of known orientation: Chromium renders in software, edges are
-  anti-aliased, and with 8-bit output a smooth surface can't be told from a faceted one near a highlight
-  or on near-black materials.
+  `Shade` (±3 per channel). They also cover context loss and restore (including the shadow map),
+  shader error messages, and `updateMesh`. Probe flat faces of known orientation: Chromium renders in
+  software, edges are anti-aliased, and with 8-bit output a smooth surface can't be told from a faceted
+  one near a highlight or on near-black materials.
+- **Shadow tests** (`tests/Bagger.E2E/ShadowTests`): `ShadowReference` rebuilds the excavator and the
+  camera of an `EngineSnapshot` (`Excavator`, `Camera`) in Core and ray-casts the excavator's
+  triangles toward the sun and toward the camera. Ground pixels clearly inside the shadow (all
+  neighbors 12 cm around shadowed too, and visible) must show the soil with ambient light only, those
+  clearly outside the sunlit soil, at spawn and after a slew. Artifact checks: the luminance of lit
+  9 × 9 patches on the ground and on the engine hood stays flat (acne), and the ground strip right behind
+  the track, where only the track shades it, is dark from the first pixel (peter-panning; a 10 cm bias
+  already fails it). Headless Chromium computes both passes' depths identically, so acne only shows
+  there when front-face culling and the biases are removed; the hood patch catches that.
 
 ## Extending the pipeline
 
-To add a rendering capability (for example a new uniform, shadows or textures):
+To add a rendering capability (for example a new uniform or textures):
 
 1. extend `IGraphicsDevice` in Core;
 2. implement it in `WebGlGraphicsDevice` and `webgl.js`, keeping the number of interop calls per frame
