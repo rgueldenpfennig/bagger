@@ -55,11 +55,57 @@ Run all tests (unit + headless browser):
 dotnet test
 ```
 
-The first browser-test run needs Chromium for Playwright:
+### Browser tests: Chromium for Playwright
+
+The browser tests (`tests/Bagger.E2E`) drive the game in headless Chromium with
+[Playwright for .NET](https://playwright.dev/dotnet/). Playwright comes with the NuGet package (no npm);
+the browser is installed once, and again only when the `Microsoft.Playwright` version changes. The
+install script is PowerShell; without `pwsh`, get it with `dotnet tool install --global PowerShell`.
+
+**Default (Windows, macOS, Debian, Ubuntu):** build, then install Chromium and the system libraries it
+needs (on Linux this uses `sudo apt-get`):
 
 ```bash
-dotnet build && pwsh tests/Bagger.E2E/bin/Debug/net11.0/playwright.ps1 install chromium
+dotnet build
+pwsh tests/Bagger.E2E/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
 ```
+
+**Other Linux distributions (Arch, Fedora, …):** `--with-deps` only knows Ubuntu's packages, so install
+the browser without it:
+
+```bash
+dotnet build
+pwsh tests/Bagger.E2E/bin/Debug/net11.0/playwright.ps1 install chromium
+```
+
+Playwright may warn *Host system is missing dependencies* and name Ubuntu packages (e.g. `libicu74`,
+`libxml2`): it looks for Ubuntu's library file names, and your distribution may have the same libraries
+in newer versions. If the tests run, ignore the warning (`PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`
+silences it). If Chromium fails with *error while loading shared libraries*, install the package that
+holds the missing library with your package manager (Arch: `pacman -F <library>` finds it). On Arch the
+usual set is:
+
+```bash
+sudo pacman -S --needed nss alsa-lib at-spi2-core libcups libxkbcommon libxcomposite libxdamage libxrandr libdrm mesa pango cairo
+```
+
+**Use a Chromium you already have** (e.g. your distribution's package, or where downloads are blocked):
+point the tests at it instead of installing Playwright's build. Your version may differ from the one
+Playwright expects, so suspect it first when a test fails only on your machine.
+
+```bash
+export BAGGER_E2E_CHROMIUM_PATH=/usr/bin/chromium
+```
+
+Run only the browser tests, or one test class:
+
+```bash
+dotnet test --project tests/Bagger.E2E
+dotnet test --project tests/Bagger.E2E --filter "FullyQualifiedName~AudioTests"
+```
+
+The website tests (`Website*Tests`) are skipped until the site is built (`npm run build` in `site/`,
+see [Website](AGENTS.md#website)).
 
 ## How this repository is developed
 
