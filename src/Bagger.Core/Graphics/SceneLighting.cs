@@ -48,6 +48,13 @@ public readonly record struct SceneLighting
     /// The lighting factor the shader applies to a vertex color for a surface with unit world-space
     /// <paramref name="normal"/>: <see cref="Ambient"/> + light · max(0, n · −direction).
     /// </summary>
-    public Vector3 Shade(Vector3 normal) =>
-        Ambient(normal) + (LightColor * MathF.Max(0, Vector3.Dot(normal, -LightDirection)));
+    public Vector3 Shade(Vector3 normal) => Shade(normal, lit: 1);
+
+    /// <summary>
+    /// The lighting factor for a surface that the directional light reaches only partly: <paramref name="lit"/> is
+    /// the fraction the shadow map lets through (0 in full shadow, 1 in full light). Shadows dim only the
+    /// directional part; the ambient light stays.
+    /// </summary>
+    public Vector3 Shade(Vector3 normal, float lit) =>
+        Ambient(normal) + (LightColor * MathF.Max(0, Vector3.Dot(normal, -LightDirection)) * Math.Clamp(lit, 0, 1));
 }
