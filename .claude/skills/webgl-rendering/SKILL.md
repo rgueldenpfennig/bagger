@@ -37,8 +37,10 @@ To add a capability: extend `IGraphicsDevice` → implement it in `WebGlGraphics
   [0, 1] (Direct3D style), but WebGL clip space expects [−1, 1] and has no `clipControl`. Never use
   it; use `GlProjection` (z mapped to [−1, 1], unit-tested).
 - **Meshes:** build them in C# with `MeshBuilder` (box, cylinder, wedge, prism, quad, polygon):
-  interleaved position/normal/color (`Mesh.FloatsPerVertex` = 9), per-face normals (flat shading),
-  CCW from outside, closed. Upload once with `IGraphicsDevice.CreateMesh` → `int` handle. Handles are
+  interleaved position/normal/color (`Mesh.FloatsPerVertex` = 9), per-face normals (flat shading) by
+  default, CCW from outside, closed. Round parts pass `SideShading.Smooth` to `AddCylinder`/`AddPrism`:
+  the side wall shares one vertex pair per profile corner whose normal averages the two adjacent faces
+  (radial for a regular polygon), end caps stay flat, and the triangle count stays the same. Upload once with `IGraphicsDevice.CreateMesh` → `int` handle. Handles are
   assigned in C# by `MeshRegistry`, which also keeps the CPU-side data; JS keeps a
   `Map<id, {vao, buffers}>`. Delete with `DeleteMesh`. Meshes that change (soil chunks) keep their
   handle: `UpdateMesh` replaces the data, and re-uploads only the vertex buffer when the index list is
@@ -50,8 +52,14 @@ To add a capability: extend `IGraphicsDevice` → implement it in `WebGlGraphics
 - **Frame:** `Clear` → `BeginFrame(view, projection, SceneLighting)` → `DrawInstances(InstanceBatch)`.
   The batch holds parallel arrays (mesh handles + 16 floats per model matrix) and reaches JS in one
   interop call; call `SortByMesh()` first so JS switches VAOs rarely. Reuse the batch every frame.
-- **Lighting:** one directional light + ambient, Lambert diffuse with vertex colors.
-  `SceneLighting.Shade(normal)` gives the factor the shader applies (useful for expected pixel colors).
+- **Lighting:** one directional light + hemispheric ambient (sky color from above, darker ground color
+  from below, blended by the world-space normal's Y: `mix(ground, sky, n.y / 2 + 0.5)`), Lambert
+  diffuse with vertex colors. The fragment shader renormalizes the interpolated normal (smooth side
+  walls vary across a face). `SceneLighting.Shade(normal)` gives the factor the shader applies (useful
+  for expected pixel colors); keep it and `webgl.js` in step.
+- **8-bit pixel checks have limits:** near a Lambert maximum, or on near-black materials (tires are
+  0.05), neighboring pixels round to the same value whether the surface is smooth or faceted. Pin
+  normals and lighting math in unit tests; in E2E tests probe flat faces of known orientation.
 - **Resizing/DPI:** `webgl.js` keeps the drawing buffer at CSS size × `devicePixelRatio` and updates
   the viewport. Read `IGraphicsDevice.Width/Height` each frame for the aspect ratio.
 - **Context loss:** `webgl.js` calls `preventDefault()` on `webglcontextlost`, rebuilds its state
