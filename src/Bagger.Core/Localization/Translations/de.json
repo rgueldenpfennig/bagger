@@ -86,5 +86,16 @@
   "pad.dpad": "Steuerkreuz {direction}",
   "pad.back": "Back",
   "pad.start": "Start",
-  "pad.home": "Home"
+  "pad.home": "Home",
+  "touch.leftStick.work": "Schwenken · Stiel",
+  "touch.leftStick.drive": "Fahren · Lenken",
+  "touch.rightStick": "Ausleger · Gerät",
+  "touch.mode.work": "Arbeiten",
+  "touch.mode.drive": "Fahren",
+  "touch.changeTool": "Gerät",
+  "touch.camera": "Kamera",
+  "touch.garage": "Garage",
+  "touch.pause": "Pause",
+  "rotate.title": "Bitte Gerät drehen",
+  "rotate.text": "Bagger wird im Querformat gespielt."
 }

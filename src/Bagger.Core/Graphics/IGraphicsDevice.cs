@@ -19,6 +19,12 @@ public interface IGraphicsDevice
     /// <summary>Current drawing-buffer height in device pixels.</summary>
     int Height { get; }
 
+    /// <summary>
+    /// Drawing-buffer pixels per CSS pixel: the backend sizes the drawing buffer to the displayed size times this ratio
+    /// (see <see cref="Graphics.PixelRatio.Effective"/>). Starts at 1.
+    /// </summary>
+    double PixelRatio { get; set; }
+
     /// <summary>Draw calls and triangles of the most recent frame (reset by <see cref="BeginFrame"/>).</summary>
     RenderStats LastFrameStats { get; }
 

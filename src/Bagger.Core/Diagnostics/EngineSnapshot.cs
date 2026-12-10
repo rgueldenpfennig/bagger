@@ -92,4 +92,13 @@ public sealed record EngineSnapshot(
 
     /// <summary>Which button names the gamepad shows in the key help.</summary>
     public GamepadStyle GamepadStyle { get; init; }
+
+    /// <summary>Whether the on-screen touch controls are shown.</summary>
+    public bool TouchControlsVisible { get; init; }
+
+    /// <summary>What the left touch joystick does: <c>"work"</c> (swing and stick) or <c>"drive"</c>.</summary>
+    public TouchMode TouchMode { get; init; }
+
+    /// <summary>Drawing-buffer pixels per CSS pixel: the device's pixel ratio, capped (see <see cref="Graphics.PixelRatio"/>).</summary>
+    public double PixelRatio { get; init; } = 1;
 }

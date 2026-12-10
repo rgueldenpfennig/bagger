@@ -290,8 +290,9 @@ public sealed class TouchControlsTests
         var controls = Create();
         var center = CenterOf(TouchControlId.RightStick);
 
-        controls.Handle(Touch(1, PointerPhase.Down, center + new Vector2(0, 100)));
-        controls.Handle(Touch(1, PointerPhase.Cancel, center + new Vector2(0, 100)));
+        controls.Handle(Touch(1, PointerPhase.Down, center + new Vector2(0, 60)));
+        Assert.AreNotEqual(Vector2.Zero, controls.RightKnob);
+        controls.Handle(Touch(1, PointerPhase.Cancel, center + new Vector2(0, 60)));
 
         Assert.AreEqual(ActionFrame.None, controls.Read());
         Assert.AreEqual(Vector2.Zero, controls.RightKnob);

@@ -269,4 +269,37 @@ public static class TextKeys
 
     /// <summary>Name of the gamepad's center (vendor) button.</summary>
     public const string PadHome = "pad.home";
+
+    /// <summary>Touch control: the left joystick in Work mode (swing and stick).</summary>
+    public const string TouchLeftStickWork = "touch.leftStick.work";
+
+    /// <summary>Touch control: the left joystick in Drive mode (drive and steer).</summary>
+    public const string TouchLeftStickDrive = "touch.leftStick.drive";
+
+    /// <summary>Touch control: the right joystick (boom and tool).</summary>
+    public const string TouchRightStick = "touch.rightStick";
+
+    /// <summary>Touch control: the mode button while the left joystick works the arm.</summary>
+    public const string TouchModeWork = "touch.mode.work";
+
+    /// <summary>Touch control: the mode button while the left joystick drives.</summary>
+    public const string TouchModeDrive = "touch.mode.drive";
+
+    /// <summary>Touch control: the button that changes the tool.</summary>
+    public const string TouchChangeTool = "touch.changeTool";
+
+    /// <summary>Touch control: the button that switches the camera view.</summary>
+    public const string TouchCamera = "touch.camera";
+
+    /// <summary>Touch control: the button that opens the garage.</summary>
+    public const string TouchGarage = "touch.garage";
+
+    /// <summary>Touch control: the button that pauses the game.</summary>
+    public const string TouchPause = "touch.pause";
+
+    /// <summary>Title of the screen shown while a phone or tablet is held upright.</summary>
+    public const string RotateTitle = "rotate.title";
+
+    /// <summary>Explanation on the screen shown while a phone or tablet is held upright.</summary>
+    public const string RotateText = "rotate.text";
 }
