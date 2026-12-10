@@ -57,7 +57,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   Audio/                 IAudioDevice (sound abstraction; states Locked/Running/Suspended/Unavailable), SoundSynth
                          (deterministic clips from oscillators, noise and an envelope), SoundClip, AudioBatch
                          (per-frame voices), SoundPlayer (drops sounds unless running, one submit per frame),
-                         MenuSounds (tick, click and back click on ScreenFeedback)
+                         MenuSounds (a click when an item is confirmed; focus moves and Back are silent)
   Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests; FrameRateCounter (F3 readout);
                          BuildVersion (the version players see)
   Localization/          Translations (embedded tables Translations/<lang>.json) + TextKeys, NumberFormatter,

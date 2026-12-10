@@ -20,7 +20,7 @@ namespace Bagger.Core;
 /// <see cref="GameStateMachine"/> and the <see cref="ScreenStack"/>, routes keyboard input either to the
 /// open screen or to the game, and defines the main-menu, pause, settings and garage screens. All their texts
 /// come from the translation tables of the current <see cref="PlayerSettings"/>; when a setting changes,
-/// every open screen is rebuilt in the new language. Screen navigation plays the <see cref="MenuSounds"/>.
+/// every open screen is rebuilt in the new language. Confirming a screen item plays the <see cref="MenuSounds"/> click.
 /// Host-independent; the web host only forwards browser events here. Next to the screens it presents two non-modal
 /// layers: the HUD with the machine's values and the key help panel generated from the active device's bindings; both
 /// are hidden while a modal screen is open.
@@ -473,7 +473,13 @@ public sealed class GameShell
         _scene?.World.Events.Publish(new GameStateChanged(transition.From, transition.To));
     }
 
-    private void OnScreenFeedback(ScreenFeedback feedback) => Sound.PlayOneShot(MenuSounds.ClipFor(feedback));
+    private void OnScreenFeedback(ScreenFeedback feedback)
+    {
+        if (MenuSounds.ClipFor(feedback) is { } clip)
+        {
+            Sound.PlayOneShot(clip);
+        }
+    }
 
     private void OnSettingsChanged(PlayerSettings settings)
     {
