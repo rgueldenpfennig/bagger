@@ -213,7 +213,8 @@ public sealed record EngineState(
     string TouchMode,
     double PixelRatio,
     CameraState? Camera,
-    ShadowState? Shadow)
+    ShadowState? Shadow,
+    DisplayState Display)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
@@ -221,7 +222,7 @@ public sealed record EngineState(
         $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} level={Level} soil={SoilVolume} toolFill={ToolFill} toolCapacity={ToolCapacity} toolDepth={ToolDepth} cutting={IsCutting} chunksRebuilt={ChunksRebuiltLastFrame} " +
         $"audio={Audio.State}/{Audio.OneShotsPlayed}/{Audio.OutputLevel:0.####} volume={Audio.MasterVolume}/{Audio.EffectsVolume}/{(Audio.Muted ? "muted" : "on")}/{Audio.MasterGain:0.####} " +
         $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}] keyHelp={KeyHelpVisible} device={ActiveInputDevice} gamepad={GamepadConnected}/{GamepadStyle} " +
-        $"touch={TouchControlsVisible}/{TouchMode} pixelRatio={PixelRatio}";
+        $"touch={TouchControlsVisible}/{TouchMode} pixelRatio={PixelRatio} fullscreen={Display.Fullscreen} (supported: {Display.FullscreenSupported})";
 }
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.ExcavatorSnapshot.</summary>
@@ -243,6 +244,9 @@ public sealed record CameraState(PointState Position, PointState Target, float F
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.ShadowSnapshot.</summary>
 public sealed record ShadowState(int Resolution, float Size);
+
+/// <summary>Mirror of Bagger.Core.Diagnostics.DisplaySnapshot.</summary>
+public sealed record DisplayState(bool FullscreenSupported, bool Fullscreen);
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.AudioSnapshot.</summary>
 public sealed record AudioStateSnapshot(
