@@ -20,10 +20,15 @@ internal static partial class AudioInterop
     [JSImport("loadClip", Module)]
     internal static partial void LoadClip(int id, int sampleRate, [JSMarshalAs<JSType.MemoryView>] Span<int> sampleBits);
 
-    /// <param name="voiceBits">Clip id, gain and pitch per voice as raw float bits.</param>
+    /// <param name="voiceBits">Clip id, gain and pitch per one-shot as raw float bits.</param>
+    /// <param name="loopBits">Clip id, gain and pitch per looped voice as raw float bits; loops not listed stop.</param>
     /// <param name="masterGain">Linear gain of the master output.</param>
     /// <param name="effectsGain">Linear gain of the effects bus.</param>
     /// <returns>The RMS level of the master output.</returns>
     [JSImport("submit", Module)]
-    internal static partial double Submit([JSMarshalAs<JSType.MemoryView>] Span<int> voiceBits, double masterGain, double effectsGain);
+    internal static partial double Submit(
+        [JSMarshalAs<JSType.MemoryView>] Span<int> voiceBits,
+        [JSMarshalAs<JSType.MemoryView>] Span<int> loopBits,
+        double masterGain,
+        double effectsGain);
 }
