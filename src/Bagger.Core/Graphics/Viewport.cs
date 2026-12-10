@@ -19,10 +19,10 @@ public readonly record struct Viewport(float Width, float Height, double DeviceP
     public bool NeedsRotation => TouchScreen && IsPortrait;
 
     /// <summary>
-    /// Whether the game offers full screen: a touch screen held sideways in a browser that supports it. Desktops have
-    /// <c>F11</c>, and upright the rotate hint covers everything anyway.
+    /// Whether the game offers full screen: the browser supports it and the device is not a touch screen held upright,
+    /// where the rotate hint covers everything anyway. Desktops get it too, for players who do not know <c>F11</c>.
     /// </summary>
-    public bool OffersFullscreen => TouchScreen && !IsPortrait && FullscreenSupported;
+    public bool OffersFullscreen => FullscreenSupported && !NeedsRotation;
 }
 
 /// <summary>How many drawing-buffer pixels the game renders per CSS pixel.</summary>

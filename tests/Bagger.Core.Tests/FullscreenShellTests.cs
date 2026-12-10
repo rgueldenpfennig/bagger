@@ -72,7 +72,7 @@ public sealed class FullscreenShellTests
     }
 
     [TestMethod]
-    [DataRow(false, 844f, 390f, true, DisplayName = "Desktop (fine pointer)")]
+    [DataRow(false, 1280f, 720f, false, DisplayName = "Desktop browser without support")]
     [DataRow(true, 844f, 390f, false, DisplayName = "Browser without support (iPhone Safari)")]
     [DataRow(true, 390f, 844f, true, DisplayName = "Portrait")]
     public void MainMenu_WhereFullScreenIsNotOffered_HasNoButton(bool touch, float width, float height, bool supported)
@@ -85,11 +85,11 @@ public sealed class FullscreenShellTests
     }
 
     [TestMethod]
-    public void PauseScreen_OnTheDesktop_HasNoButton()
+    public void PauseScreen_OnTheDesktop_OffersFullScreen()
     {
         var shell = CreatePausedShell(new Viewport(1280, 720, 1, TouchScreen: false, FullscreenSupported: true));
 
-        Assert.IsNull(FullscreenItem(shell.Screens.Top));
+        Assert.AreEqual("Full screen", FullscreenItem(shell.Screens.Top)!.Label);
     }
 
     [TestMethod]
@@ -232,13 +232,24 @@ public sealed class FullscreenShellTests
     }
 
     [TestMethod]
-    public void ViewportReport_PointerBecomesFine_RemovesTheButton()
+    public void ViewportReport_SupportGoesAway_RemovesTheButton()
     {
         var (shell, _) = CreateShell(Phone);
 
-        shell.OnViewportChanged(Phone with { TouchScreen = false });
+        shell.OnViewportChanged(Phone with { FullscreenSupported = false });
 
         Assert.IsNull(FullscreenItem(shell.Screens.Top));
+    }
+
+    [TestMethod]
+    public void ViewportReport_UprightWindowWithAFinePointer_KeepsTheButton()
+    {
+        var (shell, _) = CreateShell(Phone with { TouchScreen = false });
+
+        shell.OnViewportChanged(Phone with { TouchScreen = false, Width = 400, Height = 800 });
+
+        Assert.IsNotNull(FullscreenItem(shell.Screens.Top));
+        Assert.IsFalse(shell.IsRotateHintShown);
     }
 
     [TestMethod]

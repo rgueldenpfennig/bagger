@@ -53,11 +53,13 @@ public sealed class ViewportTests
 
     [TestMethod]
     [DataRow(true, 844f, 390f, true, true, DisplayName = "Touch screen in landscape with support")]
-    [DataRow(false, 844f, 390f, true, false, DisplayName = "Desktop (fine pointer)")]
-    [DataRow(true, 390f, 844f, true, false, DisplayName = "Portrait")]
+    [DataRow(false, 1280f, 720f, true, true, DisplayName = "Desktop with support")]
+    [DataRow(false, 400f, 800f, true, true, DisplayName = "A narrow desktop window")]
+    [DataRow(false, 1280f, 720f, false, false, DisplayName = "Desktop without support")]
+    [DataRow(true, 390f, 844f, true, false, DisplayName = "Touch screen held upright")]
     [DataRow(true, 844f, 390f, false, false, DisplayName = "Browser without support (iPhone Safari)")]
     [DataRow(true, 500f, 500f, true, true, DisplayName = "Square is not portrait")]
-    public void OffersFullscreen_OnlyOnATouchScreenHeldSidewaysWithSupport(bool touch, float width, float height, bool supported, bool expected)
+    public void OffersFullscreen_WithSupportUnlessATouchScreenIsHeldUpright(bool touch, float width, float height, bool supported, bool expected)
     {
         Assert.AreEqual(expected, new Viewport(width, height, 2, touch, FullscreenSupported: supported).OffersFullscreen);
     }
