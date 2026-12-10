@@ -51,6 +51,10 @@ To add a capability: extend `IGraphicsDevice` → implement it in `WebGlGraphics
   unchanged (`bufferSubData` when the size matches). `SoilRenderer` rebuilds only dirty chunks, at most
   N per frame (`EngineSnapshot.ChunksRebuiltLastFrame`). Model matrices must be rigid or uniformly
   scaled (the shader uses `mat3(u_model)` as normal matrix); bake non-uniform sizes into the mesh.
+  Exception: a scale along one local axis is safe for a mesh whose normals have no component along
+  that axis (the open hose piece, stretched along Y by `ExcavatorRenderer.HosePiece`); test the
+  transformed normals as `HoseTests` does. Parts that move with joints (hoses) are chains of such
+  pieces placed per frame, never rebuilt meshes.
 - **Shaders:** GLSL ES 3.00 (`#version 300 es`). Compile/link failures must throw with the info log
   so tests fail loudly.
 - **Frame:** `Clear` → `BeginFrame(view, projection, SceneLighting)` → `DrawShadowCasters(ShadowPass,
