@@ -5,12 +5,14 @@ public sealed class DiggingTests : BrowserTest
 {
     private const double BucketCapacity = 0.7;      // BuiltInParts.Bucket, in m³
     private const double VolumeTolerance = 1e-6;    // m³; soil + tool volume is conserved up to rounding
+    private const double MaxPushDepth = 0.1;        // DigTuning.MaxPushDepth, in m
     private static readonly int[] Grass = [93, 130, 59, 255]; // the untouched flat soil (see RenderingTests)
 
-    // A grid below the cab (cab view), where the bucket digs when the boom is lowered and the bucket curled. Where the
-    // hole shows exactly depends a little on how long the keys were held.
+    // A grid in front of the cab (cab view), where the bucket digs in DigAsync; the bucket hangs there at spawn, so the
+    // boom is raised before the untouched soil is checked. Where the hole shows exactly depends a little on how long the
+    // keys were held.
     private static readonly (double X, double Y)[] DugArea =
-        [.. from x in new[] { 0.5, 0.53, 0.56, 0.59 } from y in new[] { 0.85, 0.88, 0.91, 0.94 } select (x, y)];
+        [.. from x in new[] { 0.53, 0.55, 0.57, 0.59 } from y in new[] { 0.61, 0.63, 0.65, 0.67 } select (x, y)];
 
     [TestMethod]
     public async Task LoweringCurlingAndRaising_FillsTheBucketFromTheSoil()
@@ -30,6 +32,32 @@ public sealed class DiggingTests : BrowserTest
         await Page.Keyboard.PressAsync("KeyT");
         var after = await WaitForStateAsync(s => s.Tick > full.Tick + 10);
         Assert.AreEqual("bucket", after.Excavator!.Tool, "The tool cannot be changed while it holds soil.");
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task HoldingLowerBoom_StopsTheBucketOnTheSoilWithoutDigging()
+    {
+        await OpenGameAsync();
+        var start = await GetStateAsync();
+        Assert.AreEqual(0.0, start.ToolDepth!.Value, "The bucket starts above the soil.");
+
+        var deepest = 0.0;
+        await Page.Keyboard.DownAsync("KeyK");
+        var held = await WaitForStateAsync(
+            s =>
+            {
+                deepest = Math.Max(deepest, s.ToolDepth!.Value);
+                return s.Tick >= start.Tick + 180;
+            },
+            timeoutMs: 20_000);
+        await Page.Keyboard.UpAsync("KeyK");
+
+        Assert.IsLessThanOrEqualTo(MaxPushDepth + 0.01, deepest, "The back of the bucket is not pushed into the soil.");
+        Assert.IsGreaterThan(MaxPushDepth - 0.01, held.ToolDepth!.Value, "It rests on the soil.");
+        Assert.AreEqual(0.0, held.ToolFill);
+        Assert.AreEqual(start.SoilVolume!.Value, held.SoilVolume!.Value, "No soil was removed.");
+        Assert.IsGreaterThan(-0.7f, held.Excavator!.Joints.Boom, "The boom stopped above its lower limit (−45°).");
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
 
@@ -58,6 +86,9 @@ public sealed class DiggingTests : BrowserTest
         await OpenGameAsync();
         await Page.Keyboard.PressAsync("KeyC");
         await WaitForStateAsync(s => s.CameraMode == "Cab");
+        await HoldAsync("KeyI", s => s.Excavator!.Joints.Boom > 0.9f);
+        var raised = await GetStateAsync();
+        await WaitForStateAsync(s => s.Tick > raised.Tick + 30);
         foreach (var pixel in await ReadPixelsAsync(DugArea))
         {
             AssertColor(Grass, pixel, 3, "Untouched soil below the cab");
@@ -75,19 +106,33 @@ public sealed class DiggingTests : BrowserTest
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
 
-    // The dig cycle with keys: lower the boom (K) into the soil, curl the bucket (U) until it is full, raise it (I).
+    // A realistic dig cycle with keys: stick out (L), lower the boom (K) until the bucket touches the soil (its back
+    // rests on it, its opening faces the machine), pull the stick in (J) so the bucket cuts through the soil until it
+    // is full, then raise the boom (I) while curling the bucket (U), so it keeps its soil. The bucket is not opened
+    // further (O): opened wide, it fills deep in one stroke and pours its soil out while it comes up, and in headless
+    // Chromium a held key overshoots too far to open it just a little.
     private async Task<EngineState> DigAsync()
     {
-        await HoldAsync("KeyK", s => s.Excavator!.Joints.Boom < -0.25f);
-        await HoldAsync("KeyU", s => s.ToolFill > 0.6);
-        await HoldAsync("KeyI", s => s.Excavator!.Joints.Boom > 0.3f);
+        await HoldAsync("KeyL", s => s.Excavator!.Joints.Stick > -1.3f);
+        await HoldAsync("KeyK", s => s.ToolDepth > 0);
+        await HoldAsync("KeyJ", s => s.ToolFill > 0.6);
+        await HoldAsync(["KeyI", "KeyU"], s => s.Excavator!.Joints.Boom > 0.3f);
         return await WaitForStateAsync(s => s.HeldKeys.Count == 0);
     }
 
-    private async Task HoldAsync(string key, Func<EngineState, bool> until)
+    private Task HoldAsync(string key, Func<EngineState, bool> until) => HoldAsync([key], until);
+
+    private async Task HoldAsync(string[] keys, Func<EngineState, bool> until)
     {
-        await Page.Keyboard.DownAsync(key);
+        foreach (var key in keys)
+        {
+            await Page.Keyboard.DownAsync(key);
+        }
+
         await WaitForStateAsync(until, timeoutMs: 20_000);
-        await Page.Keyboard.UpAsync(key);
+        foreach (var key in keys)
+        {
+            await Page.Keyboard.UpAsync(key);
+        }
     }
 }
