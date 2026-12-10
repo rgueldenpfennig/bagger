@@ -17,6 +17,15 @@ public sealed class RenderingTests : BrowserTest
     private static readonly int[] BodyTop = PixelPrediction.Lit(ExcavatorPalette.Body, Vector3.UnitY);
     private static readonly int[] Grass = PixelPrediction.Lit(SoilColors.Grass, Vector3.UnitY);
 
+    // The house's side on the cab side (normal −Z, n · −l = 0.337: partly sunlit) and the counterweight's rear face
+    // (normal −X, turned away from the sun: ambient light only), at spawn in the chase view.
+    private static readonly (double X, double Y) SideProbe = (0.48, 0.60);
+    private static readonly (double X, double Y) RearProbe = (0.56, 0.68);
+
+    // The chase view at spawn, before lighting became linear (#65): the mean luma (Rec. 709 weights on the sRGB bytes)
+    // of the 1280 × 720 canvas, measured on main at 78da002.
+    private const double MeanLumaBeforeLinearLighting = 127.8;
+
     private const int Tolerance = 2;
 
     [TestMethod]
@@ -29,6 +38,41 @@ public sealed class RenderingTests : BrowserTest
         AssertColor(BodyTop, pixels[0], Tolerance, "Excavator body (engine hood)");
         AssertGround(pixels[1]);
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task LitFaces_MatchTheCorePrediction()
+    {
+        await OpenGameAsync();
+
+        var pixels = await ReadPixelsAsync(BodyProbe, SideProbe, RearProbe);
+
+        AssertColor(BodyTop, pixels[0], Tolerance, "Engine hood, facing up");
+        AssertColor(PixelPrediction.Lit(ExcavatorPalette.Body, -Vector3.UnitZ), pixels[1], Tolerance, "House side, facing −Z (partly sunlit)");
+        AssertColor(PixelPrediction.Lit(ExcavatorPalette.Body, -Vector3.UnitX), pixels[2], Tolerance, "Counterweight rear, facing −X (ambient only)");
+    }
+
+    [TestMethod]
+    public async Task Frame_MeanLuminanceStaysWithinTenPercentOfBeforeLinearLighting()
+    {
+        await OpenGameAsync();
+        await WaitForStateAsync(s => s.Tick >= 60);
+
+        var mean = await Page.EvaluateAsync<double>("""
+            () => new Promise(resolve => requestAnimationFrame(() => {
+              const gl = document.querySelector('[data-testid=game-canvas]').getContext('webgl2');
+              const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+              const px = new Uint8Array(w * h * 4);
+              gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+              let sum = 0;
+              for (let i = 0; i < px.length; i += 4) {
+                sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+              }
+              resolve(sum / (w * h));
+            }))
+            """);
+
+        Assert.AreEqual(MeanLumaBeforeLinearLighting, mean, MeanLumaBeforeLinearLighting * 0.1, "Mean luma of the chase view at spawn.");
     }
 
     [TestMethod]
