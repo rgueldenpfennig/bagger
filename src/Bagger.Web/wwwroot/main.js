@@ -1,5 +1,5 @@
 // Boots the .NET WebAssembly runtime and wires the browser (WebGL canvas, UI overlay, HUD, audio, keyboard,
-// gamepad, touch, viewport, focus, animation frames) to the C# game shell. Keep this file thin: game logic belongs in C# (Bagger.Core).
+// gamepad, touch, viewport and full screen, focus, animation frames) to the C# game shell. Keep this file thin: game logic belongs in C# (Bagger.Core).
 import { dotnet } from './_framework/dotnet.js';
 import * as webgl from './webgl.js';
 import * as ui from './ui.js';
@@ -8,6 +8,7 @@ import * as storage from './storage.js';
 import * as audio from './audio.js';
 import * as gamepad from './gamepad.js';
 import * as touch from './touch.js';
+import * as display from './display.js';
 
 // All player-facing text comes translated from C#; only "Loading…" in index.html is shown before .NET runs.
 const canvas = document.getElementById('game-canvas');
@@ -38,6 +39,7 @@ setModuleImports('bagger/hud', hud);
 setModuleImports('bagger/storage', storage);
 setModuleImports('bagger/audio', audio);
 setModuleImports('bagger/touch', touch);
+setModuleImports('bagger/display', display);
 
 const exports = await getAssemblyExports(getConfig().mainAssemblyName);
 const host = exports.Bagger.Web.GameHost;
@@ -83,12 +85,19 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// The window's size, pixel ratio and primary pointer → C#: at start, on resize and rotation, and when the pixel ratio
-// changes (browser zoom, another monitor). C# lays out the touch controls, caps the pixel ratio and asks to turn a
-// phone held upright.
+// The window's size, pixel ratio, primary pointer and full screen → C#: at start, on resize and rotation, when the pixel
+// ratio changes (browser zoom, another monitor) and when the page enters or leaves full screen (also with the browser's
+// own gesture or Escape). C# lays out the touch controls, caps the pixel ratio, asks to turn a phone held upright and
+// offers or relabels the full-screen button.
 const coarsePointer = matchMedia('(pointer: coarse)');
 const reportViewport = () =>
-  host.OnViewport(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, coarsePointer.matches);
+  host.OnViewport(
+    window.innerWidth,
+    window.innerHeight,
+    window.devicePixelRatio || 1,
+    coarsePointer.matches,
+    display.isSupported(),
+    display.isFullscreen());
 const watchPixelRatio = () => {
   matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`).addEventListener('change', () => {
     reportViewport();
@@ -97,6 +106,7 @@ const watchPixelRatio = () => {
 };
 window.addEventListener('resize', reportViewport);
 coarsePointer.addEventListener('change', reportViewport);
+display.setChangeHandler(reportViewport);
 watchPixelRatio();
 reportViewport();
 
