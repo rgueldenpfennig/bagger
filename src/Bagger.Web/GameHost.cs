@@ -51,7 +51,7 @@ public static partial class GameHost
         var scene = new GameScene();
         var version = BuildVersion.ToDisplay(typeof(GameHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
         _audio = new WebAudioDevice();
-        _shell = new GameShell(scene, _graphics, settings: settings, scene: scene, version: version, audio: _audio);
+        _shell = new GameShell(scene, _graphics, settings: settings, scene: scene, version: version, audio: _audio, display: new BrowserDisplay());
         Shell.Start();
         PushUi();
         return true;
@@ -87,13 +87,14 @@ public static partial class GameHost
     }
 
     /// <summary>
-    /// Called by main.js at start and whenever the window is resized or rotated: its size in CSS pixels, the
-    /// <c>devicePixelRatio</c> and whether the primary pointer is a finger (<c>pointer: coarse</c>).
+    /// Called by main.js at start and whenever the window is resized or rotated or the page enters or leaves full screen:
+    /// its size in CSS pixels, the <c>devicePixelRatio</c>, whether the primary pointer is a finger
+    /// (<c>pointer: coarse</c>), whether the browser supports full screen and whether the page is in it.
     /// </summary>
     [JSExport]
-    public static void OnViewport(double width, double height, double devicePixelRatio, bool touchScreen)
+    public static void OnViewport(double width, double height, double devicePixelRatio, bool touchScreen, bool fullscreenSupported, bool fullscreen)
     {
-        Shell.OnViewportChanged(new Viewport((float)width, (float)height, devicePixelRatio, touchScreen));
+        Shell.OnViewportChanged(new Viewport((float)width, (float)height, devicePixelRatio, touchScreen, fullscreenSupported, fullscreen));
         PushUi();
     }
 
