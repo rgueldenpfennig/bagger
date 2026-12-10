@@ -8,4 +8,7 @@ public enum InputDevice
 
     /// <summary>A gamepad with the browser's <c>standard</c> mapping, read through a <see cref="GamepadMap"/>.</summary>
     Gamepad,
+
+    /// <summary>A touch screen, worked with the on-screen <see cref="TouchControls"/>.</summary>
+    Touch,
 }

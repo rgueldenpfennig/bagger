@@ -14,6 +14,8 @@ internal sealed class FakeGraphicsDevice(int width = 640, int height = 480) : IG
 
     public int Height { get; set; } = height;
 
+    public double PixelRatio { get; set; } = 1;
+
     public RenderStats LastFrameStats { get; set; }
 
     /// <summary>Every call in order, e.g. "Clear", "CreateMesh", "BeginFrame", "DrawInstances".</summary>

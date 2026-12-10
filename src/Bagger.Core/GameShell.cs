@@ -25,7 +25,9 @@ namespace Bagger.Core;
 /// Host-independent; the web host only forwards browser events here. Next to the screens it presents two non-modal
 /// layers: the HUD with the machine's values and the key help panel generated from the active device's bindings; both
 /// are hidden while a modal screen is open.
-/// The last device that produced input (keyboard or gamepad) is the <see cref="ActiveDevice"/>.
+/// The last device that produced input (keyboard, gamepad or touch screen) is the <see cref="ActiveDevice"/>; while it is
+/// the touch screen, on-screen <see cref="TouchControls"/> replace the key help. A phone or tablet held upright gets a
+/// screen asking to turn it sideways (see <see cref="OnViewportChanged"/>).
 /// </summary>
 public sealed class GameShell
 {
@@ -92,6 +94,12 @@ public sealed class GameShell
     /// <summary>Garage text item that explains why a respawn failed.</summary>
     public const string ErrorItemId = "error";
 
+    /// <summary>Screen id of the hint shown while a phone or tablet is held upright.</summary>
+    public const string RotateScreenId = "rotate";
+
+    /// <summary>Rotate-hint note that says the game is played in landscape.</summary>
+    public const string RotateTextItemId = "text";
+
     /// <summary>Key that shows or hides the frame-rate readout, in every state.</summary>
     public const string FrameRateKey = "F3";
 
@@ -104,8 +112,14 @@ public sealed class GameShell
     private readonly KeyboardBindings _keyboardBindings;
     private GamepadBindings _gamepadBindings;
     private static readonly UnitSystem[] UnitSystemChoices = [UnitSystem.Metric, UnitSystem.Imperial];
+    private static readonly Viewport DefaultViewport = new(1280, 720, 1, TouchScreen: false);
 
     private readonly GameScene? _scene;
+    private readonly IGraphicsDevice _graphics;
+    private readonly TouchControls _touch = new(TouchLayout.Create(DefaultViewport.Width, DefaultViewport.Height));
+    private TouchView _lastTouchView;
+    private (TouchLayout Layout, TouchMode Mode, Localizer Locale)? _lastTouchLayout;
+    private Viewport _viewport = DefaultViewport;
     private string _lastFrameRateText = string.Empty;
     private PageText? _lastPageText;
     private double _lastFrameMs;
@@ -142,6 +156,7 @@ public sealed class GameShell
         Screens.Feedback += OnScreenFeedback;
         Version = version ?? BuildVersion.Unknown;
         _scene = scene;
+        _graphics = graphics;
         KeyMap = keyMap ?? scene?.KeyMap ?? KeyMap.Default;
         GamepadMap = gamepadMap ?? GamepadMap.Default;
         _keyboardBindings = new KeyboardBindings(KeyMap);
@@ -184,7 +199,8 @@ public sealed class GameShell
 
     /// <summary>
     /// The device that last produced input: a key going down makes it the keyboard, a gamepad button going down or a
-    /// stick or trigger leaving its dead zone the gamepad. Disconnecting the active gamepad makes it the keyboard.
+    /// stick or trigger leaving its dead zone the gamepad, and a finger touching the game the touch screen.
+    /// Disconnecting the active gamepad makes it the keyboard.
     /// </summary>
     public InputDevice ActiveDevice { get; private set; } = InputDevice.Keyboard;
 
@@ -194,14 +210,33 @@ public sealed class GameShell
     /// <summary>Which button names the connected gamepad shows (see <see cref="IdentifyGamepad"/>); the key help uses them.</summary>
     public GamepadStyle GamepadStyle => _gamepadBindings.Style;
 
-    /// <summary>The bindings of the <see cref="ActiveDevice"/>, which the key help panel lists.</summary>
+    /// <summary>
+    /// The bindings of the <see cref="ActiveDevice"/>, which the key help panel lists. The touch screen has no key help
+    /// (its controls are labeled on screen), so it keeps the keyboard's.
+    /// </summary>
     public IInputBindings ActiveBindings => ActiveDevice == InputDevice.Gamepad ? _gamepadBindings : _keyboardBindings;
 
     /// <summary>
     /// Whether the key help panel is shown: it is toggled on (as on first load) with the <see cref="ControlAction.KeyHelp"/>
-    /// keys, the game is playing and no modal screen is open. Closing the screen brings it back in its toggled state.
+    /// keys, the game is playing, no modal screen is open and the touch controls are not shown (the panel would cover the
+    /// right joystick). Closing the screen brings it back in its toggled state.
     /// </summary>
-    public bool KeyHelpVisible => _keyHelpOn && IsInPlay;
+    public bool KeyHelpVisible => _keyHelpOn && IsInPlay && ActiveDevice != InputDevice.Touch;
+
+    /// <summary>The on-screen joysticks and buttons for touch screens.</summary>
+    public TouchControls Touch => _touch;
+
+    /// <summary>
+    /// Whether the touch controls are shown: the touch screen is the <see cref="ActiveDevice"/>, the game is playing and no
+    /// modal screen is open. A key or the gamepad hides them again.
+    /// </summary>
+    public bool TouchControlsVisible => ActiveDevice == InputDevice.Touch && IsInPlay;
+
+    /// <summary>The browser window as last reported (see <see cref="OnViewportChanged"/>); 1280 × 720 until then.</summary>
+    public Viewport Viewport => _viewport;
+
+    /// <summary>Whether the hint asking to turn the phone or tablet sideways is shown.</summary>
+    public bool IsRotateHintShown => Screens.Screens.Any(screen => screen.Id == RotateScreenId);
 
     /// <summary>Whether the HUD is shown: there is a scene, the game is playing and no modal screen is open.</summary>
     public bool HudVisible => _scene is not null && IsInPlay;
@@ -214,7 +249,7 @@ public sealed class GameShell
     /// <summary>True while the garage is open, also when another screen (e.g. pause) covers it.</summary>
     public bool IsGarageOpen => Screens.Screens.Any(screen => screen.Id == GarageScreenId);
 
-    /// <summary>True when the garage can be opened: there is a scene, the game is playing and no screen is open.</summary>
+    /// <summary>True when the garage can be opened: there is a scene, the game is playing and no modal screen is open.</summary>
     public bool CanOpenGarage => _scene is not null && States.Current == GameState.Playing && !Screens.IsModalOpen;
 
     /// <summary>Leaves <see cref="GameState.Boot"/> and opens the main menu.</summary>
@@ -222,6 +257,26 @@ public sealed class GameShell
     {
         States.TransitionTo(GameState.MainMenu);
         Screens.Push(CreateMainMenu());
+        UpdateRotateHint();
+    }
+
+    /// <summary>
+    /// The browser window changed (hosts call it at start and on every resize or rotation): the drawing buffer renders at
+    /// the capped pixel ratio (see <see cref="PixelRatio.Effective"/>), the touch controls are laid out for the new size
+    /// (releasing every touch), and a touch screen held upright (see <see cref="Viewport.NeedsRotation"/>) pauses a running
+    /// game and shows the <see cref="RotateScreenId"/> hint until it is turned sideways again.
+    /// </summary>
+    public void OnViewportChanged(Viewport viewport)
+    {
+        _graphics.PixelRatio = PixelRatio.Effective(viewport.DevicePixelRatio);
+        var sized = viewport.Width > 0 && viewport.Height > 0 && float.IsFinite(viewport.Width) && float.IsFinite(viewport.Height);
+        if (sized && (viewport.Width != _touch.Layout.Width || viewport.Height != _touch.Layout.Height))
+        {
+            _touch.SetLayout(TouchLayout.Create(viewport.Width, viewport.Height));
+        }
+
+        _viewport = viewport;
+        UpdateRotateHint();
     }
 
     /// <summary>
@@ -237,8 +292,11 @@ public sealed class GameShell
         }
     }
 
-    /// <summary>Handles one display frame without a gamepad (see <see cref="OnFrame(double, GamepadState)"/>).</summary>
-    public void OnFrame(double timestampMs) => OnFrame(timestampMs, GamepadState.Disconnected);
+    /// <summary>Handles one display frame without a gamepad or touches (see <see cref="OnFrame(double, GamepadState, ReadOnlySpan{PointerInput})"/>).</summary>
+    public void OnFrame(double timestampMs) => OnFrame(timestampMs, GamepadState.Disconnected, []);
+
+    /// <summary>Handles one display frame without touches (see <see cref="OnFrame(double, GamepadState, ReadOnlySpan{PointerInput})"/>).</summary>
+    public void OnFrame(double timestampMs, GamepadState gamepad) => OnFrame(timestampMs, gamepad, []);
 
     /// <summary>
     /// Handles one display frame (see <see cref="GameLoop.OnFrame"/>) with this frame's reading of the gamepad
@@ -246,15 +304,20 @@ public sealed class GameShell
     /// it (see <see cref="GamepadNavigation"/>; the <see cref="ControlAction.Garage"/> inputs also close the garage) and
     /// never reaches the game. While playing, the <see cref="ControlAction.Pause"/> inputs pause, the
     /// <see cref="ControlAction.Garage"/> inputs open the garage, the <see cref="ControlAction.KeyHelp"/> inputs show or
-    /// hide the key help, and the gamepad's actions go to the game, merged with the keyboard's. While the simulation is
+    /// hide the key help, and the gamepad's actions go to the game, merged with the keyboard's. The
+    /// <paramref name="pointers"/> since the last frame work the <see cref="Touch"/> controls while they are shown (their
+    /// pause and garage buttons act like the gamepad's), and a finger touching the game makes the touch screen the
+    /// <see cref="ActiveDevice"/>, which shows them; the touch that reveals them controls nothing. While the simulation is
     /// stopped (menus, pause), game events raised by the menus are delivered at the end of the frame instead of a tick.
     /// The frame's sounds (at most one menu click, also when an item was confirmed and a volume changed) go to the audio
     /// device last, in one call.
     /// </summary>
-    public void OnFrame(double timestampMs, GamepadState gamepad)
+    public void OnFrame(double timestampMs, GamepadState gamepad, ReadOnlySpan<PointerInput> pointers)
     {
         ArgumentNullException.ThrowIfNull(gamepad);
-        HandleGamepad(gamepad, timestampMs);
+        var gamepadActions = HandleGamepad(gamepad, timestampMs);
+        var touchActions = HandleTouch(pointers);
+        Loop.SetActions(IsInPlay ? ActionFrame.Merge(gamepadActions, touchActions) : ActionFrame.None);
         _lastFrameMs = timestampMs;
         _frameRate.AddFrame(timestampMs);
         Loop.OnFrame(timestampMs);
@@ -405,6 +468,7 @@ public sealed class GameShell
     {
         _keysDown.Clear();
         Loop.ReleaseKeys();
+        _touch.ReleaseAll();
         if (States.Current == GameState.Playing)
         {
             Pause();
@@ -477,12 +541,44 @@ public sealed class GameShell
     }
 
     /// <summary>
+    /// Returns the touch controls' layout and labels (see <see cref="TouchJson"/>) when the viewport, the language or the
+    /// <see cref="TouchMode"/> changed since the last call; the first call always returns them.
+    /// </summary>
+    public bool TryTakeTouchLayoutUpdate([NotNullWhen(true)] out string? json)
+    {
+        var current = (_touch.Layout, _touch.Mode, Locale);
+        if (_lastTouchLayout is { } last && ReferenceEquals(last.Layout, current.Layout) && last.Mode == current.Mode && ReferenceEquals(last.Locale, current.Locale))
+        {
+            json = null;
+            return false;
+        }
+
+        _lastTouchLayout = current;
+        json = TouchJson.Serialize(TouchLayoutView.Create(_touch.Layout, _touch.Mode, Locale.Text));
+        return true;
+    }
+
+    /// <summary>Returns whether the touch controls are shown, their knobs and held controls when any of it changed since the last call.</summary>
+    public bool TryTakeTouchUpdate(out TouchView view)
+    {
+        view = TouchView.Of(_touch, TouchControlsVisible);
+        if (view == _lastTouchView)
+        {
+            return false;
+        }
+
+        _lastTouchView = view;
+        return true;
+    }
+
+    /// <summary>
     /// Returns the page's language and canvas label when they changed since the last call (the first call
-    /// always returns them), so the host can update the document outside the screens.
+    /// always returns them), so the host can update the document outside the screens. The corner garage button is hidden
+    /// while the touch controls (which have their own) are shown.
     /// </summary>
     public bool TryTakePageUpdate([NotNullWhen(true)] out PageText? page)
     {
-        var current = new PageText(Locale.Language, Locale.Text[TextKeys.CanvasLabel], Locale.Text[TextKeys.GarageButton], CanOpenGarage);
+        var current = new PageText(Locale.Language, Locale.Text[TextKeys.CanvasLabel], Locale.Text[TextKeys.GarageButton], CanOpenGarage && !TouchControlsVisible);
         if (current == _lastPageText)
         {
             page = null;
@@ -520,6 +616,9 @@ public sealed class GameShell
         ActiveInputDevice = ActiveDevice,
         GamepadConnected = GamepadConnected,
         GamepadStyle = GamepadStyle,
+        TouchControlsVisible = TouchControlsVisible,
+        TouchMode = _touch.Mode,
+        PixelRatio = _graphics.PixelRatio,
     };
 
     /// <summary>A player-readable, translated description of why an excavator could not be assembled.</summary>
@@ -546,7 +645,7 @@ public sealed class GameShell
 
     // Screens first (navigation, closing the garage), else the shell's own actions; the rest goes to the game, which
     // gets nothing from the gamepad while a screen is open.
-    private void HandleGamepad(GamepadState gamepad, double timestampMs)
+    private ActionFrame HandleGamepad(GamepadState gamepad, double timestampMs)
     {
         var previous = _gamepad;
         _gamepad = gamepad;
@@ -597,8 +696,79 @@ public sealed class GameShell
             }
         }
 
-        Loop.SetActions(IsInPlay ? GamepadMap.Read(previous, gamepad) : ActionFrame.None);
+        return IsInPlay ? GamepadMap.Read(previous, gamepad) : ActionFrame.None;
     }
+
+    // Touches work the controls only while they are shown, so the touch that reveals them controls nothing. Their pause
+    // and garage buttons are the shell's; the rest goes to the game. Hidden controls hold no touch.
+    private ActionFrame HandleTouch(ReadOnlySpan<PointerInput> pointers)
+    {
+        foreach (ref readonly var pointer in pointers)
+        {
+            if (TouchControlsVisible)
+            {
+                _touch.Handle(pointer);
+            }
+
+            if (pointer is { Kind: PointerKind.Touch, Phase: PointerPhase.Down })
+            {
+                ActiveDevice = InputDevice.Touch;
+            }
+        }
+
+        var actions = ActionFrame.None;
+        if (TouchControlsVisible)
+        {
+            actions = _touch.Read();
+            if (actions.WasPressed(ControlAction.Pause))
+            {
+                Pause();
+            }
+            else if (actions.WasPressed(ControlAction.Garage))
+            {
+                OpenGarage();
+            }
+        }
+
+        if (!TouchControlsVisible)
+        {
+            _touch.ReleaseAll();
+            return ActionFrame.None;
+        }
+
+        return actions;
+    }
+
+    // A touch screen held upright pauses a running game under the hint; turning it sideways closes the hint (the pause
+    // screen stays, so play resumes only when the player wants). Not before the main menu exists.
+    private void UpdateRotateHint()
+    {
+        if (States.Current == GameState.Boot)
+        {
+            return;
+        }
+
+        if (_viewport.NeedsRotation && !IsRotateHintShown)
+        {
+            if (States.Current == GameState.Playing)
+            {
+                Pause();
+            }
+
+            Screens.Push(CreateRotateScreen());
+        }
+        else if (!_viewport.NeedsRotation && Screens.Top?.Id == RotateScreenId)
+        {
+            Screens.Pop();
+        }
+    }
+
+    // Nothing to choose: Back does nothing, and the hint closes when the device is turned.
+    private Screen CreateRotateScreen() => new(
+        RotateScreenId,
+        Locale.Text[TextKeys.RotateTitle],
+        [new NoteItem(RotateTextItemId, Locale.Text[TextKeys.RotateText])],
+        onBack: static () => { });
 
     // Only Playing simulates; every transition is also a game event of the scene's world.
     private void OnTransitioned(GameStateTransition transition)
@@ -642,6 +812,7 @@ public sealed class GameShell
         SettingsScreenId => CreateSettingsScreen(),
         GarageScreenId => CreateGarageScreen(),
         LevelsScreenId => CreateLevelsScreen(),
+        RotateScreenId => CreateRotateScreen(),
         _ => screen,
     };
 
