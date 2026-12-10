@@ -6,7 +6,7 @@ An arcade 3D excavator simulation for the browser, written in C# and compiled to
 **Play it now:** https://rgueldenpfennig.github.io/bagger/ (the website, with the latest release at
 [`/play/`](https://rgueldenpfennig.github.io/bagger/play/)).
 
-> **Status:** engine foundation (game loop, input, test harness), a lit, flat-shaded 3D scene
+> **Status:** engine foundation (game loop, input, test harness), a lit, low-poly 3D scene
 > rendered with WebGL2 showing a modular excavator (tracked or wheeled, bucket or ditch bucket)
 > on deformable soil terrain, and a main menu, pause screen (`Escape` or `P` pauses), settings screen
 > (English/German, metric/imperial units) and garage (`M` or the corner button) to respawn the
@@ -118,6 +118,13 @@ dotnet test --project tests/Bagger.E2E --filter "FullyQualifiedName~AudioTests"
 
 The website tests (`Website*Tests`) are skipped until the site is built (`npm run build` in `site/`,
 see [Website](AGENTS.md#website)).
+
+## Documentation
+
+- [`docs/game-design.md`](docs/game-design.md): vision, gameplay loop and planned systems.
+- [`src/Bagger.Core/Graphics/README.md`](src/Bagger.Core/Graphics/README.md): the graphics and
+  rendering pipeline, from the browser's animation frame to WebGL2 draw calls.
+- [`AGENTS.md`](AGENTS.md): architecture rules, commands and workflow for contributors and AI agents.
 
 ## How this repository is developed
 
