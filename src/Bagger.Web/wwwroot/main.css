@@ -7,12 +7,19 @@ html, body {
   font-family: system-ui, sans-serif;
 }
 
-/* The canvas fills the window; webgl.js matches the drawing buffer to this size. */
+/*
+ * The canvas fills the window; webgl.js matches the drawing buffer to this size. While playing, touches on it work the
+ * touch controls, so the browser must not scroll, zoom or select text.
+ */
 canvas {
   display: block;
   width: 100vw;
   height: 100vh;
   outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #status {
@@ -384,4 +391,82 @@ canvas {
   .help-title {
     font-size: 0.75rem;
   }
+}
+
+/*
+ * Touch controls (touch.js), laid out by C# in CSS pixels. Display only: they never catch pointer events, so every
+ * touch lands on the canvas, where C# decides which control it works. Semi-transparent, so the scene shows through.
+ */
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-controls[hidden] {
+  display: none;
+}
+
+.touch-stick,
+.touch-button {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid rgb(255 255 255 / 0.5);
+  color: #fff;
+}
+
+.touch-stick {
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.3);
+}
+
+.touch-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.6);
+  transform: translate(-50%, -50%);
+}
+
+/* A joystick's label sits above it, out of the thumb's way. */
+.touch-stick .touch-label {
+  position: absolute;
+  bottom: calc(100% + 0.25rem);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 0.375rem;
+  border-radius: 0.25rem;
+  background: rgb(0 0 0 / 0.6);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.touch-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  border-color: transparent;
+  background: rgb(28 28 28 / 0.75);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.touch-stick[data-active='true'] {
+  border-color: #f2a03d;
+}
+
+.touch-button[data-active='true'] {
+  background: rgb(138 90 28 / 0.9);
+}
+
+/* The mode button stands out while the left joystick drives. */
+.touch-controls[data-mode='drive'] [data-testid='touch-mode'] {
+  border-color: #f2a03d;
 }
