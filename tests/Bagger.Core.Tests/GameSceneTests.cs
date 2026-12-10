@@ -10,7 +10,21 @@ namespace Bagger.Core.Tests;
 [TestClass]
 public sealed class GameSceneTests
 {
-    private const int ExcavatorInstances = 5 + 1 + 8;
+    // Parts, coupler, barrel + rod per cylinder (#26: plus the hose pieces).
+    private const int ExcavatorInstances = 5 + 1 + 8 + HosePieces;
+
+    // Two hoses per cylinder, each a chain of straight pieces (one instance each).
+    private const int HosePieces = 4 * 2 * HoseRouting.Pieces;
+
+    // Meshes the excavator uploads: 5 parts, the coupler, a barrel and a rod per cylinder size and the hose piece.
+    private const int ExcavatorMeshCount = 5 + 1 + (3 * 2) + 1;
+
+    // Triangles of the shape detail (#26), the same for both undercarriages:
+    // house: 8 boxes chamfered (+32 each) = 256, 2 counterweight bolts (6-sided cylinders, 20) = 40;
+    // boom: 4 pin bolts (hexagonal prisms, 20) = 80, 2 pipes and 4 fittings (capped 8-sided tubes, 16 + 12) = 168;
+    // stick: the chamfered valve block 44 and 2 fittings 56; barrels: 2 fittings each × 4 drawn = 224;
+    // hoses: 24 pieces × 16 (open 8-sided tubes) = 384.
+    private const int ShapeDetailTriangles = 256 + 40 + 80 + 168 + 44 + 56 + 224 + 384;
     private const int SoilChunks = 8 * 8;
     private const int SoilTriangles = SoilChunks * 32 * 32 * 2;
 
@@ -129,9 +143,26 @@ public sealed class GameSceneTests
 
         scene.Render(graphics, alpha: 0);
 
-        Assert.AreEqual(SoilChunks + ExcavatorInstances, graphics.LastFrameStats.DrawCalls, "Draw calls are unchanged.");
-        Assert.AreEqual(SoilTriangles + facetedTriangles + added, graphics.LastFrameStats.Triangles);
+        Assert.AreEqual(SoilChunks + ExcavatorInstances, graphics.LastFrameStats.DrawCalls, "Round parts add no draw calls.");
+        Assert.AreEqual(SoilTriangles + facetedTriangles + added + ShapeDetailTriangles, graphics.LastFrameStats.Triangles);
         Assert.IsLessThan(0.01, (double)added / SoilTriangles, "The frame grows by less than 1 %.");
+    }
+
+    [TestMethod]
+    [DataRow("tracked")]
+    [DataRow("wheeled")]
+    public void Render_ShapeDetailAddsOnlyTheHosePiecesAsDrawCalls(string undercarriage)
+    {
+        var graphics = new FakeGraphicsDevice();
+        var scene = new GameScene { Shadows = default };
+        Assert.IsTrue(scene.TryRespawn(new ExcavatorSelection(undercarriage, "bucket"), out _));
+
+        scene.Render(graphics, alpha: 0);
+
+        // Chamfers, bolts, pipes and fittings are part of the existing meshes; each hose piece is one instance.
+        Assert.AreEqual(SoilChunks + 14 + HosePieces, graphics.LastFrameStats.DrawCalls);
+        Assert.IsLessThanOrEqualTo(24, HosePieces, "The documented bound on the extra draw calls (src/Bagger.Core/Graphics/README.md).");
+        Assert.IsLessThan(0.01, (double)ShapeDetailTriangles / graphics.LastFrameStats.Triangles, "The detail adds less than 1 % of the frame's triangles.");
     }
 
     [TestMethod]
@@ -213,7 +244,7 @@ public sealed class GameSceneTests
 
         scene.Render(other, alpha: 0);
 
-        Assert.AreEqual(SoilChunks + 12, other.Meshes.Count);
+        Assert.AreEqual(SoilChunks + ExcavatorMeshCount, other.Meshes.Count);
         Assert.AreEqual(SoilChunks + (2 * ExcavatorInstances), other.LastFrameStats.DrawCalls);
     }
 
@@ -303,7 +334,7 @@ public sealed class GameSceneTests
 
         CollectionAssert.AreEquivalent(oldChunks, graphics.DeletedMeshes);
         Assert.AreEqual(SoilChunks, scene.ChunksRebuiltLastFrame);
-        Assert.AreEqual(SoilChunks + 12, graphics.Meshes.Count, "New chunks; the excavator meshes are reused.");
+        Assert.AreEqual(SoilChunks + ExcavatorMeshCount, graphics.Meshes.Count, "New chunks; the excavator meshes are reused.");
         Assert.HasCount(SoilChunks + ExcavatorInstances, graphics.Draws[1].Meshes);
     }
 
