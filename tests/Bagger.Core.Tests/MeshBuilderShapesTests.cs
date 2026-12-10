@@ -118,6 +118,7 @@ public sealed class MeshBuilderShapesTests
     [DataRow(3, 2)]
     [DataRow(12, 2)]
     [DataRow(12, 5)]
+    [DataRow(100, 3)]
     public void AddSweptTube_CountsScaleWithSegmentsAndPathPoints(int segments, int points)
     {
         Vector3[] path = [.. Enumerable.Range(0, points).Select(i => new Vector3(i, 0, 0))];
