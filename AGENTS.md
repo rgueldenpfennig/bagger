@@ -63,14 +63,15 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          (flat or smooth side walls), Camera, GlProjection, SceneLighting (sun + hemispheric ambient),
                          ShadowSettings + ShadowProjection + ShadowPass (sun shadow map fitted around the excavator),
                          InstanceBatch (per-frame draw list), MeshRegistry, RenderStats, Viewport (window size,
-                         devicePixelRatio, touch screen) + PixelRatio (the cap at 2)
+                         devicePixelRatio, touch screen, full screen) + PixelRatio (the cap at 2), IDisplay
+                         (enter/leave full screen; FixedDisplay does nothing)
   Audio/                 IAudioDevice (sound abstraction; states Locked/Running/Suspended/Unavailable), SoundSynth
                          (deterministic clips from oscillators, noise and an envelope), SoundClip, AudioBatch
                          (per-frame voices plus master and effects gain), SoundPlayer (drops sounds unless running,
                          one submit per frame), AudioVolume (master/effects in 10 % steps, mute; gain = square of
                          the slider), MenuSounds (a click when an item is confirmed or a volume changes; focus
                          moves and Back are silent)
-  Diagnostics/           EngineSnapshot (+ JSON; with camera and shadow map) exposed to browser tests; FrameRateCounter (F3 readout);
+  Diagnostics/           EngineSnapshot (+ JSON; with camera, shadow map and display) exposed to browser tests; FrameRateCounter (F3 readout);
                          BuildVersion (the version players see)
   Localization/          Translations (embedded tables Translations/<lang>.json) + TextKeys, NumberFormatter,
                          UnitFormatter (SI → metric/imperial), UnitConversion, LocaleDefaults, Localizer
@@ -113,7 +114,8 @@ src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport])
                          ui.js is the generic screen renderer (mouse hover focuses items) and the corner garage
                          button, hud.js shows the HUD and key help, storage.js wraps localStorage, audio.js plays
                          clips with Web Audio, gamepad.js polls navigator.getGamepads() once per frame,
-                         touch.js batches the canvas's pointer events per frame and draws the touch controls)
+                         touch.js batches the canvas's pointer events per frame and draws the touch controls,
+                         display.js enters and leaves full screen and reports whether the page is in it)
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`): coverage
