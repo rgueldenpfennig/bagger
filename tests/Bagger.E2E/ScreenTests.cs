@@ -93,6 +93,8 @@ public sealed class ScreenTests : BrowserTest
         await Page.Keyboard.PressAsync("ArrowDown");
         await WaitForStateAsync(s => s.FocusedItem == "settings");
         await Page.Keyboard.PressAsync("ArrowDown");
+        await WaitForStateAsync(s => s.FocusedItem == "fullscreen");
+        await Page.Keyboard.PressAsync("ArrowDown");
         await WaitForStateAsync(s => s.FocusedItem == "main-menu");
         var mainMenuButton = Page.GetByTestId("item-pause-main-menu");
         Assert.AreEqual("true", await mainMenuButton.GetAttributeAsync("data-focused"));

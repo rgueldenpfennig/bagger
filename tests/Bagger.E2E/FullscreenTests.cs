@@ -70,24 +70,44 @@ public sealed class FullscreenTests : TouchTestBase
     }
 }
 
-/// <summary>A desktop browser (fine pointer) supports full screen, but the game leaves it to F11.</summary>
+/// <summary>A desktop browser (fine pointer): the button helps players who do not know F11.</summary>
 [TestClass]
 public sealed class DesktopFullscreenTests : BrowserTest
 {
     [TestMethod]
-    public async Task MainMenuAndPauseScreen_HaveNoFullScreenButton()
+    public async Task Click_EntersFullScreen_AndClickingAgainLeavesIt()
+    {
+        await OpenMainMenuAsync();
+        var button = Page.GetByTestId("item-main-menu-fullscreen");
+        await Assertions.Expect(button).ToHaveTextAsync("Full screen");
+
+        await button.ClickAsync();
+
+        await WaitForStateAsync(s => s.Display.Fullscreen);
+        Assert.IsTrue(await Page.EvaluateAsync<bool>("() => document.fullscreenElement === document.documentElement"));
+        await Assertions.Expect(button).ToHaveTextAsync("Exit full screen");
+
+        await button.ClickAsync();
+
+        await WaitForStateAsync(s => !s.Display.Fullscreen);
+        await Assertions.Expect(button).ToHaveTextAsync("Full screen");
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task PauseScreen_EntersFullScreenWithTheKeyboard()
     {
         await OpenGameAsync();
         await Page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(Page.GetByTestId("screen-pause")).ToBeVisibleAsync();
+        await Page.GetByTestId("item-pause-fullscreen").HoverAsync();
+        await WaitForStateAsync(s => s.FocusedItem == "fullscreen");
 
-        await Assertions.Expect(Page.GetByTestId("item-pause-fullscreen")).ToHaveCountAsync(0);
-        await Page.GetByTestId("item-pause-main-menu").ClickAsync();
-        await Assertions.Expect(Page.GetByTestId("screen-main-menu")).ToBeVisibleAsync();
-        await Assertions.Expect(Page.GetByTestId("item-main-menu-fullscreen")).ToHaveCountAsync(0);
-        var state = await GetStateAsync();
-        Assert.IsTrue(state.Display.FullscreenSupported);
-        Assert.IsFalse(state.Display.Fullscreen);
+        await Page.Keyboard.PressAsync("Enter");
+
+        var state = await WaitForStateAsync(s => s.Display.Fullscreen);
+        Assert.AreEqual("Paused", state.GameState);
+        await Assertions.Expect(Page.GetByTestId("item-pause-fullscreen")).ToHaveTextAsync("Exit full screen");
     }
 }
 
