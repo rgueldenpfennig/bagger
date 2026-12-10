@@ -54,7 +54,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          game code reads actions only. Keyboard: InputBuffer, InputState (keys = KeyboardEvent.code
                          strings), KeyMap (actions → keys, plain data). Gamepad (standard mapping): GamepadState,
                          GamepadMap (actions → inputs, plain data, ISO layout), GamepadResponse (radial dead zone,
-                         triggers). IInputBindings (the active device's bindings as players see them;
+                         triggers), GamepadStyle (Xbox or PlayStation button names, from Gamepad.id). IInputBindings (the active device's bindings as players see them;
                          KeyboardBindings + KeyLabels, GamepadBindings + GamepadLabels)
   Graphics/              IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh, Camera, GlProjection,
                          SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats

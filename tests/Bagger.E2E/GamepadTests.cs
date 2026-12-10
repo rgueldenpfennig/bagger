@@ -11,6 +11,7 @@ public abstract class GamepadTestBase : HudTestBase
     private const string ScriptedPad = """
         (() => {
           const pad = {
+            id: 'Scripted pad (STANDARD GAMEPAD)',
             connected: false,
             axes: [0, 0, 0, 0],
             buttons: Array.from({ length: 17 }, () => 0),
@@ -20,9 +21,10 @@ public abstract class GamepadTestBase : HudTestBase
             disconnect() { pad.connected = false; },
             setAxes(axes) { pad.axes = [...axes]; },
             setButton(index, value) { pad.buttons[index] = value; },
+            setId(id) { pad.id = id; },
           };
           const read = () => ({
-            id: 'Scripted pad (STANDARD GAMEPAD)',
+            id: pad.id,
             index: 0,
             connected: true,
             mapping: 'standard',
@@ -52,6 +54,8 @@ public abstract class GamepadTestBase : HudTestBase
     protected async Task SetAxesAsync(double leftX, double leftY, double rightX = 0, double rightY = 0) => await Page.EvaluateAsync("axes => window.__testPad.setAxes(axes)", new[] { leftX, leftY, rightX, rightY });
 
     protected async Task SetButtonAsync(int index, double value) => await Page.EvaluateAsync("([index, value]) => window.__testPad.setButton(index, value)", new object[] { index, value });
+
+    protected async Task SetIdAsync(string id) => await Page.EvaluateAsync("id => window.__testPad.setId(id)", id);
 
     protected async Task<EngineState> OpenGameWithPadAsync()
     {
@@ -123,6 +127,26 @@ public sealed class GamepadTests : GamepadTestBase
         await Page.Keyboard.PressAsync("KeyW");
         await WaitForStateAsync(s => s.ActiveInputDevice == "Keyboard");
         await Assertions.Expect(changeTool).ToHaveTextAsync("T");
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task DualSense_KeyHelpNamesPlayStationButtons()
+    {
+        await OpenGameAsync();
+        await SetIdAsync("DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)");
+        await ConnectAsync();
+        await WaitForStateAsync(s => s.GamepadConnected && s.GamepadStyle == "PlayStation");
+
+        await SetAxesAsync(0, 0, 0.8, 0);
+        await WaitForStateAsync(s => s.ActiveInputDevice == "Gamepad");
+
+        await Assertions.Expect(Page.GetByTestId("help-row-camera").Locator("kbd")).ToHaveTextAsync("□");
+        await Assertions.Expect(Page.GetByTestId("help-row-change-tool").Locator("kbd")).ToHaveTextAsync("△");
+        await Assertions.Expect(Page.GetByTestId("help-row-pause").Locator("kbd")).ToHaveTextAsync("Options");
+
+        await DisconnectAsync();
+        await WaitForStateAsync(s => !s.GamepadConnected && s.GamepadStyle == "Standard");
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
 

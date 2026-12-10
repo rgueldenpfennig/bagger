@@ -6,6 +6,8 @@ const AXES = 4; // standard mapping: left stick x, y, right stick x, y (y points
 const BUTTONS = 17; // standard mapping: A, B, X, Y, LB, RB, LT, RT, Back, Start, L3, R3, D-pad ↑ ↓ ← →, Home
 const none = [];
 const values = new Array(AXES + BUTTONS).fill(0); // reused every frame
+let currentId = ''; // Gamepad.id of the pad poll() read last ('' for none)
+let reportedId = '';
 
 /**
  * Reads the first connected gamepad with the `standard` mapping: its 4 axes followed by its 17 button values (missing
@@ -15,6 +17,7 @@ export function poll() {
   const pads = navigator.getGamepads?.() ?? [];
   for (const pad of pads) {
     if (pad && pad.connected && pad.mapping === 'standard') {
+      currentId = pad.id ?? '';
       for (let i = 0; i < AXES; i++) {
         values[i] = pad.axes[i] ?? 0;
       }
@@ -25,5 +28,19 @@ export function poll() {
       return values;
     }
   }
+  currentId = '';
   return none;
+}
+
+/**
+ * The id (`Gamepad.id`, e.g. "DualSense Wireless Controller (… Vendor: 054c …)") of the pad the last poll() read when
+ * it differs from the one reported before ('' once the pad is gone), else null; C# picks the button names from it.
+ * Sent with the frame only on change, so a frame normally passes no string.
+ */
+export function takeIdChange() {
+  if (currentId === reportedId) {
+    return null;
+  }
+  reportedId = currentId;
+  return currentId;
 }

@@ -325,6 +325,44 @@ public sealed class GamepadShellTests
     }
 
     [TestMethod]
+    public void IdentifyGamepad_SonyPad_KeyHelpNamesPlayStationButtons()
+    {
+        var (shell, _) = CreatePlayingShell();
+        Frames(shell, GamepadState.WithButtons(GamepadButton.A));
+        Assert.IsTrue(shell.TryTakeHudTextsUpdate(out var xbox));
+        Assert.AreEqual("Y", ChangeToolKeys(xbox));
+        Assert.AreEqual(GamepadStyle.Standard, shell.Snapshot().GamepadStyle);
+
+        shell.IdentifyGamepad("DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)");
+
+        Assert.AreEqual(GamepadStyle.PlayStation, shell.Snapshot().GamepadStyle);
+        Assert.IsTrue(shell.TryTakeHudTextsUpdate(out var playStation));
+        Assert.AreEqual("△", ChangeToolKeys(playStation));
+        shell.IdentifyGamepad("DualSense Wireless Controller");
+        Assert.IsFalse(shell.TryTakeHudTextsUpdate(out _), "The same style changes nothing.");
+
+        shell.IdentifyGamepad(string.Empty);
+
+        Assert.AreEqual(GamepadStyle.Standard, shell.GamepadStyle);
+        Assert.IsTrue(shell.TryTakeHudTextsUpdate(out var back));
+        Assert.AreEqual("Y", ChangeToolKeys(back));
+    }
+
+    [TestMethod]
+    public void IdentifyGamepad_WhileTheKeyboardIsActive_KeepsTheKeys()
+    {
+        var (shell, _) = CreatePlayingShell();
+        Assert.IsTrue(shell.TryTakeHudTextsUpdate(out _));
+
+        shell.IdentifyGamepad("DualSense Wireless Controller");
+
+        Assert.IsFalse(shell.TryTakeHudTextsUpdate(out _), "The panel shows keys until the pad is used.");
+        Frames(shell, GamepadState.WithButtons(GamepadButton.A));
+        Assert.IsTrue(shell.TryTakeHudTextsUpdate(out var playStation));
+        Assert.AreEqual("△", ChangeToolKeys(playStation));
+    }
+
+    [TestMethod]
     public void ConnectAndDisconnect_AreReported()
     {
         var (shell, _) = CreatePlayingShell();

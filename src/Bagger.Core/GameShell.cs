@@ -92,7 +92,7 @@ public sealed class GameShell
     private readonly GamepadNavigation _navigation = new();
     private readonly List<NavigationCommand> _navigationCommands = new(4);
     private readonly KeyboardBindings _keyboardBindings;
-    private readonly GamepadBindings _gamepadBindings;
+    private GamepadBindings _gamepadBindings;
     private static readonly UnitSystem[] UnitSystemChoices = [UnitSystem.Metric, UnitSystem.Imperial];
 
     private readonly GameScene? _scene;
@@ -177,6 +177,9 @@ public sealed class GameShell
     /// <summary>Whether a gamepad with the standard mapping is connected (as of the last frame).</summary>
     public bool GamepadConnected => _gamepad.IsConnected;
 
+    /// <summary>Which button names the connected gamepad shows (see <see cref="IdentifyGamepad"/>); the key help uses them.</summary>
+    public GamepadStyle GamepadStyle => _gamepadBindings.Style;
+
     /// <summary>The bindings of the <see cref="ActiveDevice"/>, which the key help panel lists.</summary>
     public IInputBindings ActiveBindings => ActiveDevice == InputDevice.Gamepad ? _gamepadBindings : _keyboardBindings;
 
@@ -205,6 +208,19 @@ public sealed class GameShell
     {
         States.TransitionTo(GameState.MainMenu);
         Screens.Push(CreateMainMenu());
+    }
+
+    /// <summary>
+    /// Tells the shell which gamepad is connected, by its browser id (<c>Gamepad.id</c>; empty when none), so the key
+    /// help names its buttons as printed on it (see <see cref="GamepadStyles.FromId"/>). Hosts call it when the id changes.
+    /// </summary>
+    public void IdentifyGamepad(string? id)
+    {
+        var style = GamepadStyles.FromId(id);
+        if (style != _gamepadBindings.Style)
+        {
+            _gamepadBindings = new GamepadBindings(GamepadMap, style);
+        }
     }
 
     /// <summary>Handles one display frame without a gamepad (see <see cref="OnFrame(double, GamepadState)"/>).</summary>
@@ -482,6 +498,7 @@ public sealed class GameShell
         Audio = Sound.Snapshot(),
         ActiveInputDevice = ActiveDevice,
         GamepadConnected = GamepadConnected,
+        GamepadStyle = GamepadStyle,
     };
 
     /// <summary>A player-readable, translated description of why an excavator could not be assembled.</summary>

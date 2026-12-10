@@ -43,7 +43,9 @@ key table shows its controls.
 | Show / hide the key table     | `H`                                        | –                               |
 
 In menus, the D-pad or the left stick moves the focus (held, it repeats), `A` confirms and `B` goes
-back.
+back. The table uses Xbox names; the buttons sit in the same places on every pad. On a PlayStation
+pad (DualSense, DualShock) the key table shows its own names: `A` is ✕, `B` ○, `X` □, `Y` △,
+`LB`/`RB` are `L1`/`R1`, `LT`/`RT` are `L2`/`R2`, Back is Create and Start is Options.
 
 ## Quick start
 
