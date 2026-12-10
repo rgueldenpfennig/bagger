@@ -611,6 +611,7 @@ public sealed class GameShell
         SoilVolume = _scene?.Soil.TotalVolume,
         ToolFill = _scene?.Excavator.FillVolume,
         ToolCapacity = _scene?.Excavator.Definition.Tool.Capacity,
+        ToolDepth = _scene?.Excavator.ToolDepth,
         IsCutting = _scene?.Excavator.IsCutting ?? false,
         ChunksRebuiltLastFrame = _scene?.ChunksRebuiltLastFrame ?? 0,
         KeyHelpVisible = KeyHelpVisible,

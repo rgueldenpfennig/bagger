@@ -140,7 +140,8 @@ public sealed class SceneEventsTests
     [TestMethod]
     public void LoweringTheBoomToItsLimit_RaisesJointLimitReachedAtTheMinimum()
     {
-        var scene = new GameScene();
+        // A bucket would stop at the soil long before the boom's limit; a tool that does not dig passes through.
+        var scene = new GameScene(new PartsCatalog([BuiltInParts.Tracked], [new NonDiggingTool()], BuiltInParts.House, BuiltInParts.Boom, BuiltInParts.Stick));
         long tick = 0;
         Step(scene, ref tick, ControlInput.None);
         var log = Listen(scene.World);

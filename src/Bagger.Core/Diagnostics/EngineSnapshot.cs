@@ -75,6 +75,11 @@ public sealed record EngineSnapshot(
     /// <summary>The capacity of the excavator's tool in m³, or null when the game has no excavator.</summary>
     public double? ToolCapacity { get; init; }
 
+    /// <summary>
+    /// How deep the excavator's tool is in the soil in meters (0 above the soil), or null when the game has no excavator.
+    /// </summary>
+    public float? ToolDepth { get; init; }
+
     /// <summary>Whether the excavator's tool cut soil in the last tick.</summary>
     public bool IsCutting { get; init; }
 

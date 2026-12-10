@@ -26,7 +26,29 @@ public sealed class ToolLoadTests
         Assert.AreEqual(1f, digging.OpeningNormal.Length(), 1e-6f);
         Assert.IsLessThan(0f, Vector2.Dot(new Vector2(digging.OpeningNormal.X, digging.OpeningNormal.Y), inside - profile.OpeningEdge), "The opening faces away from the shell.");
         Assert.AreEqual(BuiltInParts.Bucket.Digging, BuiltInParts.Bucket.Digging, "Derived from the profile, so equal every time.");
+        Assert.AreEqual(BuiltInParts.Bucket.Digging.GetHashCode(), BuiltInParts.Bucket.Digging.GetHashCode());
+        Assert.AreNotEqual(BuiltInParts.Bucket.Digging, BuiltInParts.DitchBucket.Digging);
+        Assert.AreNotEqual(digging, digging with { Outline = [.. digging.Outline.Take(5)] }, "Every outline point counts.");
+        Assert.IsFalse(digging.Equals(null));
         Assert.IsGreaterThan(box.HalfExtents.Z, BuiltInParts.DitchBucket.Digging.CuttingShape.HalfExtents.Z, "The ditch bucket is wider.");
+    }
+
+    [TestMethod]
+    public void BucketOutline_IsTheProfilesCornersOnBothSidePlates()
+    {
+        var profile = BuiltInParts.Bucket.Profile;
+        var width = BuiltInParts.Bucket.Width;
+
+        var outline = BuiltInParts.Bucket.Digging.Outline;
+
+        Assert.HasCount(10, outline);
+        for (var k = 0; k < 5; k++)
+        {
+            Assert.AreEqual(new Vector3(profile.Corners[k], -width / 2), outline[k]);
+            Assert.AreEqual(new Vector3(profile.Corners[k], width / 2), outline[k + 5]);
+        }
+
+        Assert.AreEqual(BuiltInParts.DitchBucket.Width / 2, BuiltInParts.DitchBucket.Digging.Outline[^1].Z, "Each bucket's own width.");
     }
 
     [TestMethod]
@@ -143,6 +165,42 @@ public sealed class ToolLoadTests
     }
 
     [TestMethod]
+    public void Step_ATiltedToolWithItsTipBelowTheSurface_KeepsItsSoil()
+    {
+        var soil = new HeightfieldSoil();
+        var load = Filled(soil);
+        var total = soil.TotalVolume + load.FillVolume;
+        var fill = load.FillVolume;
+        soil.ConsumeDirtyChunks();
+        var buried = Tilted(180, new Vector3(5, -1.5f, 5));
+        Assert.IsLessThan(0f, Vector3.Transform(BuiltInParts.Bucket.TipPosition, buried).Y, "The cutting edge is underground.");
+
+        load.Step(soil, BuiltInParts.Bucket, buried, Vector3.Zero, Dt);
+
+        Assert.AreEqual(fill, load.FillVolume, "Nothing pours out underground.");
+        Assert.AreEqual(total, soil.TotalVolume + load.FillVolume, VolumeTolerance);
+        Assert.IsEmpty(soil.ConsumeDirtyChunks());
+    }
+
+    [TestMethod]
+    public void WouldCut_NeedsRoomAndTheTipMovingAlongTheOpeningFastEnough()
+    {
+        var soil = new HeightfieldSoil();
+        var empty = new ToolLoad();
+        var full = Filled(soil);
+        var facing = Facing(Vector3.Zero);
+        var fast = Vector3.UnitX * (DigTuning.MinCuttingSpeed * 2);
+
+        Assert.IsTrue(empty.WouldCut(BuiltInParts.Bucket, facing, fast), "Opening leading, room left.");
+        Assert.IsFalse(empty.WouldCut(BuiltInParts.Bucket, facing, -fast), "Back first.");
+        Assert.IsFalse(empty.WouldCut(BuiltInParts.Bucket, facing, fast * 0.25f), "Too slow.");
+        Assert.IsFalse(empty.WouldCut(BuiltInParts.Bucket, facing, new Vector3(0, fast.X, 0)), "Across the opening.");
+        Assert.IsFalse(full.WouldCut(BuiltInParts.Bucket, facing, fast), "Full.");
+        Assert.IsFalse(empty.WouldCut(new NonDiggingTool(), facing, fast), "Does not dig.");
+        Assert.ThrowsExactly<ArgumentNullException>(() => empty.WouldCut(null!, facing, fast));
+    }
+
+    [TestMethod]
     public void Step_PouringOutBeyondTheSoil_KeepsTheSoilInTheTool()
     {
         var soil = new HeightfieldSoil();
@@ -219,28 +277,5 @@ public sealed class ToolLoadTests
         var normal = BuiltInParts.Bucket.Digging.OpeningNormal;
         var up = (MathF.PI / 2) - MathF.Atan2(normal.Y, normal.X);
         return Matrix4x4.CreateRotationZ(up - (degrees * MathF.PI / 180)) * Matrix4x4.CreateTranslation(position);
-    }
-
-    private sealed class NonDiggingTool : ITool
-    {
-        public string Id => "hook";
-
-        public string NameKey => "part.tool";
-
-        public ComponentKind Kind => ComponentKind.Tool;
-
-        public BoundingBox Bounds => default;
-
-        public IReadOnlyList<MountPoint> MountPoints => [];
-
-        public string CouplerClass => BuiltInParts.CouplerClass;
-
-        public float Width => 1;
-
-        public float Capacity => 1;
-
-        public Vector3 TipPosition => Vector3.UnitX;
-
-        public ToolDigging? Digging => null;
     }
 }

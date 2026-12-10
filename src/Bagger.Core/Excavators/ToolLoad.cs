@@ -32,9 +32,9 @@ public sealed class ToolLoad
     /// the tool's capacity.
     /// </item>
     /// <item>
-    /// Dumping: while the opening is tilted more than <see cref="DigTuning.HoldAngle"/> from straight up, soil pours
-    /// out at <see cref="DigTuning.ReleaseRate"/> and is deposited on the soil below the tool tip (and stays in the
-    /// tool where there is no soil below).
+    /// Dumping: while the opening is tilted more than <see cref="DigTuning.HoldAngle"/> from straight up and the tool
+    /// tip is above the soil surface, soil pours out at <see cref="DigTuning.ReleaseRate"/> and is deposited on the soil
+    /// below the tip (and stays in the tool where there is no soil below). Below the surface the tool keeps its soil.
     /// </item>
     /// </list>
     /// A tool that does not dig does nothing.
@@ -44,31 +44,54 @@ public sealed class ToolLoad
         ArgumentNullException.ThrowIfNull(soil);
         ArgumentNullException.ThrowIfNull(tool);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dt);
+        IsCutting = false;
+        if (Digging(tool) is not { } digging)
+        {
+            return;
+        }
+
+        var opening = Opening(digging, toolTransform);
+        if (CanCut(tool, opening, tipVelocity))
+        {
+            var removed = soil.Remove(digging.CuttingShape.Transform(toolTransform), tool.Capacity - FillVolume);
+            FillVolume += removed;
+            IsCutting = removed > 0;
+        }
+
+        var tip = Vector3.Transform(tool.TipPosition, toolTransform);
+        if (IsHoldingSoil && opening.Y < MathF.Cos(DigTuning.HoldAngle) && tip.Y > soil.SurfaceHeight(tip.X, tip.Z))
+        {
+            FillVolume -= soil.Deposit(tip, Math.Min(FillVolume, DigTuning.ReleaseRate * dt));
+        }
+    }
+
+    /// <summary>
+    /// True when <paramref name="tool"/>, placed by <paramref name="toolTransform"/> and moving at
+    /// <paramref name="tipVelocity"/>, would cut: it digs, it has room left and its tip moves at least
+    /// <see cref="DigTuning.MinCuttingSpeed"/> along the direction its opening faces. Whether there is soil to cut is up
+    /// to the soil (<see cref="ISoilVolume.VolumeInside"/>).
+    /// </summary>
+    public bool WouldCut(ITool tool, in Matrix4x4 toolTransform, Vector3 tipVelocity)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        return Digging(tool) is { } digging && CanCut(tool, Opening(digging, toolTransform), tipVelocity);
+    }
+
+    private bool CanCut(ITool tool, Vector3 opening, Vector3 tipVelocity) =>
+        tool.Capacity - FillVolume > DigTuning.FullTolerance && Vector3.Dot(tipVelocity, opening) >= DigTuning.MinCuttingSpeed;
+
+    private static Vector3 Opening(ToolDigging digging, in Matrix4x4 toolTransform) =>
+        Vector3.Normalize(Vector3.TransformNormal(digging.OpeningNormal, toolTransform));
+
+    // Tools build their digging description on every call, so it is kept for the tool last used.
+    private ToolDigging? Digging(ITool tool)
+    {
         if (!ReferenceEquals(tool, _tool))
         {
             _tool = tool;
             _digging = tool.Digging;
         }
 
-        IsCutting = false;
-        if (_digging is null)
-        {
-            return;
-        }
-
-        var opening = Vector3.Normalize(Vector3.TransformNormal(_digging.OpeningNormal, toolTransform));
-        var room = tool.Capacity - FillVolume;
-        if (room > DigTuning.FullTolerance && Vector3.Dot(tipVelocity, opening) >= DigTuning.MinCuttingSpeed)
-        {
-            var removed = soil.Remove(_digging.CuttingShape.Transform(toolTransform), room);
-            FillVolume += removed;
-            IsCutting = removed > 0;
-        }
-
-        if (IsHoldingSoil && opening.Y < MathF.Cos(DigTuning.HoldAngle))
-        {
-            var tip = Vector3.Transform(tool.TipPosition, toolTransform);
-            FillVolume -= soil.Deposit(tip, Math.Min(FillVolume, DigTuning.ReleaseRate * dt));
-        }
+        return _digging;
     }
 }
