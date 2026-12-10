@@ -5,7 +5,7 @@ public sealed class DiggingTests : BrowserTest
 {
     private const double BucketCapacity = 0.7;      // BuiltInParts.Bucket, in m³
     private const double VolumeTolerance = 1e-6;    // m³; soil + tool volume is conserved up to rounding
-    private static readonly int[] Grass = [92, 126, 55, 255]; // the untouched flat soil (see RenderingTests)
+    private static readonly int[] Grass = [93, 130, 59, 255]; // the untouched flat soil (see RenderingTests)
 
     // A grid below the cab (cab view), where the bucket digs when the boom is lowered and the bucket curled. Where the
     // hole shows exactly depends a little on how long the keys were held.
