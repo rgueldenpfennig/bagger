@@ -82,8 +82,8 @@ public sealed class ShadowSceneTests
         var after = shadowed.LastFrameStats.DrawCalls;
         Assert.IsGreaterThan(before, after, "The shadow pass adds draw calls.");
         Assert.IsLessThanOrEqualTo((2 * before) + ShadowDrawCallAllowance, after);
-        Assert.AreEqual(78, before, "The frame budget in src/Bagger.Core/Graphics/README.md.");
-        Assert.AreEqual(92, after);
+        Assert.AreEqual(102, before, "The frame budget in src/Bagger.Core/Graphics/README.md.");
+        Assert.AreEqual(140, after);
     }
 
     [TestMethod]

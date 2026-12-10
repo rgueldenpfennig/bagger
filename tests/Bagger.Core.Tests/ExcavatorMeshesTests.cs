@@ -91,6 +91,60 @@ public sealed class ExcavatorMeshesTests
     }
 
     [TestMethod]
+    public void House_BlocksAndCabAreChamferedBoxes()
+    {
+        var mesh = ExcavatorMeshes.Build(BuiltInParts.House);
+
+        // 8 chamfered boxes (deck, counterweight, hood, tank, boom foot bracket, cab body, glass, roof) of 96 vertices
+        // and 44 triangles, the smooth exhaust (4n vertices, 4n − 4 triangles) and 2 flat hexagonal bolts (6n, 4n − 4).
+        const int Boxes = 8;
+        Assert.AreEqual((Boxes * 96) + (4 * ExcavatorMeshes.CylinderSegments) + (2 * 6 * ExcavatorMeshes.BoltSegments), mesh.VertexCount);
+        Assert.AreEqual((Boxes * 44) + ((4 * ExcavatorMeshes.CylinderSegments) - 4) + (2 * ((4 * ExcavatorMeshes.BoltSegments) - 4)), mesh.TriangleCount);
+        var normals = Enumerable.Range(0, mesh.VertexCount).Where(i => mesh.GetColor(i) != ExcavatorPalette.Dark).Select(mesh.GetNormal).ToArray();
+        Assert.AreEqual(Boxes * 12 * 4, normals.Count(n => AxisComponents(n) == 2), "Every box has 12 bevel strips at 45°.");
+        Assert.AreEqual(Boxes * 8 * 3, normals.Count(n => AxisComponents(n) == 3), "… and 8 corner triangles.");
+        MeshAssert.HasUnitNormals(mesh);
+    }
+
+    [TestMethod]
+    public void House_CounterweightHasBroadBevelsAndTwoBoltHeadsOnTop()
+    {
+        var house = BuiltInParts.House;
+        var mesh = ExcavatorMeshes.Build(house);
+        var top = house.DeckHeight + house.EngineHoodHeight + 0.05f;
+        var rearBevel = Vector3.Normalize(new Vector3(-1, 1, 0));
+
+        var counterweightFront = -house.TailRadius + house.CounterweightLength;
+        var bevel = Enumerable.Range(0, mesh.VertexCount)
+            .Where(i => Vector3.Distance(mesh.GetNormal(i), rearBevel) < Tolerance && mesh.GetPosition(i).X < counterweightFront)
+            .Select(mesh.GetPosition).ToArray();
+        var bolts = Positions(mesh).Where(p => p.Color == ExcavatorPalette.Dark && p.Position.Y > top + Tolerance && p.Position.X < counterweightFront).ToArray();
+
+        Assert.AreEqual(-house.TailRadius, bevel.Min(p => p.X), Tolerance, "The top-rear bevel starts on the back face…");
+        Assert.AreEqual(-house.TailRadius + ExcavatorMeshes.CounterweightChamfer, bevel.Max(p => p.X), Tolerance, "… and cuts the chamfer into the top.");
+        Assert.AreEqual(top, bevel.Max(p => p.Y), Tolerance);
+        Assert.AreEqual(2, bolts.GroupBy(p => MathF.Sign(p.Position.Z)).Count(), "One bolt head on each side.");
+        Assert.AreEqual(top + ExcavatorMeshes.BoltHeight, bolts.Max(p => p.Position.Y), Tolerance);
+    }
+
+    [TestMethod]
+    public void Boom_PinBossesCarryLockBoltsOnBothFaces()
+    {
+        var boom = BuiltInParts.Boom;
+        var mesh = ExcavatorMeshes.Build(boom);
+
+        var bolts = Positions(mesh).Where(p => p.Color == ExcavatorPalette.Steel && MathF.Abs(p.Position.Z) > (boom.Width / 2) + 0.02f - Tolerance).Select(p => p.Position).ToArray();
+
+        foreach (var pin in (Vector2[])[Vector2.Zero, new Vector2(boom.Length, 0)])
+        {
+            foreach (var side in (float[])[-1, 1])
+            {
+                Assert.IsTrue(bolts.Any(p => Vector2.Distance(new Vector2(p.X, p.Y), pin) <= ExcavatorMeshes.BoltRadius + Tolerance && MathF.Sign(p.Z) == side), $"A bolt at {pin} on side {side}.");
+            }
+        }
+    }
+
+    [TestMethod]
     public void Wheeled_HasFourTires()
     {
         var mesh = ExcavatorMeshes.Build(BuiltInParts.Wheeled);
@@ -239,6 +293,10 @@ public sealed class ExcavatorMeshesTests
 
     private static int CountColor(Mesh mesh, Vector3 color) => Positions(mesh).Count(p => p.Color == color);
 
+    // How many of the normal's components are non-zero: 1 for a box face, 2 for a 45° bevel, 3 for a corner.
+    private static int AxisComponents(Vector3 normal) =>
+        (MathF.Abs(normal.X) > Tolerance ? 1 : 0) + (MathF.Abs(normal.Y) > Tolerance ? 1 : 0) + (MathF.Abs(normal.Z) > Tolerance ? 1 : 0);
+
     private sealed class UnknownTool : ITool
     {
         public string Id => "unknown";
@@ -266,7 +324,9 @@ public sealed class ExcavatorMeshesTests
 [TestClass]
 public sealed class ExcavatorRendererTests
 {
-    private const int InstancesPerExcavator = 5 + 1 + (4 * 2); // parts, coupler, barrel + rod per cylinder
+    private const int Cylinders = 4;
+    private const int HosePieces = Cylinders * 2 * HoseRouting.Pieces;
+    private const int InstancesPerExcavator = 5 + 1 + (Cylinders * 2) + HosePieces; // parts, coupler, barrel + rod per cylinder, hoses
 
     [TestMethod]
     public void AddInstances_AddsEveryPartWithItsTransform()
@@ -281,7 +341,7 @@ public sealed class ExcavatorRendererTests
         Assert.AreEqual(excavator.Transforms[ComponentKind.Undercarriage], batch.GetModelMatrix(0));
         Assert.AreEqual(excavator.Transforms[ComponentKind.Tool], batch.GetModelMatrix(4));
         Assert.AreEqual(excavator.Transforms[ComponentKind.Tool], batch.GetModelMatrix(5), "The coupler turns with the tool.");
-        Assert.AreEqual(12, graphics.Meshes.Count, "5 parts + coupler + a barrel and a rod per cylinder size (the boom pair shares theirs).");
+        Assert.AreEqual(13, graphics.Meshes.Count, "5 parts + coupler + a barrel and a rod per cylinder size (the boom pair shares theirs) + the hose piece.");
     }
 
     [TestMethod]
@@ -426,8 +486,8 @@ public sealed class ExcavatorRendererTests
         renderer.AddInstances(graphics, batch, ditch);
         renderer.AddInstances(graphics, batch, new Excavator(ExcavatorDefinitionTests.Default(), default));
 
-        Assert.AreEqual(13, graphics.Meshes.Count, "Only the ditch bucket was new.");
-        Assert.AreEqual(13, renderer.MeshCount);
+        Assert.AreEqual(14, graphics.Meshes.Count, "Only the ditch bucket was new.");
+        Assert.AreEqual(14, renderer.MeshCount);
     }
 
     [TestMethod]
@@ -440,7 +500,7 @@ public sealed class ExcavatorRendererTests
 
         renderer.AddInstances(other, new InstanceBatch(), excavator);
 
-        Assert.AreEqual(12, other.Meshes.Count);
+        Assert.AreEqual(13, other.Meshes.Count);
     }
 
     [TestMethod]
