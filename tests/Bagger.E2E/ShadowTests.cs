@@ -30,7 +30,7 @@ public sealed class ShadowTests : BrowserTest
         var (shadowed, lit) = reference.ClassifyGround(halfSize: 10, spacing: 0.25f, EdgeMargin);
 
         Assert.IsGreaterThanOrEqualTo(20, shadowed.Count, "The shadow is large enough to see from the chase camera.");
-        await AssertGroundAsync(reference, ShadowReference.Spread(shadowed, 40), ShadowReference.Spread(lit, 40));
+        await AssertGroundAsync(state, reference, ShadowReference.Spread(shadowed, 40), ShadowReference.Spread(lit, 40));
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
 
@@ -52,15 +52,16 @@ public sealed class ShadowTests : BrowserTest
         var newlyLit = lit.Where(spawn.IsShadowed).ToList();
         Assert.IsGreaterThan(0.5f, state.Excavator!.Joints.Swing);
         Assert.IsGreaterThanOrEqualTo(5, newlyShadowed.Count, "The slew moved the shadow onto other ground.");
-        await AssertGroundAsync(reference, ShadowReference.Spread(newlyShadowed, 30), ShadowReference.Spread(newlyLit, 30));
-        await AssertGroundAsync(reference, ShadowReference.Spread(shadowed, 30), ShadowReference.Spread(lit, 30));
+        await AssertGroundAsync(state, reference, ShadowReference.Spread(newlyShadowed, 30), ShadowReference.Spread(newlyLit, 30));
+        await AssertGroundAsync(state, reference, ShadowReference.Spread(shadowed, 30), ShadowReference.Spread(lit, 30));
     }
 
     [TestMethod]
     public async Task Shadow_LitGroundInsideTheShadowMapShowsNoAcne()
     {
         await OpenGameAsync();
-        var reference = ShadowReference.From(await SettledStateAsync());
+        var state = await SettledStateAsync();
+        var reference = ShadowReference.From(state);
 
         // Lit ground well inside the shadow map's area, where acne (stripes of false shadow) would show.
         var (_, lit) = reference.ClassifyGround(halfSize: 6, spacing: 0.25f, radius: 0.3f);
@@ -79,6 +80,8 @@ public sealed class ShadowTests : BrowserTest
             Assert.IsLessThanOrEqualTo(2.0, spread, $"Luminance spread of the 9 × 9 patch at {patch} (pixel {x}, {y}).");
             Assert.AreEqual(litLuminance, luminances.Average(), Tolerance, $"The patch at {patch} is in full sun.");
         }
+
+        await AssertUnchangedAsync(state);
     }
 
     [TestMethod]
@@ -121,6 +124,7 @@ public sealed class ShadowTests : BrowserTest
 
         // Peter-panning (too much bias) would detach the shadow from the track and leave a sunlit strip next to it.
         var colors = await ReadPixelsAsync([.. pixels.Select(p => ((p.X + 0.5) / state.Width, (p.Y + 0.5) / state.Height))]);
+        await AssertUnchangedAsync(state);
         var threshold = (ShadowReference.Luminance(reference.LitGrass) + ShadowReference.Luminance(reference.ShadowedGrass)) / 2;
         for (var i = 0; i < colors.Length; i++)
         {
@@ -158,9 +162,10 @@ public sealed class ShadowTests : BrowserTest
     }
 
     // Asserts that the shadowed points show soil in shadow (ambient light only) and the lit points soil in full sun.
-    private async Task AssertGroundAsync(ShadowReference reference, List<Vector3> shadowed, List<Vector3> lit)
+    private async Task AssertGroundAsync(EngineState state, ShadowReference reference, List<Vector3> shadowed, List<Vector3> lit)
     {
         var pixels = await ReadPixelsAsync([.. shadowed.Concat(lit).Select(reference.ToScreen)]);
+        await AssertUnchangedAsync(state);
         for (var i = 0; i < pixels.Length; i++)
         {
             var inShadow = i < shadowed.Count;
@@ -173,16 +178,16 @@ public sealed class ShadowTests : BrowserTest
         }
     }
 
-    // The state once the camera has stopped easing toward its target (the excavator does not move without input).
+    // The state once the excavator and the camera have stopped moving (the camera eases toward its target): unchanged
+    // over 10 simulation steps. Steps are counted, not wall time, because a busy browser can skip frames.
     private async Task<EngineState> SettledStateAsync()
     {
         var previous = await WaitForStateAsync(s => s.Frame > 2 && s.Camera is not null);
-        var deadline = DateTime.UtcNow.AddSeconds(10);
+        var deadline = DateTime.UtcNow.AddSeconds(20);
         while (DateTime.UtcNow < deadline)
         {
-            await Page.WaitForTimeoutAsync(100);
-            var state = await GetStateAsync();
-            if (Distance(previous.Camera!.Position, state.Camera!.Position) < 1e-3 && previous.Excavator!.Joints == state.Excavator!.Joints)
+            var state = await WaitForStateAsync(s => s.Tick >= previous.Tick + 10, timeoutMs: 20_000);
+            if (IsSameScene(previous, state))
             {
                 return state;
             }
@@ -190,8 +195,20 @@ public sealed class ShadowTests : BrowserTest
             previous = state;
         }
 
-        throw new TimeoutException($"The camera did not settle. Last state: {previous}");
+        throw new TimeoutException($"The scene did not settle. Last state: {previous}");
     }
+
+    // Fails if the scene moved after the reference was taken, so a mismatch is not blamed on the shadow.
+    private async Task AssertUnchangedAsync(EngineState settled)
+    {
+        var now = await GetStateAsync();
+        Assert.IsTrue(IsSameScene(settled, now), $"The scene moved while the pixels were read: {settled} → {now}");
+    }
+
+    private static bool IsSameScene(EngineState a, EngineState b) =>
+        Distance(a.Camera!.Position, b.Camera!.Position) < 1e-3
+        && Distance(a.Camera.Target, b.Camera.Target) < 1e-3
+        && a.Excavator! == b.Excavator!;
 
     // Reads a square of canvas pixels (top-left corner and size in pixels, rows from the top) inside the next frame.
     private async Task<int[][]> ReadBlockAsync(int left, int top, int size) =>
