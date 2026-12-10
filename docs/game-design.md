@@ -234,7 +234,7 @@ Systems the jobs above rely on, in rough order of need. All rules live in `Bagge
 | S8 | **Seeded sites** | Terrain shape, objects and buried utilities generated from a seed, so jobs are reproducible and best results comparable. |
 | S9 | **Tutorial and learning content** | Guided first jobs built from the same goal pieces as jobs, plus the briefing texts, tips, machine guide and glossary from section 3. |
 | S10 | **Replays** | Record the per-tick input actions; deterministic replay reproduces a session exactly. Used for regression tests ("golden replays"), bug reports and later "ghost" runs. |
-| S11 | **Settings and developer tools** | Settings: input bindings, graphics quality, volume (#42). Developer tools: debug overlay, wireframe, in debug builds only. |
+| S11 | **Settings and developer tools** | Settings: input bindings, graphics quality (#66), volume (#42). Developer tools: debug overlay, wireframe, in debug builds only. |
 | S12 | **Sound** | Procedurally generated sounds behind `IAudioDevice`, like rendering behind `IGraphicsDevice`: Core synthesizes short clips once (like the procedural meshes), decides what plays from the machine state and game events (S5), and sends one batch of voice parameters (gain, pitch) per frame; a thin Web Audio module plays them. Audio is output only and never affects the simulation. No sound files for now; a recording could later replace a single clip without changing the API. Music is planned but not drafted yet. |
 | S13 | **Languages and units** | Translation tables with English fallback and a completeness test, language and unit-system settings, SI-to-display formatting (section 7). |
 
@@ -247,10 +247,11 @@ ordering.
 |---|---|
 | **Phase 1: Drivable excavator** (keyboard first) | #2 rendering (done), #14 game states, pause and UI screens (S1, S2), #18 languages and units (S13), #3 excavator model and garage, #4 keyboard controls (analog-ready actions) |
 | **Phase 2: Digging** | #17 world, update order and game events (S4, S5), #5 soil terrain, #6 digging, #7 HUD and help, #53 digging contact (the bucket cannot pass through the soil), #54 digging feel (gradual cutting and graded resistance) |
-| **Phase 2b: Gamepad & touch** (starts after Phase 2) | #15 gamepad (S3), #16 touch controls (S3) |
+| **Phase 2b: Gamepad & touch** (starts after Phase 2) | #15 gamepad (S3), #16 touch controls (S3), #58 full screen on phones and tablets held in landscape |
 | **Phase 2c: Graphics polish** (starts after Phase 2b) | #23 smooth shading and hemispheric ambient light, #24 sun shadow map, #25 chamfered box and swept tube primitives, #26 hoses, chamfers and bolt heads |
 | **Phase 2d: Sound** (after Phase 2c by order; #41–#44 can run in parallel, as they do not need Phase 2) | #41 audio foundation and menu sounds (S12), #42 volume settings (S11), #43 engine, hydraulics and travel sounds, #44 travel alarm and horn, #45 digging sounds |
 | **Phase 3: Tools & objective** | #8 grapple, #9 breaker, #10 job framework with stars and results, first job: trench (S6) |
+| **Phase 4: Advanced graphics** (after Phase 3; the foundations #65–#67 and the turning wheels #72 can start earlier) | #65 linear lighting, sRGB output and tone mapping, #66 graphics quality setting (S11), #67 instanced drawing, #68 materials (specular highlights and reflections), #69 sky, distance fog and ground to the horizon, #70 see-through cab glass, #71 cab interior, #72 wheels turn and front wheels steer, #73 moving crawler tracks, #74 cab controls follow the input, #75 generated textures and soil surface detail, #76 surface detail on the excavator, #77 exhaust smoke and digging dust, #78 ruts from tracks and tyres, #79 soil shadows |
 | *No milestone* (started by number, independent of the phases) | #30 automated releases with versions, #31 project website on GitHub Pages |
 
 Not filed yet, roughly in this order: saving (S7), machine guide and tutorial (S9), hazards and
@@ -266,6 +267,9 @@ safety rules, seeded sites (S8), replays (S10), truck loading, operator challeng
 - **More sounds:** grapple and breaker sounds come with #8 and #9; spatial (3D-positioned) sound
   and different soil types are not planned yet.
 - **More machines:** mini excavator, long-reach excavator, wheel loader, dump truck driving.
+- **Operator figure:** a seated operator in the cab, which also shows players the machine's size.
+- **Day and night cycle:** the sun's direction and color change over a job (lighting is already a plain
+  input, see #24).
 - **Voxel soil** behind `ISoilVolume` (overhangs, tunnels).
 - **Physics:** stability and tipping (load charts are real learning content).
 - **More languages** beyond English and German.
@@ -295,3 +299,4 @@ safety rules, seeded sites (S8), replays (S10), truck loading, operator challeng
 | 2026-12-07 | **Full commit history is kept:** PRs may be merged with merge commits (or rebased); squash merging is not required. Every commit follows Conventional Commits, because every commit's type counts for the version. |
 | 2026-12-07 | **No legal pages (imprint, privacy statement) for now**, and no milestone for #30/#31. Constraint noted: GitHub Pages cannot set custom headers (COOP/COEP), so multi-threaded WebAssembly is not available while the game is hosted there. |
 | 2026-12-08 | **Sound** (*Phase 2d*, #41–#45): sounds are **generated procedurally** in C# (no sound files), behind `IAudioDevice`, and never affect the simulation. The milestone comes after Phase 2c by order, but its issues that do not need Phase 2 may be worked on in parallel. The travel alarm and horn follow real site practice ([ISO 9533:2010](https://www.iso.org/standard/42250.html)). **Music** is planned and will be drafted later. |
+| 2026-12-10 | **Advanced graphics** (*Phase 4*, #65–#79), after Phase 3 by order; the foundations and the turning wheels may start earlier. The game stays arcade, but looks more realistic: correct color and light, materials, a sky, a see-through cab with an interior, moving wheels and tracks, particles, ruts and soil shadows. **Textures are allowed, but only generated in C#** (like the sounds), so there are still no texture, sound or model files. This replaces "No textures" from 2026-12-07. Only WebGL2 core features (no float render targets or compressed texture formats), with a quality setting for phones. |
