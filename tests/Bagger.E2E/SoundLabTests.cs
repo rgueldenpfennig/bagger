@@ -97,7 +97,7 @@ public sealed class SoundLabTests : BrowserTest
         StringAssert.Contains(csharp, "// MenuSounds.cs");
         StringAssert.Contains(
             csharp,
-            "public static SynthParameters Click { get; } = new(Waveform.Triangle, 2_200, 1_700, new Envelope(0.001f, 0.004f, 0.03f), Noise: 0.05f, Gain: 0.35f, Seed: 1);");
+            "public static SynthParameters Click { get; } = new(Waveform.Triangle, 1_800, 1_700, new Envelope(0.001f, 0.004f, 0.03f), Noise: 0.05f, Gain: 0.1f, Seed: 1);");
         foreach (var id in CSharpSounds.Keys)
         {
             StringAssert.Contains(csharp, $"public static SynthParameters {id.Split('.')[1]} {{ get; }}");
