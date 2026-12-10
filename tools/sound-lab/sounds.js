@@ -10,21 +10,9 @@
 
 globalThis.LAB_SOUNDS = [
   {
-    csharp: 'MenuSounds.Tick',
-    label: 'Menu: tick (focus moves)',
-    description: 'A bright, very short blip.',
-    params: { waveform: 'Triangle', frequency: 2200, endFrequency: 1700, attack: 0.001, hold: 0.004, release: 0.03, noise: 0.05, gain: 0.35, seed: 1 },
-  },
-  {
     csharp: 'MenuSounds.Click',
-    label: 'Menu: click (confirm)',
-    description: 'A short click with a falling pitch and a little noise for the "mechanical" edge.',
-    params: { waveform: 'Square', frequency: 1100, endFrequency: 650, attack: 0.001, hold: 0.006, release: 0.045, noise: 0.25, gain: 0.3, seed: 2 },
-  },
-  {
-    csharp: 'MenuSounds.BackClick',
-    label: 'Menu: back click',
-    description: 'The same click about an octave lower.',
-    params: { waveform: 'Square', frequency: 550, endFrequency: 320, attack: 0.001, hold: 0.006, release: 0.045, noise: 0.25, gain: 0.3, seed: 3 },
+    label: 'Menu: click (item confirmed)',
+    description: 'A bright, very short click with a slightly falling pitch.',
+    params: { waveform: 'Triangle', frequency: 2200, endFrequency: 1700, attack: 0.001, hold: 0.004, release: 0.03, noise: 0.05, gain: 0.35, seed: 1 },
   },
 ];
