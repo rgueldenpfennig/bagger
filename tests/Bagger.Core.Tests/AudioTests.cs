@@ -53,6 +53,40 @@ public sealed class AudioTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => batch.AddOneShot(1, pitch: 0));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => batch[0]);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => batch[-1]);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => batch.MasterGain = -0.1f);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => batch.EffectsGain = -0.1f);
+    }
+
+    [TestMethod]
+    public void AudioBatch_GainsStartAtOneAndSurviveClear()
+    {
+        var batch = new AudioBatch();
+        var initial = (batch.MasterGain, batch.EffectsGain);
+
+        batch.MasterGain = 0.25f;
+        batch.EffectsGain = 0.5f;
+        batch.Clear();
+
+        Assert.AreEqual((1f, 1f), initial);
+        Assert.AreEqual((0.25f, 0.5f), (batch.MasterGain, batch.EffectsGain));
+    }
+
+    [TestMethod]
+    public void SoundPlayer_SubmitsTheVolumeGainsEveryFrame()
+    {
+        var device = new FakeAudioDevice();
+        var player = new SoundPlayer(device, [ClipA]);
+
+        player.EndFrame();
+        player.Volume = new AudioVolume(50, 30);
+        player.EndFrame();
+        player.Volume = player.Volume with { Muted = true };
+        player.EndFrame();
+
+        CollectionAssert.AreEqual(new[] { (0.64f, 1f), (0.25f, 0.09f), (0f, 0.09f) }, device.Gains);
+        Assert.AreEqual(
+            AudioSnapshot.Unavailable with { State = AudioState.Running, MasterVolume = 50, EffectsVolume = 30, Muted = true, MasterGain = 0 },
+            player.Snapshot());
     }
 
     [TestMethod]
@@ -71,7 +105,7 @@ public sealed class AudioTests
         CollectionAssert.AreEqual(new[] { (1, 1f, 1f), (2, 0.5f, 1.5f) }, device.Submits[0]);
         Assert.IsEmpty(device.Submits[1]);
         Assert.AreEqual(2, player.OneShotsPlayed);
-        Assert.AreEqual(new AudioSnapshot(AudioState.Running, 2, 0.2), player.Snapshot());
+        Assert.AreEqual(AudioSnapshot.Unavailable with { State = AudioState.Running, OneShotsPlayed = 2, OutputLevel = 0.2 }, player.Snapshot());
     }
 
     [TestMethod]
@@ -88,7 +122,7 @@ public sealed class AudioTests
 
         Assert.IsEmpty(device.LoadedClips);
         Assert.IsEmpty(device.Submits);
-        Assert.AreEqual(new AudioSnapshot(state, 0, 0), player.Snapshot());
+        Assert.AreEqual(AudioSnapshot.Unavailable with { State = state }, player.Snapshot());
     }
 
     [TestMethod]
@@ -284,7 +318,7 @@ public sealed class AudioTests
 
         Assert.IsEmpty(audio.Submits);
         Assert.IsEmpty(audio.LoadedClips);
-        Assert.AreEqual(new AudioSnapshot(AudioState.Locked, 0, 0), shell.Snapshot().Audio);
+        Assert.AreEqual(AudioSnapshot.Unavailable with { State = AudioState.Locked }, shell.Snapshot().Audio);
     }
 
     [TestMethod]
@@ -309,7 +343,7 @@ public sealed class AudioTests
 
         var json = EngineSnapshotJson.Serialize(shell.Snapshot());
 
-        StringAssert.Contains(json, "\"audio\":{\"state\":\"Running\",\"oneShotsPlayed\":1,\"outputLevel\":0}");
+        StringAssert.Contains(json, "\"audio\":{\"state\":\"Running\",\"oneShotsPlayed\":1,\"outputLevel\":0,\"masterVolume\":80,\"effectsVolume\":100,\"muted\":false,\"masterGain\":0.64}");
         Assert.AreEqual(shell.Snapshot().Audio, EngineSnapshotJson.Deserialize(json).Audio);
     }
 

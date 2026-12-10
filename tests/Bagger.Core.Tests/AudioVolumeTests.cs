@@ -41,13 +41,13 @@ public sealed class AudioVolumeTests
     }
 
     [TestMethod]
-    [DataRow(0, 0f)]
-    [DataRow(10, 0.01f)]
-    [DataRow(50, 0.25f)]
-    [DataRow(80, 0.64f)]
-    [DataRow(100, 1f)]
-    public void Gain_IsTheSquareOfTheSliderFraction(int percent, float gain) =>
-        Assert.AreEqual(gain, AudioVolume.Gain(percent), 1e-6f);
+    [DataRow(0, 0.0)]
+    [DataRow(10, 0.01)]
+    [DataRow(50, 0.25)]
+    [DataRow(80, 0.64)]
+    [DataRow(100, 1.0)]
+    public void Gain_IsTheSquareOfTheSliderFraction(int percent, double gain) =>
+        Assert.AreEqual(gain, AudioVolume.Gain(percent));
 
     [TestMethod]
     public void Gain_RisesWithEveryStep()
@@ -63,8 +63,8 @@ public sealed class AudioVolumeTests
     {
         var volume = new AudioVolume(50, 80);
 
-        Assert.AreEqual(0.25f, volume.MasterGain, 1e-6f);
-        Assert.AreEqual(0.64f, volume.EffectsGain, 1e-6f);
+        Assert.AreEqual(0.25, volume.MasterGain);
+        Assert.AreEqual(0.64, volume.EffectsGain);
     }
 
     [TestMethod]
@@ -73,8 +73,8 @@ public sealed class AudioVolumeTests
         var volume = new AudioVolume(60, 40) with { Muted = true };
         var unmuted = volume with { Muted = false };
 
-        Assert.AreEqual(0f, volume.MasterGain);
+        Assert.AreEqual(0, volume.MasterGain);
         Assert.AreEqual((60, 40), (volume.Master, volume.Effects));
-        Assert.AreEqual(0.36f, unmuted.MasterGain, 1e-6f);
+        Assert.AreEqual(0.36, unmuted.MasterGain);
     }
 }

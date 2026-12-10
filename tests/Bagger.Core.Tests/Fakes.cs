@@ -108,6 +108,9 @@ internal sealed class FakeAudioDevice(AudioState state = AudioState.Running) : I
     /// <summary>The voices of every <see cref="Submit"/> call, in call order.</summary>
     public List<(int ClipId, float Gain, float Pitch)[]> Submits { get; } = [];
 
+    /// <summary>The master and effects gain of every <see cref="Submit"/> call, in call order.</summary>
+    public List<(float Master, float Effects)> Gains { get; } = [];
+
     public IEnumerable<int> PlayedClips => Submits.SelectMany(voices => voices.Select(voice => voice.ClipId));
 
     public void LoadClip(SoundClip clip) => LoadedClips.Add(clip);
@@ -121,6 +124,7 @@ internal sealed class FakeAudioDevice(AudioState state = AudioState.Running) : I
         }
 
         Submits.Add(voices);
+        Gains.Add((batch.MasterGain, batch.EffectsGain));
         return Level;
     }
 }

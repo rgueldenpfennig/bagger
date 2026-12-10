@@ -46,10 +46,10 @@ public readonly record struct AudioVolume
     public bool Muted { get; init; }
 
     /// <summary>Linear gain of the master output: 0 while muted, else <see cref="Gain"/> of <see cref="Master"/>.</summary>
-    public float MasterGain => Muted ? 0f : Gain(Master);
+    public double MasterGain => Muted ? 0 : Gain(Master);
 
     /// <summary>Linear gain of the effects bus (before the master): <see cref="Gain"/> of <see cref="Effects"/>.</summary>
-    public float EffectsGain => Gain(Effects);
+    public double EffectsGain => Gain(Effects);
 
     /// <summary>
     /// Clamps <paramref name="percent"/> to [0, <see cref="MaxPercent"/>] and rounds it to the nearest
@@ -65,9 +65,10 @@ public readonly record struct AudioVolume
     /// Linear gain of a slider position: the square of the fraction, so loudness follows the slider roughly as the
     /// ear hears it (50 % is −12 dB, clearly about half as loud) instead of staying near full until the very end.
     /// </summary>
-    public static float Gain(int percent)
+    public static double Gain(int percent)
     {
-        var fraction = Normalize(percent) / (float)MaxPercent;
-        return fraction * fraction;
+        // Squared in integers, divided once: 80 % gives exactly the double nearest 0.64 (shown as "0.64").
+        var step = Normalize(percent);
+        return step * step / (double)(MaxPercent * MaxPercent);
     }
 }

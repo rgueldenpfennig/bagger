@@ -19,8 +19,8 @@ public interface IAudioDevice
     void LoadClip(SoundClip clip);
 
     /// <summary>
-    /// Starts every voice of <paramref name="batch"/> (sent to the backend in one call, also when it is empty) and
-    /// returns the RMS level of the master output, measured at the same time; 0 for silence.
+    /// Applies the output gains of <paramref name="batch"/>, then starts its voices (sent to the backend in one call,
+    /// also when it is empty) and returns the RMS level of the master output, measured at the same time; 0 for silence.
     /// </summary>
     double Submit(AudioBatch batch);
 }
