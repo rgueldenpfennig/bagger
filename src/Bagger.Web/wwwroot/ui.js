@@ -100,6 +100,7 @@ export function render(json) {
   for (const item of model.items) {
     const focused = item.id === model.focusedItem;
     const { node, focusNode } = item.kind === 'OptionGroup' ? optionGroup(item, focused)
+      : item.kind === 'Slider' ? slider(item, focused)
       : item.kind === 'Text' ? text(item)
       : item.kind === 'Note' ? note(item) : button(item, focused);
     items.append(node);
@@ -181,6 +182,56 @@ function optionGroup(item, focused) {
     }
   });
   return { node, focusNode };
+}
+
+// A value on a scale of steps: only the selected step is shown, between − and + buttons that pick its neighbors
+// (pointer only; the keyboard and gamepad step with Left/Right, handled in C#). The value carries the slider role.
+function slider(item, focused) {
+  const labelId = `item-label-${model.id}-${item.id}`;
+  const testId = `item-${model.id}-${item.id}`;
+  const node = element('div', {
+    class: 'screen-slider',
+    'data-testid': testId,
+    'data-item': item.id,
+    'data-focused': String(focused),
+  });
+  const label = element('span', { id: labelId, class: 'screen-options-label' });
+  label.textContent = item.label;
+  const last = item.options.length - 1;
+  const value = element('div', {
+    class: 'screen-slider-value',
+    role: 'slider',
+    tabindex: '-1',
+    'aria-labelledby': labelId,
+    'aria-valuemin': '0',
+    'aria-valuemax': String(last),
+    'aria-valuenow': String(item.selected),
+    'aria-valuetext': item.options[item.selected],
+    'aria-disabled': String(!item.enabled),
+    'data-testid': `${testId}-value`,
+  });
+  value.textContent = item.options[item.selected];
+  node.append(
+    label,
+    sliderStep(item, testId, 'decrease', '\u2212', item.selected - 1),
+    value,
+    sliderStep(item, testId, 'increase', '+', item.selected + 1));
+  return { node, focusNode: value };
+}
+
+function sliderStep(item, testId, name, symbol, option) {
+  const step = element('button', {
+    type: 'button',
+    class: 'screen-button screen-slider-step',
+    tabindex: '-1',
+    'aria-hidden': 'true',
+    'data-testid': `${testId}-${name}`,
+    'data-item': item.id,
+    'data-option': String(option),
+  });
+  step.textContent = symbol;
+  step.disabled = !item.enabled || option < 0 || option >= item.options.length;
+  return step;
 }
 
 function onClick(event) {

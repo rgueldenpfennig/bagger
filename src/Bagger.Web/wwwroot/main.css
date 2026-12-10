@@ -113,6 +113,7 @@ canvas {
 /* The focus C# tracks is always visible, whatever input device moved it. */
 .screen-button[data-focused='true'],
 .screen-options[data-focused='true'] [aria-checked='true'],
+.screen-slider[data-focused='true'] [role='slider'],
 .screen-button:focus-visible {
   border-color: #f2a03d;
   outline: 3px solid #fff;
@@ -133,6 +134,33 @@ canvas {
 
 .screen-options [aria-checked='true'] {
   background: #8a5a1c;
+}
+
+.screen-slider {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.screen-slider-step {
+  min-width: 44px;
+  font-weight: bold;
+}
+
+/* Wide enough for "100 %", so the buttons do not move while the value changes. */
+.screen-slider-value {
+  box-sizing: border-box;
+  min-width: 5.5rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  background: #8a5a1c;
+  text-align: center;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .screen-text {
@@ -250,6 +278,7 @@ canvas {
 
 .hud dd {
   font-weight: 600;
+  font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
