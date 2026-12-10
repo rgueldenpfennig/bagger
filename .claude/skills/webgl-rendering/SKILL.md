@@ -53,14 +53,24 @@ To add a capability: extend `IGraphicsDevice` → implement it in `WebGlGraphics
   scaled (the shader uses `mat3(u_model)` as normal matrix); bake non-uniform sizes into the mesh.
 - **Shaders:** GLSL ES 3.00 (`#version 300 es`). Compile/link failures must throw with the info log
   so tests fail loudly.
-- **Frame:** `Clear` → `BeginFrame(view, projection, SceneLighting)` → `DrawInstances(InstanceBatch)`.
+- **Frame:** `Clear` → `BeginFrame(view, projection, SceneLighting)` → `DrawShadowCasters(ShadowPass,
+  InstanceBatch)` (optional) → `DrawInstances(InstanceBatch)`.
   The batch holds parallel arrays (mesh handles + 16 floats per model matrix) and reaches JS in one
   interop call; call `SortByMesh()` first so JS switches VAOs rarely. Reuse the batch every frame.
 - **Lighting:** one directional light + hemispheric ambient (sky color from above, darker ground color
   from below, blended by the world-space normal's Y: `mix(ground, sky, n.y / 2 + 0.5)`), Lambert
   diffuse with vertex colors. The fragment shader renormalizes the interpolated normal (smooth side
   walls vary across a face). `SceneLighting.Shade(normal)` gives the factor the shader applies (useful
-  for expected pixel colors); keep it and `webgl.js` in step.
+  for expected pixel colors); keep it and `webgl.js` in step. Shadows dim only the directional part:
+  `Shade(normal, lit)` with `lit` in [0, 1].
+- **Shadows:** one sun shadow map (see "Shadows" in the Graphics README). Core fits it
+  (`ShadowProjection.Fit`: rotation-only light view, size in 0.5 m steps, corner snapped to texels, so
+  it neither shimmers nor wastes resolution) around the excavator's bounds (`ExcavatorRenderer.Bounds`);
+  settings (`ShadowSettings`: resolution, depth bias, normal offset) and the sun (`SceneLighting`) are
+  plain inputs on `GameScene`. `webgl.js` draws the casters with front faces culled into a
+  `DEPTH_COMPONENT24` texture and samples it with 3 × 3 PCF of a `sampler2DShadow`. Only the excavator
+  casts; the soil and the excavator receive. The shadow pass may at most double the draw calls (+ 4).
+  A new caster goes into the `_casters` batch of `GameScene.Render`; a new receiver needs nothing.
 - **8-bit pixel checks have limits:** near a Lambert maximum, or on near-black materials (tires are
   0.05), neighboring pixels round to the same value whether the surface is smooth or faceted. Pin
   normals and lighting math in unit tests; in E2E tests probe flat faces of known orientation.
@@ -69,7 +79,7 @@ To add a capability: extend `IGraphicsDevice` → implement it in `WebGlGraphics
   `devicePixelRatio` capped at 2 (`PixelRatio.Effective`, snapshot field `pixelRatio`), so phones do not
   render 9× the CSS pixels. Read `IGraphicsDevice.Width/Height` each frame for the aspect ratio.
 - **Context loss:** `webgl.js` calls `preventDefault()` on `webglcontextlost`, rebuilds its state
-  (program, GL flags) on `webglcontextrestored`, then calls `GameHost.OnContextRestored`, which
+  (programs, shadow map, GL flags) on `webglcontextrestored`, then calls `GameHost.OnContextRestored`, which
   re-uploads every mesh from `MeshRegistry` under the same handles. Game code notices nothing.
 
 ## Testing rendering
@@ -80,3 +90,6 @@ To add a capability: extend `IGraphicsDevice` → implement it in `WebGlGraphics
   Headless Chromium renders in software (SwiftShader), so probe flat-colored areas rather than
   anti-aliased edges.
 - `EngineSnapshot.DrawCalls` / `Triangles` report the last rendered frame (`IGraphicsDevice.LastFrameStats`).
+- **Shadows in E2E:** `ShadowReference` rebuilds the excavator and camera from `EngineSnapshot`
+  (`Excavator`, `Camera`) and ray-casts the expected shadow; compare only pixels clearly inside or
+  outside it (`ClassifyGround`), with soil colors from `Shade(normal, lit)`.
