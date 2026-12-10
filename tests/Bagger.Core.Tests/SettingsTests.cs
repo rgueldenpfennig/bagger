@@ -1,3 +1,4 @@
+using Bagger.Core.Audio;
 using Bagger.Core.Localization;
 using Bagger.Core.Settings;
 
@@ -56,6 +57,22 @@ public sealed class PlayerSettingsTests
     }
 
     [TestMethod]
+    public void Volume_DefaultsAndRaisesChangedOncePerActualChange()
+    {
+        var settings = new PlayerSettings("en", UnitSystem.Metric);
+        var changes = new List<AudioVolume>();
+        settings.Changed += s => changes.Add(s.Volume);
+        var defaults = settings.Volume;
+
+        settings.Volume = settings.Volume with { Master = 50 };
+        settings.Volume = settings.Volume with { Master = 52 }; // the same step
+        settings.Volume = settings.Volume with { Muted = true };
+
+        Assert.AreEqual(AudioVolume.Default, defaults);
+        CollectionAssert.AreEqual(new[] { new AudioVolume(50, 100), new AudioVolume(50, 100, muted: true) }, changes);
+    }
+
+    [TestMethod]
     public void Setters_RejectUnsupportedValuesWithoutChanging()
     {
         var settings = new PlayerSettings("en", UnitSystem.Metric);
@@ -105,7 +122,54 @@ public sealed class SettingsStoreTests
 
         new SettingsStore(storage).Save(new PlayerSettings("de", UnitSystem.Imperial));
 
-        Assert.AreEqual("""{"version":1,"language":"de","unitSystem":"Imperial"}""", storage.Values[SettingsStore.StorageKey]);
+        Assert.AreEqual(
+            """{"version":1,"language":"de","unitSystem":"Imperial","masterVolume":80,"effectsVolume":100,"muted":false}""",
+            storage.Values[SettingsStore.StorageKey]);
+    }
+
+    [TestMethod]
+    public void SaveAndLoad_RoundTripTheVolume()
+    {
+        var store = new SettingsStore(new FakeKeyValueStore());
+
+        store.Save(new PlayerSettings("en", UnitSystem.Metric, new AudioVolume(30, 60, muted: true)));
+        var loaded = store.Load(GermanBrowser);
+
+        Assert.AreEqual(new AudioVolume(30, 60, muted: true), loaded.Volume);
+    }
+
+    [TestMethod]
+    public void Load_SettingsSavedBeforeTheVolume_UseTheDefaultVolume()
+    {
+        var storage = new FakeKeyValueStore();
+        storage.Values[SettingsStore.StorageKey] = """{"version":1,"language":"en","unitSystem":"Imperial"}""";
+
+        var settings = new SettingsStore(storage).Load(GermanBrowser);
+
+        Assert.AreEqual(("en", UnitSystem.Imperial), (settings.Language, settings.UnitSystem));
+        Assert.AreEqual(AudioVolume.Default, settings.Volume);
+    }
+
+    [TestMethod]
+    public void Load_KeepsEachVolumeValueOnItsOwn()
+    {
+        var storage = new FakeKeyValueStore();
+        storage.Values[SettingsStore.StorageKey] = """{"version":1,"language":"en","effectsVolume":20}""";
+
+        var settings = new SettingsStore(storage).Load(GermanBrowser);
+
+        Assert.AreEqual(new AudioVolume(AudioVolume.DefaultMasterPercent, 20), settings.Volume);
+    }
+
+    [TestMethod]
+    public void Load_VolumesOutOfRangeOrBetweenSteps_AreNormalized()
+    {
+        var storage = new FakeKeyValueStore();
+        storage.Values[SettingsStore.StorageKey] = """{"version":1,"language":"en","masterVolume":500,"effectsVolume":37,"muted":true}""";
+
+        var settings = new SettingsStore(storage).Load(GermanBrowser);
+
+        Assert.AreEqual((100, 40, true), (settings.Volume.Master, settings.Volume.Effects, settings.Volume.Muted));
     }
 
     [TestMethod]
