@@ -44,6 +44,9 @@ key table shows its controls.
 | Pause / back                  | `Escape`, `P`                              | Start / Menu; `B` goes back     |
 | Show / hide the key table     | `H`                                        | –                               |
 
+The main menu and the pause screen offer *Full screen* (an alternative to `F11`). In full screen the
+browser takes `Escape` to leave full screen, so pause with `P`.
+
 ### Touch (phones and tablets)
 
 Tap the game and on-screen controls appear, laid out like the two joysticks in a real cab (a key or
