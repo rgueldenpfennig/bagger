@@ -146,3 +146,13 @@ internal sealed class FakeAudioDevice(AudioState state = AudioState.Running) : I
         return Level;
     }
 }
+
+internal sealed class FakeDisplay : IDisplay
+{
+    /// <summary>"request" and "exit", in call order.</summary>
+    public List<string> Calls { get; } = [];
+
+    public void RequestFullscreen() => Calls.Add("request");
+
+    public void ExitFullscreen() => Calls.Add("exit");
+}

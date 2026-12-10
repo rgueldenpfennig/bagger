@@ -57,6 +57,12 @@ public static class TextKeys
     /// <summary>Level: a dug pit.</summary>
     public const string LevelTestPit = "levels.testPit";
 
+    /// <summary>Main-menu and pause-screen button that puts the page into full screen (touch screens in landscape).</summary>
+    public const string Fullscreen = "menu.fullscreen";
+
+    /// <summary>The same button while the page is in full screen: it leaves full screen.</summary>
+    public const string ExitFullscreen = "menu.exitFullscreen";
+
     /// <summary>Pause-screen button that returns to the main menu.</summary>
     public const string MainMenu = "pause.mainMenu";
 

@@ -7,6 +7,8 @@
   "app.webGl2Unsupported": "This browser does not support WebGL2.",
   "common.back": "Back",
   "menu.settings": "Settings",
+  "menu.fullscreen": "Full screen",
+  "menu.exitFullscreen": "Exit full screen",
   "mainMenu.freePlay": "Free play",
   "mainMenu.version": "Version {version}",
   "pause.title": "Paused",

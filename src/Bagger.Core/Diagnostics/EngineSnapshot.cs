@@ -112,4 +112,7 @@ public sealed record EngineSnapshot(
 
     /// <summary>Drawing-buffer pixels per CSS pixel: the device's pixel ratio, capped (see <see cref="Graphics.PixelRatio"/>).</summary>
     public double PixelRatio { get; init; } = 1;
+
+    /// <summary>Whether the browser supports full screen and the page is in it.</summary>
+    public DisplaySnapshot Display { get; init; } = DisplaySnapshot.Windowed;
 }

@@ -61,6 +61,12 @@ public sealed class GameShell
     /// <summary>Main menu and pause screen item that opens the settings screen.</summary>
     public const string SettingsItemId = "settings";
 
+    /// <summary>
+    /// Main menu and pause screen item that enters or leaves full screen; only there while the viewport offers it (see
+    /// <see cref="Viewport.OffersFullscreen"/>).
+    /// </summary>
+    public const string FullscreenItemId = "fullscreen";
+
     /// <summary>Settings item choosing the language.</summary>
     public const string LanguageItemId = "language";
 
@@ -116,6 +122,7 @@ public sealed class GameShell
 
     private readonly GameScene? _scene;
     private readonly IGraphicsDevice _graphics;
+    private readonly IDisplay _display;
     private readonly TouchControls _touch = new(TouchLayout.Create(DefaultViewport.Width, DefaultViewport.Height));
     private TouchView _lastTouchView;
     private (TouchLayout Layout, TouchMode Mode, Localizer Locale)? _lastTouchLayout;
@@ -150,8 +157,10 @@ public sealed class GameShell
     /// <param name="version">The game's version as players see it (see <see cref="BuildVersion.ToDisplay"/>); defaults to <see cref="BuildVersion.Unknown"/>.</param>
     /// <param name="audio">Where sound goes; defaults to <see cref="SilentAudioDevice"/> (no sound). Audio never affects the simulation.</param>
     /// <param name="gamepadMap">How the gamepad controls the game; defaults to <see cref="GamepadMap.Default"/>.</param>
-    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null, KeyMap? keyMap = null, string? version = null, IAudioDevice? audio = null, GamepadMap? gamepadMap = null)
+    /// <param name="display">Enters and leaves full screen; defaults to <see cref="FixedDisplay"/> (no full screen).</param>
+    public GameShell(IGame game, IGraphicsDevice graphics, FixedTimestep? timestep = null, PlayerSettings? settings = null, GameScene? scene = null, KeyMap? keyMap = null, string? version = null, IAudioDevice? audio = null, GamepadMap? gamepadMap = null, IDisplay? display = null)
     {
+        _display = display ?? FixedDisplay.Instance;
         Sound = new SoundPlayer(audio ?? SilentAudioDevice.Instance, MenuSounds.CreateClips());
         Screens.Feedback += OnScreenFeedback;
         Version = version ?? BuildVersion.Unknown;
@@ -235,6 +244,12 @@ public sealed class GameShell
     /// <summary>The browser window as last reported (see <see cref="OnViewportChanged"/>); 1280 × 720 until then.</summary>
     public Viewport Viewport => _viewport;
 
+    /// <summary>
+    /// What the <see cref="FullscreenItemId"/> button of the main menu and the pause screen does: null while it is absent
+    /// (see <see cref="Viewport.OffersFullscreen"/>), true while it enters full screen, false while it leaves it.
+    /// </summary>
+    public bool? FullscreenButtonEnters => _viewport.OffersFullscreen ? !_viewport.Fullscreen : null;
+
     /// <summary>Whether the hint asking to turn the phone or tablet sideways is shown.</summary>
     public bool IsRotateHintShown => Screens.Screens.Any(screen => screen.Id == RotateScreenId);
 
@@ -264,10 +279,14 @@ public sealed class GameShell
     /// The browser window changed (hosts call it at start and on every resize or rotation): the drawing buffer renders at
     /// the capped pixel ratio (see <see cref="PixelRatio.Effective"/>), the touch controls are laid out for the new size
     /// (releasing every touch), and a touch screen held upright (see <see cref="Viewport.NeedsRotation"/>) pauses a running
-    /// game and shows the <see cref="RotateScreenId"/> hint until it is turned sideways again.
+    /// game and shows the <see cref="RotateScreenId"/> hint until it is turned sideways again. When the
+    /// <see cref="FullscreenItemId"/> button appears, disappears or changes its label (rotation, pointer type, entering or
+    /// leaving full screen, also with the browser's own gesture), the open main menu and pause screen are rebuilt;
+    /// nothing else changes, so leaving full screen does not pause the game.
     /// </summary>
     public void OnViewportChanged(Viewport viewport)
     {
+        var fullscreenButton = FullscreenButtonEnters;
         _graphics.PixelRatio = PixelRatio.Effective(viewport.DevicePixelRatio);
         var sized = viewport.Width > 0 && viewport.Height > 0 && float.IsFinite(viewport.Width) && float.IsFinite(viewport.Height);
         if (sized && (viewport.Width != _touch.Layout.Width || viewport.Height != _touch.Layout.Height))
@@ -276,6 +295,11 @@ public sealed class GameShell
         }
 
         _viewport = viewport;
+        if (FullscreenButtonEnters != fullscreenButton)
+        {
+            Screens.ReplaceAll(screen => screen.Id is MainMenuScreenId or PauseScreenId ? Rebuild(screen) : screen);
+        }
+
         UpdateRotateHint();
     }
 
@@ -622,6 +646,7 @@ public sealed class GameShell
         TouchControlsVisible = TouchControlsVisible,
         TouchMode = _touch.Mode,
         PixelRatio = _graphics.PixelRatio,
+        Display = new DisplaySnapshot(_viewport.FullscreenSupported, _viewport.Fullscreen),
     };
 
     /// <summary>A player-readable, translated description of why an excavator could not be assembled.</summary>
@@ -891,17 +916,41 @@ public sealed class GameShell
 
     private void OpenSettings() => Screens.Push(CreateSettingsScreen());
 
+    // The button runs inside the click, tap or key press that activated it, which the browser needs to grant full screen.
+    // The new state comes back with the next viewport report, which updates the label.
+    private void ToggleFullscreen()
+    {
+        if (_viewport.Fullscreen)
+        {
+            _display.ExitFullscreen();
+        }
+        else
+        {
+            _display.RequestFullscreen();
+        }
+    }
+
+    private void AddFullscreenButton(List<ScreenItem> items)
+    {
+        if (FullscreenButtonEnters is { } enters)
+        {
+            items.Add(new ButtonItem(FullscreenItemId, Locale.Text[enters ? TextKeys.Fullscreen : TextKeys.ExitFullscreen], ToggleFullscreen));
+        }
+    }
+
     private void CloseSettings() => Screens.Pop();
 
-    private Screen CreateMainMenu() => new(
-        MainMenuScreenId,
-        Locale.Text[TextKeys.AppTitle],
-        [
+    private Screen CreateMainMenu()
+    {
+        var items = new List<ScreenItem>
+        {
             new ButtonItem(FreePlayItemId, Locale.Text[TextKeys.FreePlay], StartFreePlay),
             new ButtonItem(SettingsItemId, Locale.Text[TextKeys.Settings], OpenSettings),
-            new NoteItem(VersionItemId, Locale.Text.Format(TextKeys.Version, ("version", Version))),
-        ],
-        onBack: static () => { }); // The root screen: there is nothing to go back to.
+        };
+        AddFullscreenButton(items);
+        items.Add(new NoteItem(VersionItemId, Locale.Text.Format(TextKeys.Version, ("version", Version))));
+        return new(MainMenuScreenId, Locale.Text[TextKeys.AppTitle], items, onBack: static () => { }); // The root screen: there is nothing to go back to.
+    }
 
     private Screen CreatePauseScreen()
     {
@@ -912,6 +961,7 @@ public sealed class GameShell
         }
 
         items.Add(new ButtonItem(SettingsItemId, Locale.Text[TextKeys.Settings], OpenSettings));
+        AddFullscreenButton(items);
         items.Add(new ButtonItem(MainMenuItemId, Locale.Text[TextKeys.MainMenu], ReturnToMainMenu));
         return new(PauseScreenId, Locale.Text[TextKeys.PauseTitle], items, onBack: Resume);
     }

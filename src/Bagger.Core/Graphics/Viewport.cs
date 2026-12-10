@@ -5,13 +5,24 @@ namespace Bagger.Core.Graphics;
 /// <param name="Height">Height in CSS pixels.</param>
 /// <param name="DevicePixelRatio">Device pixels per CSS pixel (the browser's <c>devicePixelRatio</c>).</param>
 /// <param name="TouchScreen">Whether the primary pointer is a finger (CSS <c>pointer: coarse</c>): a phone or tablet.</param>
-public readonly record struct Viewport(float Width, float Height, double DevicePixelRatio, bool TouchScreen)
+/// <param name="FullscreenSupported">
+/// Whether the browser can put the page into full screen (<c>document.fullscreenEnabled</c> or its <c>webkit</c>-prefixed
+/// equivalent); iPhone Safari cannot.
+/// </param>
+/// <param name="Fullscreen">Whether the page is in full screen now (<c>document.fullscreenElement</c> is set).</param>
+public readonly record struct Viewport(float Width, float Height, double DevicePixelRatio, bool TouchScreen, bool FullscreenSupported = false, bool Fullscreen = false)
 {
     /// <summary>Whether the viewport is taller than wide.</summary>
     public bool IsPortrait => Height > Width;
 
     /// <summary>Whether a touch device is held upright, which the game asks the player to turn sideways.</summary>
     public bool NeedsRotation => TouchScreen && IsPortrait;
+
+    /// <summary>
+    /// Whether the game offers full screen: a touch screen held sideways in a browser that supports it. Desktops have
+    /// <c>F11</c>, and upright the rotate hint covers everything anyway.
+    /// </summary>
+    public bool OffersFullscreen => TouchScreen && !IsPortrait && FullscreenSupported;
 }
 
 /// <summary>How many drawing-buffer pixels the game renders per CSS pixel.</summary>
