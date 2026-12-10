@@ -136,7 +136,7 @@ public sealed class SettingsTests : BrowserTest
         CollectionAssert.AreEqual(new[] { "main-menu" }, state.Screens.ToArray());
         Assert.AreEqual("Freies Spiel", await Page.GetByTestId("item-main-menu-free-play").TextContentAsync());
         Assert.AreEqual(
-            """{"version":1,"language":"de","unitSystem":"Metric"}""",
+            """{"version":1,"language":"de","unitSystem":"Metric","masterVolume":80,"effectsVolume":100,"muted":false}""",
             await Page.EvaluateAsync<string>("() => localStorage.getItem('bagger.settings')"));
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }

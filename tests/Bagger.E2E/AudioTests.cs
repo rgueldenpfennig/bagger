@@ -54,7 +54,7 @@ public sealed class AudioTests : BrowserTest
 
         var state = await WaitForStateAsync(s => s.Frame > 5);
 
-        Assert.AreEqual(new AudioStateSnapshot("Locked", 0, 0), state.Audio);
+        Assert.AreEqual(("Locked", 0L, 0.0), (state.Audio.State, state.Audio.OneShotsPlayed, state.Audio.OutputLevel));
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
 
@@ -168,7 +168,7 @@ public sealed class AudioTests : BrowserTest
         await Page.Keyboard.PressAsync("ArrowDown");
 
         var state = await WaitForStateAsync(s => s.FocusedItem == "settings");
-        Assert.AreEqual(new AudioStateSnapshot("Unavailable", 0, 0), state.Audio);
+        Assert.AreEqual(("Unavailable", 0L, 0.0), (state.Audio.State, state.Audio.OneShotsPlayed, state.Audio.OutputLevel));
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
 }

@@ -205,7 +205,7 @@ public sealed record EngineState(
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
         $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} level={Level} soil={SoilVolume} toolFill={ToolFill} toolCapacity={ToolCapacity} cutting={IsCutting} chunksRebuilt={ChunksRebuiltLastFrame} " +
-        $"audio={Audio.State}/{Audio.OneShotsPlayed}/{Audio.OutputLevel:0.####} " +
+        $"audio={Audio.State}/{Audio.OneShotsPlayed}/{Audio.OutputLevel:0.####} volume={Audio.MasterVolume}/{Audio.EffectsVolume}/{(Audio.Muted ? "muted" : "on")}/{Audio.MasterGain:0.####} " +
         $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}] keyHelp={KeyHelpVisible} device={ActiveInputDevice} gamepad={GamepadConnected}/{GamepadStyle}";
 }
 
@@ -224,7 +224,14 @@ public sealed record ExcavatorState(
     float Roll);
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.AudioSnapshot.</summary>
-public sealed record AudioStateSnapshot(string State, long OneShotsPlayed, double OutputLevel);
+public sealed record AudioStateSnapshot(
+    string State,
+    long OneShotsPlayed,
+    double OutputLevel,
+    int MasterVolume,
+    int EffectsVolume,
+    bool Muted,
+    double MasterGain);
 
 /// <summary>Mirror of Bagger.Core.Simulation.EventRecord: a delivered game event.</summary>
 public sealed record EventState(long Tick, string Type);
