@@ -42,6 +42,65 @@ public sealed class ScreenItemTests
     {
         Assert.AreEqual(ScreenItemKind.Button, new ButtonItem("b", "B", () => { }).Kind);
         Assert.AreEqual(ScreenItemKind.OptionGroup, new OptionGroupItem("o", "O", ["x"]).Kind);
+        Assert.AreEqual(ScreenItemKind.Slider, new SliderItem("s", "S", ["x"]).Kind);
+    }
+
+    [TestMethod]
+    public void Slider_RejectsInvalidArguments()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => new SliderItem("id", "Label", null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SliderItem("id", "Label", []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SliderItem("id", "Label", ["a"], selected: 1));
+    }
+
+    [TestMethod]
+    public void Slider_LeftAndRight_StepAndStopAtTheEnds()
+    {
+        var changes = new List<int>();
+        var slider = new SliderItem("volume", "Volume", ["0", "50", "100"], selected: 1, onChanged: changes.Add);
+        var stack = new ScreenStack();
+        stack.Push(new Screen("s", "S", [slider]));
+
+        stack.Handle(NavigationCommand.Right);
+        var atTop = stack.Handle(NavigationCommand.Right);
+        stack.Handle(NavigationCommand.Left);
+        stack.Handle(NavigationCommand.Left);
+        var atBottom = stack.Handle(NavigationCommand.Left);
+
+        Assert.IsFalse(atTop, "Right at the top changes nothing.");
+        Assert.IsFalse(atBottom, "Left at the bottom changes nothing.");
+        CollectionAssert.AreEqual(new[] { 2, 1, 0 }, changes);
+    }
+
+    [TestMethod]
+    public void Slider_Confirm_DoesNotWrap()
+    {
+        var slider = new SliderItem("volume", "Volume", ["0", "50", "100"], selected: 2);
+        var stack = new ScreenStack();
+        stack.Push(new Screen("s", "S", [slider]));
+
+        var handled = stack.Handle(NavigationCommand.Confirm);
+
+        Assert.IsFalse(handled);
+        Assert.AreEqual(2, slider.Selected);
+    }
+
+    [TestMethod]
+    public void Slider_ActivatedWithAStep_PicksIt()
+    {
+        var slider = new SliderItem("volume", "Volume", ["0", "50", "100"], selected: 2);
+        var stack = new ScreenStack();
+        stack.Push(new Screen("s", "S", [slider]));
+
+        var picked = stack.Activate("s", "volume", 1);
+        var outOfRange = stack.Activate("s", "volume", 3);
+
+        Assert.IsTrue(picked);
+        Assert.IsFalse(outOfRange);
+        Assert.AreEqual(1, slider.Selected);
+        var model = stack.CreateViewModel()!.Items[0];
+        Assert.AreEqual((ScreenItemKind.Slider, 1), (model.Kind, model.Selected));
+        CollectionAssert.AreEqual(new[] { "0", "50", "100" }, model.Options.ToArray());
     }
 
     [TestMethod]

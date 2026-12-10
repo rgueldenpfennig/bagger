@@ -14,6 +14,9 @@ public enum ScreenItemKind
 
     /// <summary>Unobtrusive read-only text such as the game's version (<see cref="NoteItem"/>).</summary>
     Note,
+
+    /// <summary>A value on a scale of steps, such as a volume (<see cref="SliderItem"/>).</summary>
+    Slider,
 }
 
 /// <summary>An interactive entry on a <see cref="Screen"/>.</summary>
@@ -91,10 +94,10 @@ public sealed class ButtonItem(string id, string label, Action onActivate, bool 
 }
 
 /// <summary>
-/// A choice of exactly one option. Left/Right step through the options (stopping at the ends), Confirm
-/// cycles to the next one, and mouse/touch pick an option directly.
+/// An item that selects exactly one of several options (<see cref="OptionGroupItem"/>, <see cref="SliderItem"/>).
+/// Left/Right step through the options, stopping at the ends, and mouse/touch pick an option directly.
 /// </summary>
-public sealed class OptionGroupItem : ScreenItem
+public abstract class ChoiceItem : ScreenItem
 {
     private readonly Action<int>? _onChanged;
 
@@ -103,14 +106,14 @@ public sealed class OptionGroupItem : ScreenItem
     /// <param name="options">Option labels; at least one.</param>
     /// <param name="selected">Index of the initially selected option.</param>
     /// <param name="onChanged">Receives the new index whenever the selection changes.</param>
-    /// <param name="enabled">Whether the group can be focused and changed.</param>
-    public OptionGroupItem(
+    /// <param name="enabled">Whether the item can be focused and changed.</param>
+    protected ChoiceItem(
         string id,
         string label,
         IReadOnlyList<string> options,
-        int selected = 0,
-        Action<int>? onChanged = null,
-        bool enabled = true)
+        int selected,
+        Action<int>? onChanged,
+        bool enabled)
         : base(id, label, enabled)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -121,9 +124,6 @@ public sealed class OptionGroupItem : ScreenItem
         Selected = selected;
         _onChanged = onChanged;
     }
-
-    /// <inheritdoc />
-    public override ScreenItemKind Kind => ScreenItemKind.OptionGroup;
 
     /// <summary>Option labels.</summary>
     public IReadOnlyList<string> Options { get; }
@@ -147,16 +147,67 @@ public sealed class OptionGroupItem : ScreenItem
         return true;
     }
 
-    internal override bool Activate(int option) =>
-        option >= 0
-            ? option < Options.Count && Select(option)
-            : Select((Selected + 1) % Options.Count);
-
     internal override bool Step(int delta)
     {
         var target = Selected + delta;
         return target >= 0 && target < Options.Count && Select(target);
     }
+
+    /// <summary>Selects a directly picked <paramref name="option"/>; false when it is out of range or already selected.</summary>
+    private protected bool Pick(int option) => option < Options.Count && Select(option);
+}
+
+/// <summary>
+/// A choice of exactly one option. Left/Right step through the options (stopping at the ends), Confirm
+/// cycles to the next one, and mouse/touch pick an option directly.
+/// </summary>
+/// <param name="id">Identifier, unique within its screen.</param>
+/// <param name="label">Text shown to the player.</param>
+/// <param name="options">Option labels; at least one.</param>
+/// <param name="selected">Index of the initially selected option.</param>
+/// <param name="onChanged">Receives the new index whenever the selection changes.</param>
+/// <param name="enabled">Whether the group can be focused and changed.</param>
+public sealed class OptionGroupItem(
+    string id,
+    string label,
+    IReadOnlyList<string> options,
+    int selected = 0,
+    Action<int>? onChanged = null,
+    bool enabled = true)
+    : ChoiceItem(id, label, options, selected, onChanged, enabled)
+{
+    /// <inheritdoc />
+    public override ScreenItemKind Kind => ScreenItemKind.OptionGroup;
+
+    internal override bool Activate(int option) =>
+        option >= 0 ? Pick(option) : Select((Selected + 1) % Options.Count);
+}
+
+/// <summary>
+/// A value on a scale of steps, e.g. a volume from "0 %" to "100 %": the options are the steps in rising order and only
+/// the selected one is shown, between a decrease and an increase control. Left/Right step down and up (stopping at the
+/// ends) and mouse/touch pick a step directly (the renderer's controls pick the neighbors). Confirm does nothing, so
+/// a slider is never wrapped from its top to its bottom by accident.
+/// </summary>
+/// <param name="id">Identifier, unique within its screen.</param>
+/// <param name="label">Text shown to the player.</param>
+/// <param name="steps">Labels of the steps, lowest first; at least one.</param>
+/// <param name="selected">Index of the initially selected step.</param>
+/// <param name="onChanged">Receives the new index whenever the value changes.</param>
+/// <param name="enabled">Whether the slider can be focused and changed.</param>
+public sealed class SliderItem(
+    string id,
+    string label,
+    IReadOnlyList<string> steps,
+    int selected = 0,
+    Action<int>? onChanged = null,
+    bool enabled = true)
+    : ChoiceItem(id, label, steps, selected, onChanged, enabled)
+{
+    /// <inheritdoc />
+    public override ScreenItemKind Kind => ScreenItemKind.Slider;
+
+    internal override bool Activate(int option) => option >= 0 && Pick(option);
 }
 
 /// <summary>

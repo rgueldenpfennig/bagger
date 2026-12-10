@@ -18,8 +18,8 @@ public sealed record ScreenViewModel(
 /// <param name="Kind">How to draw the item.</param>
 /// <param name="Label">Text shown to the player.</param>
 /// <param name="Enabled">Whether the item can be focused and activated.</param>
-/// <param name="Options">Option labels of an option group; empty for buttons.</param>
-/// <param name="Selected">Selected option index of an option group; -1 for buttons.</param>
+/// <param name="Options">Option labels of an option group, or step labels of a slider; empty for other items.</param>
+/// <param name="Selected">Selected option index of an option group or slider; -1 for other items.</param>
 public sealed record ScreenItemViewModel(
     string Id,
     ScreenItemKind Kind,
