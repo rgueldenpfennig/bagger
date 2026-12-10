@@ -204,6 +204,7 @@ public sealed record EngineState(
     AudioStateSnapshot Audio,
     double? ToolFill,
     double? ToolCapacity,
+    double? ToolDepth,
     bool IsCutting,
     string ActiveInputDevice,
     bool GamepadConnected,
@@ -217,7 +218,7 @@ public sealed record EngineState(
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
-        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} level={Level} soil={SoilVolume} toolFill={ToolFill} toolCapacity={ToolCapacity} cutting={IsCutting} chunksRebuilt={ChunksRebuiltLastFrame} " +
+        $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} level={Level} soil={SoilVolume} toolFill={ToolFill} toolCapacity={ToolCapacity} toolDepth={ToolDepth} cutting={IsCutting} chunksRebuilt={ChunksRebuiltLastFrame} " +
         $"audio={Audio.State}/{Audio.OneShotsPlayed}/{Audio.OutputLevel:0.####} volume={Audio.MasterVolume}/{Audio.EffectsVolume}/{(Audio.Muted ? "muted" : "on")}/{Audio.MasterGain:0.####} " +
         $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}] keyHelp={KeyHelpVisible} device={ActiveInputDevice} gamepad={GamepadConnected}/{GamepadStyle} " +
         $"touch={TouchControlsVisible}/{TouchMode} pixelRatio={PixelRatio}";
