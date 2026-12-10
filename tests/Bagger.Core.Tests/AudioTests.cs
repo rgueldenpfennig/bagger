@@ -157,38 +157,31 @@ public sealed class AudioTests
     }
 
     [TestMethod]
-    public void MenuSounds_ThreeDistinctDeterministicClips()
+    public void MenuSounds_OneShortDeterministicClick()
     {
         var clips = MenuSounds.CreateClips();
         var again = MenuSounds.CreateClips();
 
-        CollectionAssert.AreEqual(new[] { MenuSounds.TickClipId, MenuSounds.ClickClipId, MenuSounds.BackClipId }, clips.Select(clip => clip.Id).ToArray());
-        for (var i = 0; i < clips.Count; i++)
-        {
-            Assert.AreEqual(SoundClip.DefaultSampleRate, clips[i].SampleRate);
-            Assert.IsLessThan(0.1, clips[i].Duration, "Menu sounds are short.");
-            CollectionAssert.AreEqual(clips[i].Samples.ToArray(), again[i].Samples.ToArray());
-        }
-
-        Assert.IsLessThan(MenuSounds.Click.Frequency, MenuSounds.BackClick.Frequency, "Back is the lower click.");
-        Assert.IsLessThan(MenuSounds.Click.EndFrequency, MenuSounds.BackClick.EndFrequency);
+        Assert.HasCount(1, clips);
+        Assert.AreEqual(MenuSounds.ClickClipId, clips[0].Id);
+        Assert.AreEqual(SoundClip.DefaultSampleRate, clips[0].SampleRate);
+        Assert.IsLessThan(0.1, clips[0].Duration, "The click is short.");
+        CollectionAssert.AreEqual(SoundSynth.Render(MenuSounds.Click), clips[0].Samples.ToArray());
+        CollectionAssert.AreEqual(clips[0].Samples.ToArray(), again[0].Samples.ToArray());
     }
 
     [TestMethod]
-    [DataRow(ScreenFeedback.FocusMoved, MenuSounds.TickClipId)]
-    [DataRow(ScreenFeedback.OptionChanged, MenuSounds.TickClipId)]
+    [DataRow(ScreenFeedback.FocusMoved, null)]
+    [DataRow(ScreenFeedback.OptionChanged, null)]
     [DataRow(ScreenFeedback.Confirmed, MenuSounds.ClickClipId)]
-    [DataRow(ScreenFeedback.Back, MenuSounds.BackClipId)]
-    public void MenuSounds_ClipFor_MapsEveryFeedback(ScreenFeedback feedback, int clipId) =>
+    [DataRow(ScreenFeedback.Back, null)]
+    public void MenuSounds_ClipFor_ClicksOnlyOnConfirm(ScreenFeedback feedback, int? clipId) =>
         Assert.AreEqual(clipId, MenuSounds.ClipFor(feedback));
 
     [TestMethod]
-    [DataRow("ArrowDown", MenuSounds.TickClipId)]
-    [DataRow("ArrowUp", MenuSounds.TickClipId)]
-    [DataRow("Tab", MenuSounds.TickClipId)]
-    [DataRow("Enter", MenuSounds.ClickClipId)]
-    [DataRow("Escape", MenuSounds.BackClipId)]
-    public void Shell_NavigationKey_PlaysItsMenuSoundWithTheNextFrame(string key, int clipId)
+    [DataRow("Enter")]
+    [DataRow("Space")]
+    public void Shell_ConfirmKey_PlaysTheClickWithTheNextFrame(string key)
     {
         var (shell, audio) = CreateShell();
         shell.OnFrame(0);
@@ -196,12 +189,32 @@ public sealed class AudioTests
         Press(shell, key);
         shell.OnFrame(16);
 
-        CollectionAssert.AreEqual(new[] { clipId }, audio.PlayedClips.ToArray());
+        CollectionAssert.AreEqual(new[] { MenuSounds.ClickClipId }, audio.PlayedClips.ToArray());
         Assert.AreEqual(1, shell.Snapshot().Audio.OneShotsPlayed);
     }
 
     [TestMethod]
-    public void Shell_OptionChange_PlaysTick()
+    [DataRow("ArrowDown")]
+    [DataRow("ArrowUp")]
+    [DataRow("Tab")]
+    [DataRow("Escape")]
+    public void Shell_FocusMoveAndBack_AreSilent(string key)
+    {
+        var (shell, audio) = CreateShell();
+        Press(shell, "ArrowDown"); // settings
+        Press(shell, "Enter"); // opens the settings, language focused
+        shell.OnFrame(0);
+        var before = shell.Sound.OneShotsPlayed;
+
+        Press(shell, key);
+        shell.OnFrame(16);
+
+        Assert.AreEqual(before, shell.Sound.OneShotsPlayed);
+        Assert.IsEmpty(audio.Submits[^1]);
+    }
+
+    [TestMethod]
+    public void Shell_OptionChangeWithArrows_IsSilent()
     {
         var (shell, audio) = CreateShell();
         Press(shell, "ArrowDown"); // settings
@@ -211,7 +224,8 @@ public sealed class AudioTests
         Press(shell, "ArrowRight");
         shell.OnFrame(16);
 
-        CollectionAssert.AreEqual(new[] { MenuSounds.TickClipId, MenuSounds.ClickClipId, MenuSounds.TickClipId }, audio.PlayedClips.ToArray());
+        Assert.AreNotEqual("en", shell.Settings.Language, "The option changed.");
+        CollectionAssert.AreEqual(new[] { MenuSounds.ClickClipId }, audio.PlayedClips.ToArray(), "Only the Enter that opened the settings clicked.");
     }
 
     [TestMethod]
@@ -238,16 +252,15 @@ public sealed class AudioTests
     }
 
     [TestMethod]
-    public void Shell_HoveredItem_TakesTheFocusAndTicksOnce()
+    public void Shell_HoveredItem_TakesTheFocusSilently()
     {
         var (shell, audio) = CreateShell();
 
         shell.FocusItem(GameShell.MainMenuScreenId, GameShell.SettingsItemId);
-        shell.FocusItem(GameShell.MainMenuScreenId, GameShell.SettingsItemId); // still on the same item
         shell.OnFrame(0);
 
         Assert.AreEqual(GameShell.SettingsItemId, shell.Snapshot().FocusedItem);
-        CollectionAssert.AreEqual(new[] { MenuSounds.TickClipId }, audio.PlayedClips.ToArray());
+        Assert.IsEmpty(audio.PlayedClips);
     }
 
     [TestMethod]
@@ -266,7 +279,7 @@ public sealed class AudioTests
     {
         var (shell, audio) = CreateShell(AudioState.Locked);
 
-        Press(shell, "ArrowDown");
+        Press(shell, "Enter");
         shell.OnFrame(0);
 
         Assert.IsEmpty(audio.Submits);
@@ -291,7 +304,7 @@ public sealed class AudioTests
     public void EngineSnapshotJson_ContainsTheAudioSection()
     {
         var (shell, _) = CreateShell();
-        Press(shell, "ArrowDown");
+        Press(shell, "Enter");
         shell.OnFrame(0);
 
         var json = EngineSnapshotJson.Serialize(shell.Snapshot());
