@@ -42,6 +42,12 @@ public interface ISoilVolume
     bool Raycast(SoilRay ray, float maxDistance, out SoilHit hit);
 
     /// <summary>
+    /// How much soil lies inside <paramref name="shape"/> in m³ (above the floor), the volume <see cref="Remove"/> would
+    /// take without a limit. A read-only contact query: the soil and its chunks stay as they are.
+    /// </summary>
+    double VolumeInside(IToolShape shape);
+
+    /// <summary>
     /// Removes the soil inside <paramref name="shape"/>, but never more than <paramref name="maxVolume"/> m³ and never
     /// below the floor. Soil above a removed part that the representation cannot leave hanging falls into the gap.
     /// </summary>

@@ -203,6 +203,37 @@ public sealed class HeightfieldSoilTests
     }
 
     [TestMethod]
+    public void VolumeInside_MeasuresTheSoilInsideAShapeAcrossTheSurface()
+    {
+        var soil = new HeightfieldSoil();
+
+        Assert.AreEqual(2.25 * 2.25 * 2, soil.VolumeInside(CenterBox(-2, 0)), VolumeTolerance, "Wholly inside.");
+        Assert.AreEqual(2.25 * 2.25 * 0.5, soil.VolumeInside(CenterBox(-0.5f, 1)), VolumeTolerance, "Partly below the surface.");
+        Assert.AreEqual(0.0, soil.VolumeInside(CenterBox(0.25f, 1)), "Above the surface.");
+        Assert.AreEqual(2.25 * 2.25 * 1, soil.VolumeInside(CenterBox(-5, -3)), VolumeTolerance, "Only down to the floor.");
+        Assert.AreEqual(0.0, soil.VolumeInside(CenterBox(-6, -4.5f)), "Wholly below the floor.");
+        Assert.AreEqual(0.0, soil.VolumeInside(OrientedBox.AxisAligned(new Vector3(40, -2, 40), new Vector3(42, 1, 42))), "Outside.");
+        Assert.ThrowsExactly<ArgumentNullException>(() => soil.VolumeInside(null!));
+    }
+
+    [TestMethod]
+    public void VolumeInside_EqualsWhatRemoveTakesAndHasNoSideEffects()
+    {
+        var soil = new HeightfieldSoil(surface: static (x, z) => 0.3f * MathF.Sin(x) * MathF.Cos(z));
+        var shape = new Capsule(new Vector3(-1.5f, -0.2f, 0.3f), new Vector3(1.2f, 0.1f, -0.4f), 0.6f);
+        soil.ConsumeDirtyChunks();
+        var before = soil.TotalVolume;
+
+        var inside = soil.VolumeInside(shape);
+
+        Assert.AreEqual(before, soil.TotalVolume);
+        Assert.IsEmpty(soil.ConsumeDirtyChunks(), "A query changes no chunk.");
+        Assert.IsTrue(soil.IsSettled, "A query leaves nothing to settle.");
+        Assert.IsGreaterThan(0.0, inside);
+        Assert.AreEqual(inside, soil.Remove(shape, maxVolume: 100), VolumeTolerance);
+    }
+
+    [TestMethod]
     public void Remove_BoxFromTheSurface_RemovesTheAnalyticVolume()
     {
         var soil = new HeightfieldSoil();
