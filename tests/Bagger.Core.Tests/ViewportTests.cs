@@ -50,4 +50,21 @@ public sealed class ViewportTests
         Assert.IsFalse(new Viewport(390, 844, 1, TouchScreen: false).NeedsRotation, "A narrow desktop window.");
         Assert.IsFalse(new Viewport(500, 500, 2, TouchScreen: true).NeedsRotation, "Square is not portrait.");
     }
+
+    [TestMethod]
+    [DataRow(true, 844f, 390f, true, true, DisplayName = "Touch screen in landscape with support")]
+    [DataRow(false, 844f, 390f, true, false, DisplayName = "Desktop (fine pointer)")]
+    [DataRow(true, 390f, 844f, true, false, DisplayName = "Portrait")]
+    [DataRow(true, 844f, 390f, false, false, DisplayName = "Browser without support (iPhone Safari)")]
+    [DataRow(true, 500f, 500f, true, true, DisplayName = "Square is not portrait")]
+    public void OffersFullscreen_OnlyOnATouchScreenHeldSidewaysWithSupport(bool touch, float width, float height, bool supported, bool expected)
+    {
+        Assert.AreEqual(expected, new Viewport(width, height, 2, touch, FullscreenSupported: supported).OffersFullscreen);
+    }
+
+    [TestMethod]
+    public void OffersFullscreen_AlsoWhileInFullScreen()
+    {
+        Assert.IsTrue(new Viewport(844, 390, 3, TouchScreen: true, FullscreenSupported: true, Fullscreen: true).OffersFullscreen);
+    }
 }
