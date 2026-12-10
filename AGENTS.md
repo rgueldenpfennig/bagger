@@ -92,7 +92,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          NavigationCommand, ScreenFeedback (what a key, click or hover did), ScreenKeyMap,
                          GamepadNavigation (D-pad/stick with repeat delay, A, B), ScreenViewModel (+ ScreenJson),
                          UiPresenter (change detection)
-  Excavators/            Modular excavator: components as data (records with mount points and joints),
+  Excavators/            (overview of digging and soil contact in Excavators/README.md) Modular excavator: components as data (records with mount points and joints),
                          ExcavatorDefinition (validated assembly), BuiltInParts, PartsCatalog,
                          ExcavatorKinematics (forward kinematics), Excavator (pose, joints, motion, tool change,
                          digging), ToolLoad (a tool's soil: cut, hold, dump; rules in DigTuning; tools give their
