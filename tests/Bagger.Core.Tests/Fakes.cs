@@ -73,6 +73,22 @@ internal sealed class FakeGraphicsDevice(int width = 640, int height = 480) : IG
         Frames.Add((view, projection, lighting));
     }
 
+    /// <summary>Every shadow pass in call order: the pass and the casters' meshes and model matrices.</summary>
+    public List<(ShadowPass Pass, int[] Meshes, Matrix4x4[] Models)> ShadowPasses { get; } = [];
+
+    public void DrawShadowCasters(in ShadowPass pass, InstanceBatch casters)
+    {
+        Calls.Add(nameof(DrawShadowCasters));
+        LastFrameStats += _meshes.Measure(casters);
+        var models = new Matrix4x4[casters.Count];
+        for (var i = 0; i < models.Length; i++)
+        {
+            models[i] = casters.GetModelMatrix(i);
+        }
+
+        ShadowPasses.Add((pass, casters.MeshHandles.ToArray(), models));
+    }
+
     public void DrawInstances(InstanceBatch batch)
     {
         Calls.Add(nameof(DrawInstances));

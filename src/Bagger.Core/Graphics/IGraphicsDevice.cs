@@ -7,8 +7,8 @@ namespace Bagger.Core.Graphics;
 /// fakes in unit tests. Extend this interface as the game needs it.
 /// </summary>
 /// <remarks>
-/// A frame is drawn as <see cref="Clear"/>, <see cref="BeginFrame"/>, then one or more
-/// <see cref="DrawInstances"/> calls. Mesh handles stay valid until <see cref="DeleteMesh"/>, also
+/// A frame is drawn as <see cref="Clear"/>, <see cref="BeginFrame"/>, optionally <see cref="DrawShadowCasters"/>,
+/// then one or more <see cref="DrawInstances"/> calls. Mesh handles stay valid until <see cref="DeleteMesh"/>, also
 /// across a graphics context loss (the backend recreates the GPU resources itself).
 /// </remarks>
 public interface IGraphicsDevice
@@ -47,6 +47,14 @@ public interface IGraphicsDevice
 
     /// <summary>Starts a frame: sets the camera matrices and lighting used by subsequent draws.</summary>
     void BeginFrame(in Matrix4x4 view, in Matrix4x4 projection, in SceneLighting lighting);
+
+    /// <summary>
+    /// Renders the depth of every instance of <paramref name="casters"/> into the shadow map, seen from the light as
+    /// <paramref name="pass"/> describes (sent to the backend in one call). The frame's following
+    /// <see cref="DrawInstances"/> calls are then shadowed by them; a frame without this call is drawn unshadowed.
+    /// Its draw calls count toward <see cref="LastFrameStats"/>.
+    /// </summary>
+    void DrawShadowCasters(in ShadowPass pass, InstanceBatch casters);
 
     /// <summary>Draws every instance of <paramref name="batch"/> (sent to the backend in one call).</summary>
     void DrawInstances(InstanceBatch batch);

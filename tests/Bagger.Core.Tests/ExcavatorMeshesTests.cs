@@ -323,6 +323,63 @@ public sealed class ExcavatorRendererTests
     }
 
     [TestMethod]
+    public void AddInstances_BoundsContainEveryVertexOfEveryInstance()
+    {
+        var graphics = new FakeGraphicsDevice();
+        var excavator = DiggingTests.PartlyFilled();
+        excavator.Pose = new VehiclePose(new Vector3(3, 0.5f, -7), 2.1f) { Pitch = 0.1f };
+        var renderer = new ExcavatorRenderer();
+        var batch = new InstanceBatch();
+
+        renderer.AddInstances(graphics, batch, excavator);
+
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        for (var i = 0; i < batch.Count; i++)
+        {
+            var mesh = graphics.Meshes[batch.MeshHandles[i]];
+            var model = batch.GetModelMatrix(i);
+            for (var v = 0; v < mesh.VertexCount; v++)
+            {
+                var position = Vector3.Transform(mesh.GetPosition(v), model);
+                Assert.IsTrue(renderer.Bounds.Contains(position, tolerance: 1e-4f), $"{position} of instance {i}");
+                min = Vector3.Min(min, position);
+                max = Vector3.Max(max, position);
+            }
+        }
+
+        // Each part's box is placed as a whole, so the bounds are a little larger than the vertices, but not much.
+        Assert.IsLessThan(1.5f, Vector3.Distance(min, renderer.Bounds.Min));
+        Assert.IsLessThan(1.5f, Vector3.Distance(max, renderer.Bounds.Max));
+    }
+
+    [TestMethod]
+    public void AddInstances_BoundsFollowTheLastExcavatorOnly()
+    {
+        var graphics = new FakeGraphicsDevice();
+        var renderer = new ExcavatorRenderer();
+        var excavator = new Excavator(ExcavatorDefinitionTests.Default(), default);
+        renderer.AddInstances(graphics, new InstanceBatch(), excavator);
+        var atOrigin = renderer.Bounds;
+
+        excavator.Pose = new VehiclePose(new Vector3(20, 0, 0), 0);
+        renderer.AddInstances(graphics, new InstanceBatch(), excavator);
+
+        JointTests.AssertVector(atOrigin.Min + new Vector3(20, 0, 0), renderer.Bounds.Min);
+        JointTests.AssertVector(atOrigin.Max + new Vector3(20, 0, 0), renderer.Bounds.Max);
+    }
+
+    [TestMethod]
+    public void MeshBounds_SpanTheVerticesAndAreEmptyForAnEmptyMesh()
+    {
+        var mesh = new MeshBuilder().AddBox(new Vector3(1, 2, 3), new Vector3(2, 4, 6), Vector3.One).Build();
+
+        Assert.AreEqual(new BoundingBox(new Vector3(0, 0, 0), new Vector3(2, 4, 6)), ExcavatorRenderer.MeshBounds(mesh));
+        Assert.AreEqual(default, ExcavatorRenderer.MeshBounds(new MeshBuilder().Build()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ExcavatorRenderer.MeshBounds(null!));
+    }
+
+    [TestMethod]
     public void FillScale_IsTheSquareRootOfTheShareClampedToOne()
     {
         Assert.AreEqual(0f, ExcavatorRenderer.FillScale(0));

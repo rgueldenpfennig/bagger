@@ -18,4 +18,28 @@ public readonly record struct BoundingBox(Vector3 Min, Vector3 Max)
 
     /// <summary>The smallest box containing this box and <paramref name="other"/>.</summary>
     public BoundingBox Union(BoundingBox other) => new(Vector3.Min(Min, other.Min), Vector3.Max(Max, other.Max));
+
+    /// <summary>
+    /// The axis-aligned box around this box after <paramref name="transform"/> (an affine matrix, e.g. a model
+    /// matrix): it contains all eight transformed corners.
+    /// </summary>
+    public BoundingBox Transform(in Matrix4x4 transform)
+    {
+        // Arvo's method: per output axis, the smaller and larger product of each input axis summed separately.
+        var translation = transform.Translation;
+        var min = translation;
+        var max = translation;
+        Accumulate(new Vector3(transform.M11, transform.M12, transform.M13), Min.X, Max.X, ref min, ref max);
+        Accumulate(new Vector3(transform.M21, transform.M22, transform.M23), Min.Y, Max.Y, ref min, ref max);
+        Accumulate(new Vector3(transform.M31, transform.M32, transform.M33), Min.Z, Max.Z, ref min, ref max);
+        return new BoundingBox(min, max);
+    }
+
+    private static void Accumulate(Vector3 axis, float low, float high, ref Vector3 min, ref Vector3 max)
+    {
+        var a = axis * low;
+        var b = axis * high;
+        min += Vector3.Min(a, b);
+        max += Vector3.Max(a, b);
+    }
 }

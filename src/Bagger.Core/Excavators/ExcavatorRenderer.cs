@@ -10,6 +10,7 @@ namespace Bagger.Core.Excavators;
 public sealed class ExcavatorRenderer
 {
     private readonly Dictionary<object, int> _meshes = [];
+    private readonly Dictionary<int, BoundingBox> _localBounds = [];
     private IGraphicsDevice? _owner;
     private ExcavatorDefinition? _definition;
     private int[] _partMeshes = [];
@@ -20,6 +21,12 @@ public sealed class ExcavatorRenderer
 
     /// <summary>Number of meshes uploaded to the current device.</summary>
     public int MeshCount => _meshes.Count;
+
+    /// <summary>
+    /// World-space box around every instance the last <see cref="AddInstances"/> call added (each mesh's own box,
+    /// placed by its model matrix): what the sun's shadow map is fitted around.
+    /// </summary>
+    public BoundingBox Bounds { get; private set; }
 
     /// <summary>
     /// Appends one instance per part of <paramref name="excavator"/>: undercarriage, upper structure, boom,
@@ -33,6 +40,7 @@ public sealed class ExcavatorRenderer
         if (!ReferenceEquals(_owner, graphics))
         {
             _meshes.Clear();
+            _localBounds.Clear();
             _owner = graphics;
             _definition = null;
         }
@@ -44,25 +52,26 @@ public sealed class ExcavatorRenderer
         }
 
         var transforms = excavator.Transforms;
+        _hasBounds = false;
         for (var i = 0; i < ComponentCount; i++)
         {
-            batch.Add(_partMeshes[i], transforms[(ComponentKind)i]);
+            Add(batch, _partMeshes[i], transforms[(ComponentKind)i]);
         }
 
-        batch.Add(_partMeshes[ComponentCount], transforms[ComponentKind.Tool]);
+        Add(batch, _partMeshes[ComponentCount], transforms[ComponentKind.Tool]);
         var house = transforms[ComponentKind.UpperStructure];
         for (var i = 0; i < transforms.Cylinders.Count; i++)
         {
             var cylinder = transforms.Cylinders[i];
             var axis = cylinder.Rod - cylinder.Base;
-            batch.Add(_barrelMeshes[i], AlongY(cylinder.Base, axis, house));
-            batch.Add(_rodMeshes[i], AlongY(cylinder.Rod, -axis, house));
+            Add(batch, _barrelMeshes[i], AlongY(cylinder.Base, axis, house));
+            Add(batch, _rodMeshes[i], AlongY(cylinder.Rod, -axis, house));
         }
 
         if (excavator.IsHoldingSoil)
         {
             var scale = FillScale(excavator.FillVolume / definition.Tool.Capacity);
-            batch.Add(ResolveFill(graphics, definition.Tool), Matrix4x4.CreateScale(new Vector3(scale, scale, 1), _fillPivot) * transforms[ComponentKind.Tool]);
+            Add(batch, ResolveFill(graphics, definition.Tool), Matrix4x4.CreateScale(new Vector3(scale, scale, 1), _fillPivot) * transforms[ComponentKind.Tool]);
         }
     }
 
@@ -74,6 +83,38 @@ public sealed class ExcavatorRenderer
 
     private const int ComponentCount = 5;
     private const int Unresolved = -1;
+
+    private bool _hasBounds;
+
+    /// <summary>The box around every vertex of <paramref name="mesh"/>, in its local frame.</summary>
+    internal static BoundingBox MeshBounds(Mesh mesh)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        if (mesh.VertexCount == 0)
+        {
+            return default;
+        }
+
+        var min = mesh.GetPosition(0);
+        var max = min;
+        for (var i = 1; i < mesh.VertexCount; i++)
+        {
+            var position = mesh.GetPosition(i);
+            min = Vector3.Min(min, position);
+            max = Vector3.Max(max, position);
+        }
+
+        return new BoundingBox(min, max);
+    }
+
+    // Adds an instance and grows Bounds by its placed box.
+    private void Add(InstanceBatch batch, int mesh, in Matrix4x4 model)
+    {
+        batch.Add(mesh, model);
+        var box = _localBounds[mesh].Transform(model);
+        Bounds = _hasBounds ? Bounds.Union(box) : box;
+        _hasBounds = true;
+    }
 
     // The fill mesh is built the first time a tool holds soil, so a game without digging never uploads it.
     private int ResolveFill(IGraphicsDevice graphics, ITool tool)
@@ -135,8 +176,10 @@ public sealed class ExcavatorRenderer
     {
         if (!_meshes.TryGetValue(key, out var handle))
         {
-            handle = graphics.CreateMesh(build(source));
+            var mesh = build(source);
+            handle = graphics.CreateMesh(mesh);
             _meshes.Add(key, handle);
+            _localBounds[handle] = MeshBounds(mesh);
         }
 
         return handle;
