@@ -79,8 +79,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   States/                GameStateMachine (Boot → MainMenu → Playing ⇄ Paused) with observable transitions
   Simulation/            World (entities with stable ids, systems run in SystemPhase order), IGameSystem,
                          GameEvents (typed struct events, delivered at the end of the tick) and the first events
-  Soil/                  ISoilVolume (representation-neutral soil: surface/solid/raycast queries, Remove with
-                         IToolShape (OrientedBox, Capsule), Deposit, Settle(budget) to the angle of repose,
+  Soil/                  ISoilVolume (representation-neutral soil: surface/solid/raycast queries, VolumeInside
+                         and Remove with IToolShape (OrientedBox, Capsule), Deposit, Settle(budget) to the angle of repose,
                          TotalVolume, dirty chunks); HeightfieldSoil
                          (the only class that knows it is a grid), ISoilMesher + HeightfieldMesher (smooth
                          normals, SoilColors by depth), SoilRenderer (re-meshes at most N dirty chunks per frame),
@@ -96,7 +96,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          ExcavatorDefinition (validated assembly), BuiltInParts, PartsCatalog,
                          ExcavatorKinematics (forward kinematics), Excavator (pose, joints, motion, tool change,
                          digging), ToolLoad (a tool's soil: cut, hold, dump; rules in DigTuning; tools give their
-                         cutting shape as ToolDigging),
+                         cutting shape and outline as ToolDigging), ToolContact (the tool's depth in the soil; a
+                         step that does not cut stops at DigTuning.MaxPushDepth, see Excavator.Update),
                          Motion (arcade kinematic drive and joint model; tuning lives in the components),
                          PlayArea (keeps the undercarriage on the soil), VehicleGrounding (height, pitch and
                          roll from the soil under the footprint), ExcavatorCamera (chase and cab views),
