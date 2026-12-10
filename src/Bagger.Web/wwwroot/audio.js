@@ -17,6 +17,7 @@ let state = 'unavailable';
 let stateHandler = null;
 let context = null;
 let master = null;
+let effects = null;
 let analyser = null;
 
 /** clip id (assigned by C#) → AudioBuffer */
@@ -62,12 +63,19 @@ export function loadClip(id, sampleRate, sampleBits) {
 }
 
 /**
- * The per-frame call: starts every voice (clip id, gain, pitch as float bits) and returns the RMS level of the
- * master output.
+ * The per-frame call: applies the master and effects gains, starts every voice (clip id, gain, pitch as float bits)
+ * on the effects bus and returns the RMS level of the master output.
  */
-export function submit(bits) {
+export function submit(bits, masterGain, effectsGain) {
   if (!context) {
     return 0;
+  }
+  // Set directly, not ramped: a voice started in this call must already play at the new level (the preview tick).
+  if (master.gain.value !== masterGain) {
+    master.gain.value = masterGain;
+  }
+  if (effects.gain.value !== effectsGain) {
+    effects.gain.value = effectsGain;
   }
   if (bits.length > voiceBits.length) {
     voiceBits = new Int32Array(bits.length * 2);
@@ -85,7 +93,7 @@ export function submit(bits) {
     source.playbackRate.value = voiceFloats[i + 2];
     const gain = context.createGain();
     gain.gain.value = voiceFloats[i + 1];
-    source.connect(gain).connect(master);
+    source.connect(gain).connect(effects);
     source.onended = () => gain.disconnect();
     source.start();
   }
@@ -111,9 +119,12 @@ function unlock() {
   try {
     if (!context) {
       context = new AudioContext();
+      // voices → effects bus → master → analyser → speakers
       master = context.createGain();
+      effects = context.createGain();
       analyser = context.createAnalyser();
       analyser.fftSize = LEVEL_SAMPLES;
+      effects.connect(master);
       master.connect(analyser).connect(context.destination);
       context.addEventListener('statechange', onContextStateChange);
     }
