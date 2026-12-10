@@ -9,7 +9,7 @@ An arcade 3D excavator simulation for the browser, written in C# and compiled to
 > **Status:** engine foundation (game loop, input, test harness), a lit, flat-shaded 3D scene
 > rendered with WebGL2 showing a modular excavator (tracked or wheeled, bucket or ditch bucket)
 > on deformable soil terrain, and a main menu, pause screen (`Escape` or `P` pauses), settings screen
-> (English/German, metric/imperial units) and garage (`M` or the corner button) to respawn the
+> (English/German, metric/imperial units, master and effects volume, sound on/off) and garage (`M` or the corner button) to respawn the
 > excavator with another configuration. The pause screen's **Levels** menu switches between flat
 > ground, a test slope and a test pit. `F3` shows or hides the frame rate. A HUD shows the tool,
 > ground speed and camera view, and a key table in the lower right corner lists all controls of the

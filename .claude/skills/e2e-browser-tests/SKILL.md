@@ -64,7 +64,8 @@ Rules:
   its game event in `recentEvents` (the last 32 delivered events as `{tick, type}`). Compare ticks
   with a state read before the action, since older events of the same type may still be listed.
 - Give HTML elements `data-testid` attributes and select them with `GetByTestId`. Screens and items
-  get theirs automatically: `screen-<id>` and `item-<screen>-<item>`.
+  get theirs automatically: `screen-<id>` and `item-<screen>-<item>`; an option group's options add
+  `-<index>`, a slider's parts `-decrease`, `-value` and `-increase`.
 - Keys are `KeyboardEvent.code` values (`KeyW`, `ArrowLeft`, `Space`).
 - Playwright cannot attach gamepads. `GamepadTests` adds an init script that replaces
   `navigator.getGamepads` with a scripted standard pad (`window.__testPad.connect()`, `setAxes`,

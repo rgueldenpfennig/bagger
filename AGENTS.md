@@ -60,13 +60,16 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          SceneLighting, InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
   Audio/                 IAudioDevice (sound abstraction; states Locked/Running/Suspended/Unavailable), SoundSynth
                          (deterministic clips from oscillators, noise and an envelope), SoundClip, AudioBatch
-                         (per-frame voices), SoundPlayer (drops sounds unless running, one submit per frame),
-                         MenuSounds (a click when an item is confirmed; focus moves and Back are silent)
+                         (per-frame voices plus master and effects gain), SoundPlayer (drops sounds unless running,
+                         one submit per frame), AudioVolume (master/effects in 10 % steps, mute; gain = square of
+                         the slider), MenuSounds (a click when an item is confirmed or a volume changes; focus
+                         moves and Back are silent)
   Diagnostics/           EngineSnapshot (+ JSON) exposed to browser tests; FrameRateCounter (F3 readout);
                          BuildVersion (the version players see)
   Localization/          Translations (embedded tables Translations/<lang>.json) + TextKeys, NumberFormatter,
                          UnitFormatter (SI → metric/imperial), UnitConversion, LocaleDefaults, Localizer
-  Settings/              PlayerSettings (language, unit system), SettingsStore (JSON via IKeyValueStore)
+  Settings/              PlayerSettings (language, unit system, volume), SettingsStore (JSON via IKeyValueStore;
+                         fields added later are optional and load with their defaults)
   States/                GameStateMachine (Boot → MainMenu → Playing ⇄ Paused) with observable transitions
   Simulation/            World (entities with stable ids, systems run in SystemPhase order), IGameSystem,
                          GameEvents (typed struct events, delivered at the end of the tick) and the first events
@@ -79,7 +82,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   Hud/                   Non-modal HUD and key help panel (next to the screens, like the F3 readout): HudModel
                          (formatted values, compared to push only changes), HudPresenter (throttles gauges), KeyHelp
                          (help table generated from IInputBindings), HudTexts + HudJson (labels and table for hud.js)
-  Ui/                    Screen system: ScreenStack, Screen + items (button, option group, text, note),
+  Ui/                    Screen system: ScreenStack, Screen + items (button, option group, slider, text, note),
                          NavigationCommand, ScreenFeedback (what a key, click or hover did), ScreenKeyMap,
                          GamepadNavigation (D-pad/stick with repeat delay, A, B), ScreenViewModel (+ ScreenJson),
                          UiPresenter (change detection)
