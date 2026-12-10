@@ -13,6 +13,6 @@ globalThis.LAB_SOUNDS = [
     csharp: 'MenuSounds.Click',
     label: 'Menu: click (item confirmed)',
     description: 'A bright, very short click with a slightly falling pitch.',
-    params: { waveform: 'Triangle', frequency: 2200, endFrequency: 1700, attack: 0.001, hold: 0.004, release: 0.03, noise: 0.05, gain: 0.35, seed: 1 },
+    params: { waveform: 'Triangle', frequency: 1800, endFrequency: 1700, attack: 0.001, hold: 0.004, release: 0.03, noise: 0.05, gain: 0.1, seed: 1 },
   },
 ];
