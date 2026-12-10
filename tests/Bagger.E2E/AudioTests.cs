@@ -71,19 +71,22 @@ public sealed class AudioTests : BrowserTest
     }
 
     // Alone, because the measured level depends on frame timing: the analyser sees the last ~0.18 s of output, and
-    // with eight busy pages frames can be half a second apart, so a 35 ms tick falls between two frames.
+    // with eight busy pages frames can be half a second apart, so a 35 ms click falls between two frames.
     [TestMethod]
     [DoNotParallelize]
-    public async Task ArrowDown_InMainMenu_PlaysTheTick()
+    public async Task Enter_InMainMenu_PlaysTheClick()
     {
         await UnlockAsync();
-        var before = await GetStateAsync();
+        await Page.Keyboard.PressAsync("ArrowDown"); // focuses the settings, silently
+        var before = await WaitForStateAsync(s => s.FocusedItem == "settings");
         var maxLevel = await StartLevelProbeAsync(frames: 60);
 
-        await Page.Keyboard.PressAsync("ArrowDown");
+        await Page.Keyboard.PressAsync("Enter");
 
-        await WaitForStateAsync(s => s.Audio.OneShotsPlayed == before.Audio.OneShotsPlayed + 1);
-        Assert.IsGreaterThan(0, await maxLevel(), "The tick should reach the master output. " + await Page.EvaluateAsync<string>("() => window.levelTrace.join(' ')"));
+        var state = await WaitForStateAsync(s => s.Audio.OneShotsPlayed == before.Audio.OneShotsPlayed + 1);
+        CollectionAssert.AreEqual(new[] { "main-menu", "settings" }, state.Screens.ToArray());
+        Assert.AreEqual(0, before.Audio.OneShotsPlayed, "Moving the focus is silent.");
+        Assert.IsGreaterThan(0, await maxLevel(), "The click should reach the master output. " + await Page.EvaluateAsync<string>("() => window.levelTrace.join(' ')"));
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
 
@@ -92,8 +95,8 @@ public sealed class AudioTests : BrowserTest
     {
         await UnlockAsync();
         var settings = Page.GetByTestId("item-main-menu-settings");
-        await settings.HoverAsync(); // ticks: the mouse always moves onto an item before clicking it
-        var before = await WaitForStateAsync(s => s.FocusedItem == "settings" && s.Audio.OneShotsPlayed == 1);
+        await settings.HoverAsync(); // the mouse always moves onto an item before clicking it
+        var before = await WaitForStateAsync(s => s.FocusedItem == "settings");
 
         await settings.ClickAsync();
 
@@ -103,15 +106,15 @@ public sealed class AudioTests : BrowserTest
     }
 
     [TestMethod]
-    public async Task HoverOnMenuItem_FocusesItAndPlaysTheTick()
+    public async Task HoverOnMenuItem_FocusesItSilently()
     {
         await UnlockAsync();
-        var before = await GetStateAsync();
 
         await Page.GetByTestId("item-main-menu-settings").HoverAsync();
 
         var state = await WaitForStateAsync(s => s.FocusedItem == "settings");
-        Assert.AreEqual(before.Audio.OneShotsPlayed + 1, state.Audio.OneShotsPlayed);
+        await WaitForStateAsync(s => s.Frame > state.Frame + 5);
+        Assert.AreEqual(0, (await GetStateAsync()).Audio.OneShotsPlayed);
         Assert.AreEqual("true", await Page.GetByTestId("item-main-menu-settings").GetAttributeAsync("data-focused"));
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
