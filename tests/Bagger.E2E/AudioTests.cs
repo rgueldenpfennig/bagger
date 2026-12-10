@@ -137,9 +137,7 @@ public sealed class AudioTests : BrowserTest
         // few more frames run, any of which would move the focus if hover were handled per frame. Counting
         // only a few frames, plus some time for the browser's own pointer events, keeps the test valid on a
         // CI runner that renders in software at about one frame per second.
-        await WaitForStateAsync(
-            s => s.Frame >= state.Frame + 3 && resting.ElapsedMilliseconds >= 500,
-            timeoutMs: 30_000);
+        await WaitForStateAsync(s => s.Frame >= state.Frame + 3 && resting.ElapsedMilliseconds >= 500);
         Assert.AreEqual("free-play", (await GetStateAsync()).FocusedItem);
     }
 
