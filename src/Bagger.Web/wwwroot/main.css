@@ -466,7 +466,11 @@ canvas {
   background: rgb(138 90 28 / 0.9);
 }
 
-/* The mode button stands out while the left joystick drives. */
+/* The mode button shows the current mode, with arrows that say a tap switches it; it stands out while driving. */
+.touch-controls [data-testid='touch-mode'] .touch-label::before {
+  content: '⇄ ';
+}
+
 .touch-controls[data-mode='drive'] [data-testid='touch-mode'] {
   border-color: #f2a03d;
 }
