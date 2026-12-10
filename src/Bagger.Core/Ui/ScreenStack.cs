@@ -188,8 +188,8 @@ public sealed class ScreenStack
         for (var i = 0; i < items.Length; i++)
         {
             var item = top.Items[i];
-            items[i] = item is OptionGroupItem group
-                ? new(item.Id, item.Kind, item.Label, item.Enabled, group.Options, group.Selected)
+            items[i] = item is ChoiceItem choice
+                ? new(item.Id, item.Kind, item.Label, item.Enabled, choice.Options, choice.Selected)
                 : new(item.Id, item.Kind, item.Label, item.Enabled, [], -1);
         }
 
