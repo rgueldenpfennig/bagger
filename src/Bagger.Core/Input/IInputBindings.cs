@@ -34,12 +34,19 @@ public sealed class KeyboardBindings(KeyMap keyMap) : IInputBindings
     }
 }
 
-/// <summary>The gamepad's bindings: the inputs of a <see cref="Input.GamepadMap"/>, named by <see cref="GamepadLabels"/>.</summary>
+/// <summary>
+/// The gamepad's bindings: the inputs of a <see cref="Input.GamepadMap"/>, named by <see cref="GamepadLabels"/> as
+/// they are printed on a pad of <see cref="Style"/>.
+/// </summary>
 /// <param name="gamepadMap">The inputs bound to each action.</param>
-public sealed class GamepadBindings(GamepadMap gamepadMap) : IInputBindings
+/// <param name="style">Which button names the pad shows.</param>
+public sealed class GamepadBindings(GamepadMap gamepadMap, GamepadStyle style = GamepadStyle.Standard) : IInputBindings
 {
     /// <summary>The gamepad map whose inputs are shown.</summary>
     public GamepadMap GamepadMap { get; } = gamepadMap ?? throw new ArgumentNullException(nameof(gamepadMap));
+
+    /// <summary>Which button names the pad shows.</summary>
+    public GamepadStyle Style { get; } = style;
 
     /// <inheritdoc />
     public InputDevice Device => InputDevice.Gamepad;
@@ -48,6 +55,6 @@ public sealed class GamepadBindings(GamepadMap gamepadMap) : IInputBindings
     public IReadOnlyList<string> LabelsFor(ControlAction action, Translations text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return [.. GamepadMap.InputsFor(action).Select(input => GamepadLabels.For(input, text))];
+        return [.. GamepadMap.InputsFor(action).Select(input => GamepadLabels.For(input, text, Style))];
     }
 }

@@ -83,7 +83,7 @@ document.addEventListener('visibilitychange', () => {
 // Animation frames → C#, each with the gamepad's reading (polled here, not in a timer). The C# loop converts
 // timestamps into fixed simulation steps.
 const frame = (timestamp) => {
-  host.OnFrame(timestamp, gamepad.poll());
+  host.OnFrame(timestamp, gamepad.poll(), gamepad.takeIdChange());
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);

@@ -89,4 +89,7 @@ public sealed record EngineSnapshot(
 
     /// <summary>Whether a gamepad with the standard mapping is connected.</summary>
     public bool GamepadConnected { get; init; }
+
+    /// <summary>Which button names the gamepad shows in the key help.</summary>
+    public GamepadStyle GamepadStyle { get; init; }
 }

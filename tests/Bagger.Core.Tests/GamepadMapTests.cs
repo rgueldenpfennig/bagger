@@ -230,6 +230,56 @@ public sealed class GamepadMapTests
     }
 
     [TestMethod]
+    [DataRow(GamepadInput.A, "✕")]
+    [DataRow(GamepadInput.B, "○")]
+    [DataRow(GamepadInput.X, "□")]
+    [DataRow(GamepadInput.Y, "△")]
+    [DataRow(GamepadInput.LeftBumper, "L1")]
+    [DataRow(GamepadInput.RightBumper, "R1")]
+    [DataRow(GamepadInput.LeftTrigger, "L2")]
+    [DataRow(GamepadInput.RightTrigger, "R2")]
+    [DataRow(GamepadInput.Back, "Create")]
+    [DataRow(GamepadInput.Start, "Options")]
+    [DataRow(GamepadInput.Home, "PS")]
+    [DataRow(GamepadInput.LeftStickPress, "L3")]
+    [DataRow(GamepadInput.DPadUp, "Steuerkreuz ↑")]
+    [DataRow(GamepadInput.RightStickLeft, "Rechter Stick ←")]
+    public void Labels_PlayStationStyle_NameTheButtonsPrintedOnThePad(GamepadInput input, string expected)
+    {
+        Assert.AreEqual(expected, GamepadLabels.For(input, Translations.For("de"), GamepadStyle.PlayStation));
+    }
+
+    [TestMethod]
+    public void Bindings_PlayStationStyle_NameTheDefaultInputsAsPrintedOnThePad()
+    {
+        var bindings = new GamepadBindings(Map, GamepadStyle.PlayStation);
+        var en = Translations.For("en");
+
+        Assert.AreEqual(GamepadStyle.PlayStation, bindings.Style);
+        CollectionAssert.AreEqual(new[] { "□" }, bindings.LabelsFor(ControlAction.CameraMode, en).ToArray());
+        CollectionAssert.AreEqual(new[] { "△" }, bindings.LabelsFor(ControlAction.ChangeTool, en).ToArray());
+        CollectionAssert.AreEqual(new[] { "R2" }, bindings.LabelsFor(ControlAction.DriveForward, en).ToArray());
+        CollectionAssert.AreEqual(new[] { "Options" }, bindings.LabelsFor(ControlAction.Pause, en).ToArray());
+        CollectionAssert.AreEqual(new[] { "Left stick ←" }, bindings.LabelsFor(ControlAction.SwingLeft, en).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow("DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)", GamepadStyle.PlayStation)]
+    [DataRow("054c-0ce6-DualSense Wireless Controller", GamepadStyle.PlayStation)]
+    [DataRow("DualSense Wireless Controller", GamepadStyle.PlayStation)]
+    [DataRow("Wireless Controller (STANDARD GAMEPAD Vendor: 054C Product: 09cc)", GamepadStyle.PlayStation)]
+    [DataRow("DUALSHOCK 4 Wireless Controller", GamepadStyle.PlayStation)]
+    [DataRow("PLAYSTATION(R)3 Controller", GamepadStyle.PlayStation)]
+    [DataRow("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", GamepadStyle.Standard)]
+    [DataRow("Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)", GamepadStyle.Standard)]
+    [DataRow("", GamepadStyle.Standard)]
+    [DataRow(null, GamepadStyle.Standard)]
+    public void Styles_FromId_RecognizesSonyPads(string? id, GamepadStyle expected)
+    {
+        Assert.AreEqual(expected, GamepadStyles.FromId(id));
+    }
+
+    [TestMethod]
     public void Labels_RejectUnknownInputsAndMissingTexts()
     {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => GamepadLabels.For((GamepadInput)42, Translations.For("en")));

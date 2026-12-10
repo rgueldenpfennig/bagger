@@ -25,7 +25,8 @@ description: >
    settings (`localStorage` via `storage.js`, defaults from the languages) and opens the main menu
    (one `ui.setPage` and one `ui.render` call); without WebGL2 it only shows a translated status;
    `requestAnimationFrame` drives `OnFrame`, which also carries the gamepad's reading from
-   `gamepad.js` (`poll()`: 4 axes + 17 button values, or `[]`), so the pad costs no extra call. Keys,
+   `gamepad.js` (`poll()`: 4 axes + 17 button values, or `[]`; `takeIdChange()`: the pad's
+   `Gamepad.id` only when it changed, else `null`), so the pad costs no extra call. Keys,
    focus loss, clicks on screen items and the mouse moving onto an item go to `OnKey`, `OnFocusLost`,
    `OnUiActivate` and `OnUiHover`. `GameHost` pushes the screen model to `ui.render` only
    when `UiPresenter` reports a change. audio.js reports state changes (unlocked, tab hidden or shown,
