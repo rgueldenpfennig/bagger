@@ -88,7 +88,7 @@ public sealed class GameSceneTests
         scene.Render(graphics, alpha: 0);
 
         CollectionAssert.AreEqual(new[] { "Clear", "BeginFrame", "DrawShadowCasters", "DrawInstances" }, graphics.Calls.Where(call => call != "CreateMesh").ToArray());
-        Assert.AreEqual(GameScene.SkyColor, graphics.Clears.Single());
+        Assert.AreEqual(GameScene.ClearColor, graphics.Clears.Single());
     }
 
     [TestMethod]
@@ -132,6 +132,15 @@ public sealed class GameSceneTests
         Assert.AreEqual(SoilChunks + ExcavatorInstances, graphics.LastFrameStats.DrawCalls, "Draw calls are unchanged.");
         Assert.AreEqual(SoilTriangles + facetedTriangles + added, graphics.LastFrameStats.Triangles);
         Assert.IsLessThan(0.01, (double)added / SoilTriangles, "The frame grows by less than 1 %.");
+    }
+
+    [TestMethod]
+    public void ClearColor_IsTheSkyThroughTheDisplayPipeline()
+    {
+        var sky = ColorPipeline.ToDisplay(GameScene.SkyColor.Linear);
+
+        Assert.AreEqual(new Vector4(sky, 1f), GameScene.ClearColor);
+        Assert.IsLessThan(1e-5f, Vector3.Distance(GameScene.SkyColor.Srgb, sky), "The sky is below the tone map's shoulder, so it shows as written.");
     }
 
     [TestMethod]

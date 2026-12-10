@@ -59,22 +59,22 @@ public sealed class ExcavatorMeshesTests
         var bucket = ExcavatorMeshes.Build(BuiltInParts.Bucket);
         var ditch = ExcavatorMeshes.Build(BuiltInParts.DitchBucket);
 
-        Assert.AreEqual(BuiltInParts.Bucket.TipPosition.X, Positions(bucket).Where(p => p.Color == ExcavatorPalette.Dark).Max(p => p.Position.X), Tolerance);
-        Assert.AreEqual(BuiltInParts.Bucket.TeethCount, CountColor(bucket, ExcavatorPalette.Dark) / 18, "Each tooth is a wedge of 18 vertices.");
-        Assert.AreEqual(0, CountColor(ditch, ExcavatorPalette.Dark));
+        Assert.AreEqual(BuiltInParts.Bucket.TipPosition.X, Positions(bucket).Where(p => p.Color == ExcavatorPalette.Dark.Linear).Max(p => p.Position.X), Tolerance);
+        Assert.AreEqual(BuiltInParts.Bucket.TeethCount, CountColor(bucket, ExcavatorPalette.Dark.Linear) / 18, "Each tooth is a wedge of 18 vertices.");
+        Assert.AreEqual(0, CountColor(ditch, ExcavatorPalette.Dark.Linear));
         Assert.IsGreaterThan(Extent(bucket).Max.Z, Extent(ditch).Max.Z, "The ditch bucket is wider.");
     }
 
     [TestMethod]
     public void Palette_YellowBodyDarkUndercarriageBlackTiresSteelToolGlassCab()
     {
-        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.House), ExcavatorPalette.Body));
-        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.House), ExcavatorPalette.Glass));
-        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Tracked), ExcavatorPalette.Track));
-        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Tracked), ExcavatorPalette.Undercarriage));
-        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Wheeled), ExcavatorPalette.Tire));
-        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Boom), ExcavatorPalette.Body));
-        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.DitchBucket), ExcavatorPalette.Steel));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.House), ExcavatorPalette.Body.Linear));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.House), ExcavatorPalette.Glass.Linear));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Tracked), ExcavatorPalette.Track.Linear));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Tracked), ExcavatorPalette.Undercarriage.Linear));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Wheeled), ExcavatorPalette.Tire.Linear));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.Boom), ExcavatorPalette.Body.Linear));
+        Assert.IsGreaterThan(0, CountColor(ExcavatorMeshes.Build(BuiltInParts.DitchBucket), ExcavatorPalette.Steel.Linear));
     }
 
     [TestMethod]
@@ -83,7 +83,7 @@ public sealed class ExcavatorMeshesTests
         var house = BuiltInParts.House;
         var mesh = ExcavatorMeshes.Build(house);
 
-        var glass = Positions(mesh).Where(p => p.Color == ExcavatorPalette.Glass).Select(p => p.Position).ToArray();
+        var glass = Positions(mesh).Where(p => p.Color == ExcavatorPalette.Glass.Linear).Select(p => p.Position).ToArray();
 
         Assert.IsTrue(glass.All(p => p.Z <= -house.Width / 2 + house.CabWidth + Tolerance), "The cab sits on the left (−Z).");
         Assert.IsTrue(glass.All(p => p.X >= house.FrontLength - house.CabLength - Tolerance), "The cab sits at the front.");
@@ -95,7 +95,7 @@ public sealed class ExcavatorMeshesTests
     {
         var mesh = ExcavatorMeshes.Build(BuiltInParts.Wheeled);
 
-        var tireCenters = Positions(mesh).Where(p => p.Color == ExcavatorPalette.Tire).Select(p => p.Position)
+        var tireCenters = Positions(mesh).Where(p => p.Color == ExcavatorPalette.Tire.Linear).Select(p => p.Position)
             .GroupBy(p => (MathF.Sign(p.X), MathF.Sign(p.Z)));
 
         Assert.AreEqual(WheeledUndercarriage.WheelCount, tireCenters.Count());
@@ -156,7 +156,7 @@ public sealed class ExcavatorMeshesTests
         var center = wheeled.WheelCenters[0];
 
         var tire = Positions(mesh).Select((p, i) => (p.Position, p.Color, Normal: mesh.GetNormal(i)))
-            .Where(v => v.Color == ExcavatorPalette.Tire && Vector2.Distance(new Vector2(v.Position.X, v.Position.Y), new Vector2(center.X, center.Y)) < wheeled.WheelRadius + Tolerance && MathF.Sign(v.Position.Z) == MathF.Sign(center.Z))
+            .Where(v => v.Color == ExcavatorPalette.Tire.Linear && Vector2.Distance(new Vector2(v.Position.X, v.Position.Y), new Vector2(center.X, center.Y)) < wheeled.WheelRadius + Tolerance && MathF.Sign(v.Position.Z) == MathF.Sign(center.Z))
             .ToArray();
 
         var side = tire.Where(v => MathF.Abs(v.Normal.Z) < Tolerance).ToArray();
@@ -217,7 +217,7 @@ public sealed class ExcavatorMeshesTests
         var fill = ExcavatorMeshes.BuildFill(tool);
 
         Assert.IsGreaterThan(0, fill.VertexCount);
-        Assert.AreEqual(fill.VertexCount, CountColor(fill, SoilColors.Soil));
+        Assert.AreEqual(fill.VertexCount, CountColor(fill, SoilColors.Soil.Linear));
         AssertInside(fill, tool.Bounds, id);
         MeshAssert.HasUnitNormals(fill);
         var (_, max) = Extent(fill);
@@ -302,7 +302,7 @@ public sealed class ExcavatorRendererTests
         JointTests.AssertVector(Vector3.Transform(pivot, tool), Vector3.Transform(pivot, fill), message: "The back of the shell stays put.");
         JointTests.AssertVector(Vector3.Transform(pivot + (scale * (new Vector3(tip, 0) - pivot)), tool), Vector3.Transform(new Vector3(tip, 0), fill), message: "The soil shrinks toward the back.");
         JointTests.AssertVector(Vector3.Transform(pivot + new Vector3(0, 0, 0.3f), tool), Vector3.Transform(pivot + new Vector3(0, 0, 0.3f), fill), message: "It keeps its width.");
-        Assert.AreEqual(SoilColors.Soil, graphics.Meshes[batch.MeshHandles[InstancesPerExcavator]].GetColor(0));
+        Assert.AreEqual(SoilColors.Soil.Linear, graphics.Meshes[batch.MeshHandles[InstancesPerExcavator]].GetColor(0));
     }
 
     [TestMethod]

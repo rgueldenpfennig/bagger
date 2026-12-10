@@ -4,32 +4,35 @@ using Bagger.Core.Soil;
 
 namespace Bagger.Core.Excavators;
 
-/// <summary>Colors of the excavator's low-poly look (linear RGB, 0..1).</summary>
+/// <summary>
+/// Colors of the excavator's low-poly look, specified in sRGB (as they were picked on a display); the meshes carry
+/// their <see cref="SrgbColor.Linear"/> values.
+/// </summary>
 public static class ExcavatorPalette
 {
     /// <summary>Construction yellow: house, boom, stick and cylinder barrels.</summary>
-    public static readonly Vector3 Body = new(0.95f, 0.72f, 0.1f);
+    public static readonly SrgbColor Body = new(0.95f, 0.72f, 0.1f);
 
     /// <summary>Undercarriage, track frames and car body.</summary>
-    public static readonly Vector3 Undercarriage = new(0.24f, 0.24f, 0.26f);
+    public static readonly SrgbColor Undercarriage = new(0.24f, 0.24f, 0.26f);
 
     /// <summary>Track shoes.</summary>
-    public static readonly Vector3 Track = new(0.13f, 0.13f, 0.14f);
+    public static readonly SrgbColor Track = new(0.13f, 0.13f, 0.14f);
 
     /// <summary>Tires.</summary>
-    public static readonly Vector3 Tire = new(0.05f, 0.05f, 0.05f);
+    public static readonly SrgbColor Tire = new(0.05f, 0.05f, 0.05f);
 
     /// <summary>Tools, hubs and the quick coupler.</summary>
-    public static readonly Vector3 Steel = new(0.5f, 0.52f, 0.55f);
+    public static readonly SrgbColor Steel = new(0.5f, 0.52f, 0.55f);
 
     /// <summary>Piston rods.</summary>
-    public static readonly Vector3 Chrome = new(0.8f, 0.82f, 0.85f);
+    public static readonly SrgbColor Chrome = new(0.8f, 0.82f, 0.85f);
 
     /// <summary>Pins, bosses, the slewing ring and the exhaust.</summary>
-    public static readonly Vector3 Dark = new(0.1f, 0.1f, 0.1f);
+    public static readonly SrgbColor Dark = new(0.1f, 0.1f, 0.1f);
 
     /// <summary>Tinted cab glass.</summary>
-    public static readonly Vector3 Glass = new(0.25f, 0.4f, 0.5f);
+    public static readonly SrgbColor Glass = new(0.25f, 0.4f, 0.5f);
 }
 
 /// <summary>
@@ -81,7 +84,7 @@ public static class ExcavatorMeshes
         }
 
         return new MeshBuilder()
-            .AddPrism(outline, tool.Width - (2 * BucketProfile.PlateThickness), Vector3.Zero, SoilColors.Soil)
+            .AddPrism(outline, tool.Width - (2 * BucketProfile.PlateThickness), Vector3.Zero, SoilColors.Soil.Linear)
             .Build();
     }
 
@@ -117,24 +120,24 @@ public static class ExcavatorMeshes
         foreach (var side in (ReadOnlySpan<float>)[-1f, 1f])
         {
             var z = side * tracked.TrackGauge / 2;
-            builder.AddPrism(belt, tracked.ShoeWidth - (2 * Cap), new Vector3(0, 0, z), ExcavatorPalette.Track);
+            builder.AddPrism(belt, tracked.ShoeWidth - (2 * Cap), new Vector3(0, 0, z), ExcavatorPalette.Track.Linear);
 
             // Sprocket, idler and rollers show on the outer face.
             var outer = z + (side * ((tracked.ShoeWidth / 2) - (Cap / 2)));
             var wheelRadius = (height / 2) - 0.08f;
-            AddRound(builder, new Vector2(-halfLength + chamfer + 0.05f, height / 2), wheelRadius, Cap, outer, ExcavatorPalette.Undercarriage);
-            AddRound(builder, new Vector2(halfLength - chamfer - 0.05f, height / 2), wheelRadius, Cap, outer, ExcavatorPalette.Undercarriage);
+            AddRound(builder, new Vector2(-halfLength + chamfer + 0.05f, height / 2), wheelRadius, Cap, outer, ExcavatorPalette.Undercarriage.Linear);
+            AddRound(builder, new Vector2(halfLength - chamfer - 0.05f, height / 2), wheelRadius, Cap, outer, ExcavatorPalette.Undercarriage.Linear);
             for (var i = 0; i < 4; i++)
             {
                 var x = (-halfLength * 0.45f) + (i * halfLength * 0.3f);
-                AddRound(builder, new Vector2(x, 0.17f), 0.1f, Cap, outer, ExcavatorPalette.Undercarriage);
+                AddRound(builder, new Vector2(x, 0.17f), 0.1f, Cap, outer, ExcavatorPalette.Undercarriage.Linear);
             }
         }
 
         const float RingThickness = 0.12f;
         var bodyTop = tracked.SlewingRingHeight - RingThickness;
-        AddBox(builder, new Vector3(-halfLength * 0.5f, height * 0.45f, -(tracked.TrackGauge - tracked.ShoeWidth) / 2), new Vector3(halfLength * 0.5f, bodyTop, (tracked.TrackGauge - tracked.ShoeWidth) / 2), ExcavatorPalette.Undercarriage);
-        builder.AddCylinder(new Vector3(0, bodyTop + (RingThickness / 2), 0), 0.95f, RingThickness, RoundSegments, ExcavatorPalette.Dark, SideShading.Smooth);
+        AddBox(builder, new Vector3(-halfLength * 0.5f, height * 0.45f, -(tracked.TrackGauge - tracked.ShoeWidth) / 2), new Vector3(halfLength * 0.5f, bodyTop, (tracked.TrackGauge - tracked.ShoeWidth) / 2), ExcavatorPalette.Undercarriage.Linear);
+        builder.AddCylinder(new Vector3(0, bodyTop + (RingThickness / 2), 0), 0.95f, RingThickness, RoundSegments, ExcavatorPalette.Dark.Linear, SideShading.Smooth);
         return builder.Build();
     }
 
@@ -147,20 +150,20 @@ public static class ExcavatorMeshes
         const float HubDepth = 0.04f;
         var chassisTop = wheeled.SlewingRingHeight - RingThickness;
         var halfLength = wheeled.ChassisLength / 2;
-        AddBox(builder, new Vector3(-halfLength, wheeled.WheelRadius * 0.9f, -0.6f), new Vector3(halfLength, chassisTop, 0.6f), ExcavatorPalette.Undercarriage);
+        AddBox(builder, new Vector3(-halfLength, wheeled.WheelRadius * 0.9f, -0.6f), new Vector3(halfLength, chassisTop, 0.6f), ExcavatorPalette.Undercarriage.Linear);
         foreach (var x in (ReadOnlySpan<float>)[-wheeled.Wheelbase / 2, wheeled.Wheelbase / 2])
         {
-            AddBox(builder, new Vector3(x - 0.12f, wheeled.WheelRadius - 0.12f, -wheeled.AxleTrack / 2), new Vector3(x + 0.12f, wheeled.WheelRadius + 0.12f, wheeled.AxleTrack / 2), ExcavatorPalette.Dark);
+            AddBox(builder, new Vector3(x - 0.12f, wheeled.WheelRadius - 0.12f, -wheeled.AxleTrack / 2), new Vector3(x + 0.12f, wheeled.WheelRadius + 0.12f, wheeled.AxleTrack / 2), ExcavatorPalette.Dark.Linear);
         }
 
         foreach (var center in wheeled.WheelCenters)
         {
             var side = MathF.Sign(center.Z);
-            AddRound(builder, new Vector2(center.X, center.Y), wheeled.WheelRadius, wheeled.WheelWidth - (2 * HubDepth), center.Z, ExcavatorPalette.Tire);
-            AddRound(builder, new Vector2(center.X, center.Y), wheeled.WheelRadius * 0.5f, HubDepth, center.Z + (side * ((wheeled.WheelWidth / 2) - (HubDepth / 2))), ExcavatorPalette.Steel);
+            AddRound(builder, new Vector2(center.X, center.Y), wheeled.WheelRadius, wheeled.WheelWidth - (2 * HubDepth), center.Z, ExcavatorPalette.Tire.Linear);
+            AddRound(builder, new Vector2(center.X, center.Y), wheeled.WheelRadius * 0.5f, HubDepth, center.Z + (side * ((wheeled.WheelWidth / 2) - (HubDepth / 2))), ExcavatorPalette.Steel.Linear);
         }
 
-        builder.AddCylinder(new Vector3(0, chassisTop + (RingThickness / 2), 0), 0.95f, RingThickness, RoundSegments, ExcavatorPalette.Dark, SideShading.Smooth);
+        builder.AddCylinder(new Vector3(0, chassisTop + (RingThickness / 2), 0), 0.95f, RingThickness, RoundSegments, ExcavatorPalette.Dark.Linear, SideShading.Smooth);
         return builder.Build();
     }
 
@@ -175,19 +178,19 @@ public static class ExcavatorMeshes
         var counterweightFront = -house.TailRadius + house.CounterweightLength;
         var cabRear = house.FrontLength - house.CabLength;
 
-        AddBox(builder, new Vector3(counterweightFront, 0, -halfWidth), new Vector3(house.FrontLength, deck, halfWidth), ExcavatorPalette.Body);
-        AddBox(builder, new Vector3(-house.TailRadius, 0, -halfWidth), new Vector3(counterweightFront, hoodTop + 0.05f, halfWidth), ExcavatorPalette.Body);
-        AddBox(builder, new Vector3(counterweightFront, deck, -halfWidth), new Vector3(cabRear, hoodTop, halfWidth), ExcavatorPalette.Body);
-        AddBox(builder, new Vector3(cabRear, deck, 0.5f), new Vector3(house.FrontLength, deck + (house.EngineHoodHeight * 0.75f), halfWidth), ExcavatorPalette.Body);
-        AddBox(builder, new Vector3(house.BoomPin.X - 0.3f, deck, -0.3f), new Vector3(MathF.Min(house.BoomPin.X + 0.3f, house.FrontLength), house.BoomPin.Y, 0.3f), ExcavatorPalette.Body);
-        builder.AddCylinder(new Vector3(counterweightFront + 0.5f, hoodTop + 0.2f, halfWidth * 0.5f), 0.06f, 0.4f, CylinderSegments, ExcavatorPalette.Dark, SideShading.Smooth);
+        AddBox(builder, new Vector3(counterweightFront, 0, -halfWidth), new Vector3(house.FrontLength, deck, halfWidth), ExcavatorPalette.Body.Linear);
+        AddBox(builder, new Vector3(-house.TailRadius, 0, -halfWidth), new Vector3(counterweightFront, hoodTop + 0.05f, halfWidth), ExcavatorPalette.Body.Linear);
+        AddBox(builder, new Vector3(counterweightFront, deck, -halfWidth), new Vector3(cabRear, hoodTop, halfWidth), ExcavatorPalette.Body.Linear);
+        AddBox(builder, new Vector3(cabRear, deck, 0.5f), new Vector3(house.FrontLength, deck + (house.EngineHoodHeight * 0.75f), halfWidth), ExcavatorPalette.Body.Linear);
+        AddBox(builder, new Vector3(house.BoomPin.X - 0.3f, deck, -0.3f), new Vector3(MathF.Min(house.BoomPin.X + 0.3f, house.FrontLength), house.BoomPin.Y, 0.3f), ExcavatorPalette.Body.Linear);
+        builder.AddCylinder(new Vector3(counterweightFront + 0.5f, hoodTop + 0.2f, halfWidth * 0.5f), 0.06f, 0.4f, CylinderSegments, ExcavatorPalette.Dark.Linear, SideShading.Smooth);
 
         // Cab: yellow lower body, tinted glass, yellow roof.
         var cabRight = -halfWidth + house.CabWidth;
         var top = deck + house.CabHeight;
-        AddBox(builder, new Vector3(cabRear, deck, -halfWidth), new Vector3(house.FrontLength, deck + 0.45f, cabRight), ExcavatorPalette.Body);
-        AddBox(builder, new Vector3(cabRear, deck + 0.45f, -halfWidth), new Vector3(house.FrontLength, top - 0.08f, cabRight), ExcavatorPalette.Glass);
-        AddBox(builder, new Vector3(cabRear, top - 0.08f, -halfWidth), new Vector3(house.FrontLength, top, cabRight), ExcavatorPalette.Body);
+        AddBox(builder, new Vector3(cabRear, deck, -halfWidth), new Vector3(house.FrontLength, deck + 0.45f, cabRight), ExcavatorPalette.Body.Linear);
+        AddBox(builder, new Vector3(cabRear, deck + 0.45f, -halfWidth), new Vector3(house.FrontLength, top - 0.08f, cabRight), ExcavatorPalette.Glass.Linear);
+        AddBox(builder, new Vector3(cabRear, top - 0.08f, -halfWidth), new Vector3(house.FrontLength, top, cabRight), ExcavatorPalette.Body.Linear);
         return builder.Build();
     }
 
@@ -197,18 +200,18 @@ public static class ExcavatorMeshes
         ArgumentNullException.ThrowIfNull(boom);
         var builder = new MeshBuilder();
         var tip = new Vector2(boom.Length, 0);
-        AddBeam(builder, Vector2.Zero, boom.Knee, boom.FootHeight / 2, boom.KneeHeight / 2, boom.Width, 0, ExcavatorPalette.Body);
-        AddBeam(builder, boom.Knee, tip, boom.KneeHeight / 2, boom.TipHeight / 2, boom.Width, 0, ExcavatorPalette.Body);
-        AddRound(builder, boom.Knee, boom.KneeHeight / 2, boom.Width, 0, ExcavatorPalette.Body);
-        AddRound(builder, Vector2.Zero, boom.FootHeight / 2, boom.Width + 0.04f, 0, ExcavatorPalette.Dark);
-        AddRound(builder, tip, boom.TipHeight / 2, boom.Width + 0.04f, 0, ExcavatorPalette.Dark);
+        AddBeam(builder, Vector2.Zero, boom.Knee, boom.FootHeight / 2, boom.KneeHeight / 2, boom.Width, 0, ExcavatorPalette.Body.Linear);
+        AddBeam(builder, boom.Knee, tip, boom.KneeHeight / 2, boom.TipHeight / 2, boom.Width, 0, ExcavatorPalette.Body.Linear);
+        AddRound(builder, boom.Knee, boom.KneeHeight / 2, boom.Width, 0, ExcavatorPalette.Body.Linear);
+        AddRound(builder, Vector2.Zero, boom.FootHeight / 2, boom.Width + 0.04f, 0, ExcavatorPalette.Dark.Linear);
+        AddRound(builder, tip, boom.TipHeight / 2, boom.Width + 0.04f, 0, ExcavatorPalette.Dark.Linear);
 
         // Lugs for the boom cylinder rods (both sides) and the stick cylinder base (on top).
         var rod = boom.BoomCylinderRodPin;
         var lugReach = MathF.Abs(rod.Z) + (Boom.LugSize / 2);
-        AddBox(builder, new Vector3(rod.X - (Boom.LugSize / 2), rod.Y - Boom.LugSize, -lugReach), new Vector3(rod.X + (Boom.LugSize / 2), rod.Y + 0.2f, lugReach), ExcavatorPalette.Dark);
+        AddBox(builder, new Vector3(rod.X - (Boom.LugSize / 2), rod.Y - Boom.LugSize, -lugReach), new Vector3(rod.X + (Boom.LugSize / 2), rod.Y + 0.2f, lugReach), ExcavatorPalette.Dark.Linear);
         var stickBase = boom.StickCylinderBase;
-        AddBox(builder, new Vector3(stickBase.X - Boom.LugSize, boom.Knee.Y, stickBase.Z - 0.15f), new Vector3(stickBase.X + Boom.LugSize, stickBase.Y + Boom.LugSize, stickBase.Z + 0.15f), ExcavatorPalette.Body);
+        AddBox(builder, new Vector3(stickBase.X - Boom.LugSize, boom.Knee.Y, stickBase.Z - 0.15f), new Vector3(stickBase.X + Boom.LugSize, stickBase.Y + Boom.LugSize, stickBase.Z + 0.15f), ExcavatorPalette.Body.Linear);
         return builder.Build();
     }
 
@@ -219,13 +222,13 @@ public static class ExcavatorMeshes
         var builder = new MeshBuilder();
         var lever = new Vector2(stick.StickCylinderRodPin.X, stick.StickCylinderRodPin.Y);
         var tip = new Vector2(stick.Length, 0);
-        AddBeam(builder, Vector2.Zero, tip, stick.RootHeight / 2, stick.TipHeight / 2, stick.Width, 0, ExcavatorPalette.Body);
-        AddBeam(builder, Vector2.Zero, lever, stick.RootHeight / 4, Stick.LugSize * 0.8f, stick.Width * 0.8f, 0, ExcavatorPalette.Body);
-        AddRound(builder, Vector2.Zero, stick.RootHeight / 2, stick.Width, 0, ExcavatorPalette.Dark);
-        AddRound(builder, tip, stick.TipHeight / 2, stick.Width, 0, ExcavatorPalette.Dark);
-        AddRound(builder, lever, Stick.LugSize, stick.Width * 0.6f, 0, ExcavatorPalette.Dark);
+        AddBeam(builder, Vector2.Zero, tip, stick.RootHeight / 2, stick.TipHeight / 2, stick.Width, 0, ExcavatorPalette.Body.Linear);
+        AddBeam(builder, Vector2.Zero, lever, stick.RootHeight / 4, Stick.LugSize * 0.8f, stick.Width * 0.8f, 0, ExcavatorPalette.Body.Linear);
+        AddRound(builder, Vector2.Zero, stick.RootHeight / 2, stick.Width, 0, ExcavatorPalette.Dark.Linear);
+        AddRound(builder, tip, stick.TipHeight / 2, stick.Width, 0, ExcavatorPalette.Dark.Linear);
+        AddRound(builder, lever, Stick.LugSize, stick.Width * 0.6f, 0, ExcavatorPalette.Dark.Linear);
         var toolBase = stick.ToolCylinderBase;
-        AddBox(builder, new Vector3(toolBase.X - Stick.LugSize, 0, -0.12f), new Vector3(toolBase.X + Stick.LugSize, toolBase.Y + (Stick.LugSize / 2), 0.12f), ExcavatorPalette.Body);
+        AddBox(builder, new Vector3(toolBase.X - Stick.LugSize, 0, -0.12f), new Vector3(toolBase.X + Stick.LugSize, toolBase.Y + (Stick.LugSize / 2), 0.12f), ExcavatorPalette.Body.Linear);
         return builder.Build();
     }
 
@@ -234,10 +237,10 @@ public static class ExcavatorMeshes
     {
         ArgumentNullException.ThrowIfNull(stick);
         var builder = new MeshBuilder();
-        AddBox(builder, new Vector3(-0.2f, -0.05f, -stick.Width / 2), new Vector3(0.45f, 0.3f, stick.Width / 2), ExcavatorPalette.Steel);
+        AddBox(builder, new Vector3(-0.2f, -0.05f, -stick.Width / 2), new Vector3(0.45f, 0.3f, stick.Width / 2), ExcavatorPalette.Steel.Linear);
         var link = new Vector2(stick.ToolLinkPin.X, stick.ToolLinkPin.Y);
-        AddBeam(builder, Vector2.Zero, link, Stick.LugSize * 0.6f, Stick.LugSize * 0.6f, stick.Width * 0.6f, 0, ExcavatorPalette.Steel);
-        AddRound(builder, link, Stick.LugSize * 0.8f, stick.Width * 0.7f, 0, ExcavatorPalette.Dark);
+        AddBeam(builder, Vector2.Zero, link, Stick.LugSize * 0.6f, Stick.LugSize * 0.6f, stick.Width * 0.6f, 0, ExcavatorPalette.Steel.Linear);
+        AddRound(builder, link, Stick.LugSize * 0.8f, stick.Width * 0.7f, 0, ExcavatorPalette.Dark.Linear);
         return builder.Build();
     }
 
@@ -259,14 +262,14 @@ public static class ExcavatorMeshes
     public static Mesh BuildBarrel(CylinderSpec spec)
     {
         var length = BarrelLength(spec);
-        return new MeshBuilder().AddCylinder(new Vector3(0, length / 2, 0), spec.BarrelRadius, length, CylinderSegments, ExcavatorPalette.Body, SideShading.Smooth).Build();
+        return new MeshBuilder().AddCylinder(new Vector3(0, length / 2, 0), spec.BarrelRadius, length, CylinderSegments, ExcavatorPalette.Body.Linear, SideShading.Smooth).Build();
     }
 
     /// <summary>The piston rod: a chrome rod from the rod pin along +Y.</summary>
     public static Mesh BuildRod(CylinderSpec spec)
     {
         var length = RodLength(spec);
-        return new MeshBuilder().AddCylinder(new Vector3(0, length / 2, 0), spec.RodRadius, length, CylinderSegments, ExcavatorPalette.Chrome, SideShading.Smooth).Build();
+        return new MeshBuilder().AddCylinder(new Vector3(0, length / 2, 0), spec.RodRadius, length, CylinderSegments, ExcavatorPalette.Chrome.Linear, SideShading.Smooth).Build();
     }
 
     // Side plates, a shell of plates along every profile edge except the opening, and optional teeth.
@@ -283,7 +286,7 @@ public static class ExcavatorMeshes
 
         foreach (var side in (ReadOnlySpan<float>)[-1f, 1f])
         {
-            builder.AddPrism(outline, plate, new Vector3(0, 0, side * ((width / 2) - (plate / 2))), ExcavatorPalette.Steel);
+            builder.AddPrism(outline, plate, new Vector3(0, 0, side * ((width / 2) - (plate / 2))), ExcavatorPalette.Steel.Linear);
         }
 
         // Edges tip→bottom→back→top→opening edge; the opening (opening edge→tip) stays open.
@@ -291,7 +294,7 @@ public static class ExcavatorMeshes
         {
             var from = outline[i];
             var to = outline[(i + 1) % outline.Length];
-            AddBeam(builder, from, to, plate / 2, plate / 2, width - (2 * plate), 0, ExcavatorPalette.Steel);
+            AddBeam(builder, from, to, plate / 2, plate / 2, width - (2 * plate), 0, ExcavatorPalette.Steel.Linear);
         }
 
         // Teeth: wedges whose points lie exactly on the cutting edge.
@@ -301,7 +304,7 @@ public static class ExcavatorMeshes
         for (var i = 0; i < teethCount; i++)
         {
             var z = ((i + 0.5f) / teethCount * (width - (4 * plate))) - ((width / 2) - (2 * plate));
-            builder.AddPrism(tooth, 0.08f, new Vector3(0, 0, z), ExcavatorPalette.Dark);
+            builder.AddPrism(tooth, 0.08f, new Vector3(0, 0, z), ExcavatorPalette.Dark.Linear);
         }
 
         return builder.Build();

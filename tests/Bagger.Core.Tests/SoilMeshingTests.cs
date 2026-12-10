@@ -120,10 +120,10 @@ public sealed class SoilMeshingTests
         soil.Deposit(new Vector3(-2, 0, -2), 2); // a pile around sample (2, 2), 0.48 m high
         var mesh = new HeightfieldMesher(soil).Build(new SoilChunkId(0, 0, 0));
 
-        AssertClose(SoilColors.Soil, mesh.GetColor(0), "1 m below the surface");
-        AssertClose(SoilColors.Deep, mesh.GetColor(1), "Dug down to the floor");
-        AssertClose(SoilColors.Grass, mesh.GetColor(4), "Untouched");
-        AssertClose(SoilColors.Soil, mesh.GetColor((2 * 5) + 2), "The top of the pile is loose soil");
+        AssertClose(SoilColors.Soil.Linear, mesh.GetColor(0), "1 m below the surface");
+        AssertClose(SoilColors.Deep.Linear, mesh.GetColor(1), "Dug down to the floor");
+        AssertClose(SoilColors.Grass.Linear, mesh.GetColor(4), "Untouched");
+        AssertClose(SoilColors.Soil.Linear, mesh.GetColor((2 * 5) + 2), "The top of the pile is loose soil");
     }
 
     [TestMethod]
@@ -158,13 +158,21 @@ public sealed class SoilMeshingTests
     [TestMethod]
     public void Colors_BlendFromGrassToSoilWithDepthAndDarkenNearTheFloor()
     {
-        AssertClose(SoilColors.Grass, SoilColors.At(0, 4), "Surface");
-        AssertClose(SoilColors.Grass, SoilColors.At(SoilColors.TopsoilDepth, 4), "Bottom of the topsoil");
-        AssertClose(SoilColors.Soil, SoilColors.At(SoilColors.SoilDepth, 4), "Soil");
-        AssertClose(SoilColors.Soil, SoilColors.At(2, 2), "Deeper soil");
-        AssertClose(SoilColors.Soil, SoilColors.At(-1, 5), "Piled-up soil");
-        AssertClose(Vector3.Lerp(SoilColors.Grass, SoilColors.Soil, 0.5f), SoilColors.At(0.175f, 4), "Halfway through the topsoil");
-        AssertClose(Vector3.Lerp(SoilColors.Soil, SoilColors.Deep, 0.5f), SoilColors.At(3.5f, 0.5f), "Half a meter above the floor");
-        AssertClose(SoilColors.Deep, SoilColors.At(4, 0), "On the floor");
+        AssertClose(SoilColors.Grass.Linear, SoilColors.At(0, 4), "Surface");
+        AssertClose(SoilColors.Grass.Linear, SoilColors.At(SoilColors.TopsoilDepth, 4), "Bottom of the topsoil");
+        AssertClose(SoilColors.Soil.Linear, SoilColors.At(SoilColors.SoilDepth, 4), "Soil");
+        AssertClose(SoilColors.Soil.Linear, SoilColors.At(2, 2), "Deeper soil");
+        AssertClose(SoilColors.Soil.Linear, SoilColors.At(-1, 5), "Piled-up soil");
+        AssertClose(Vector3.Lerp(SoilColors.Grass.Linear, SoilColors.Soil.Linear, 0.5f), SoilColors.At(0.175f, 4), "Halfway through the topsoil");
+        AssertClose(Vector3.Lerp(SoilColors.Soil.Linear, SoilColors.Deep.Linear, 0.5f), SoilColors.At(3.5f, 0.5f), "Half a meter above the floor");
+        AssertClose(SoilColors.Deep.Linear, SoilColors.At(4, 0), "On the floor");
+    }
+
+    [TestMethod]
+    public void Colors_AreSpecifiedInSrgbAndMeshedLinear()
+    {
+        AssertClose(ColorSpace.SrgbToLinear(new Vector3(0.40f, 0.55f, 0.24f)), SoilColors.At(0, 4), "Grass");
+        Assert.AreEqual(new Vector3(0.55f, 0.41f, 0.26f), SoilColors.Soil.Srgb);
+        Assert.IsLessThan(SoilColors.Soil.Srgb.X, SoilColors.Soil.Linear.X, "Linear values of mid tones are darker.");
     }
 }

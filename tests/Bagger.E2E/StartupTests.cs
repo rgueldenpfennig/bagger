@@ -1,3 +1,6 @@
+using System.Numerics;
+using Bagger.Core;
+
 namespace Bagger.E2E;
 
 [TestClass]
@@ -33,7 +36,8 @@ public sealed class StartupTests : BrowserTest
         // The top edge of the view is above the horizon, so only the clear color is visible there.
         var pixels = await ReadPixelsAsync((0.5, 0.02));
 
-        // GameScene.SkyColor = (0.53, 0.71, 0.88, 1.0)
-        AssertColor([135, 181, 224, 255], pixels[0], tolerance: 2, "Sky");
+        // The sky's radiance through the same tone map and sRGB encoding as lit surfaces (GameScene.ClearColor).
+        var clear = GameScene.ClearColor;
+        AssertColor(PixelPrediction.Bytes(new Vector3(clear.X, clear.Y, clear.Z)), pixels[0], tolerance: 2, "Sky");
     }
 }

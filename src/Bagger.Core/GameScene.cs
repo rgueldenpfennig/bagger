@@ -25,8 +25,14 @@ public sealed class GameScene : IGame
     /// <summary>How many units of settling work (<see cref="ISoilVolume.Settle"/>) the soil may do per tick.</summary>
     public const int SettleBudget = 4;
 
-    /// <summary>Sky (clear) color.</summary>
-    public static readonly Vector4 SkyColor = new(0.53f, 0.71f, 0.88f, 1f);
+    /// <summary>The sky behind the scene, specified in sRGB; its <see cref="SrgbColor.Linear"/> value is its radiance.</summary>
+    public static readonly SrgbColor SkyColor = new(0.53f, 0.71f, 0.88f);
+
+    /// <summary>
+    /// What the canvas is cleared to: the sky's radiance through the same tone map and sRGB encoding as lit surfaces
+    /// (<see cref="ColorPipeline.ToDisplay(Vector4)"/>), so the background matches them.
+    /// </summary>
+    public static readonly Vector4 ClearColor = ColorPipeline.ToDisplay(new Vector4(SkyColor.Linear, 1f));
 
     private readonly InstanceBatch _batch = new(32);
     private readonly InstanceBatch _casters = new(16);
@@ -112,13 +118,14 @@ public sealed class GameScene : IGame
     /// Sun from the upper left front (behind the camera), plus hemispheric ambient light so shaded faces stay
     /// readable: a cool sky from above and a darker, warm bounce from the soil below, so faces turned away from
     /// the sun still differ by orientation. Settable, e.g. for a later day and night cycle; it stays a plain input,
-    /// so the sun's direction (and with it the shadow) is deterministic.
+    /// so the sun's direction (and with it the shadow) is deterministic. Intensities are linear: the shader lights in
+    /// linear RGB, then tone-maps and encodes to sRGB (<see cref="ColorPipeline"/>).
     /// </summary>
     public SceneLighting Lighting { get; set; } = new(
         lightDirection: new Vector3(-0.5f, -1f, 0.4f),
-        lightColor: new Vector3(0.65f),
-        skyColor: new Vector3(0.36f, 0.38f, 0.42f),
-        groundColor: new Vector3(0.18f, 0.16f, 0.13f));
+        lightColor: new Vector3(0.85f),
+        skyColor: new Vector3(0.17f, 0.18f, 0.21f),
+        groundColor: new Vector3(0.06f, 0.05f, 0.035f));
 
     /// <summary>
     /// How the sun's shadow map is rendered (<see cref="ShadowSettings.Default"/>: on, 1024 × 1024). The excavator
@@ -229,7 +236,7 @@ public sealed class GameScene : IGame
     public void Render(IGraphicsDevice graphics, double alpha)
     {
         ArgumentNullException.ThrowIfNull(graphics);
-        graphics.Clear(SkyColor);
+        graphics.Clear(ClearColor);
         var aspect = Camera.AspectRatio(graphics.Width, graphics.Height);
         graphics.BeginFrame(Camera.ViewMatrix, Camera.GetProjectionMatrix(aspect), Lighting);
 

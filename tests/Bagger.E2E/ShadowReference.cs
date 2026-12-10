@@ -38,7 +38,7 @@ internal sealed class ShadowReference
             _parts.Add(Part.Place(capture.Meshes[batch.MeshHandles[i]], batch.GetModelMatrix(i)));
         }
 
-        Lighting = new GameScene().Lighting;
+        Lighting = PixelPrediction.Lighting;
         ToSun = -Lighting.LightDirection;
         Pass = ShadowProjection.Fit(Lighting.LightDirection, renderer.Bounds.Min, renderer.Bounds.Max, ShadowSettings.Default);
         _eye = ToVector(camera.Position);
@@ -61,10 +61,10 @@ internal sealed class ShadowReference
     public Vector3 ToSun { get; }
 
     /// <summary>Untouched flat soil in full sunlight, as RGBA bytes.</summary>
-    public int[] LitGrass => Bytes(SoilColors.Grass * Lighting.Shade(Vector3.UnitY, lit: 1));
+    public int[] LitGrass => PixelPrediction.Lit(Lighting, SoilColors.Grass, Vector3.UnitY, lit: 1);
 
     /// <summary>Untouched flat soil in full shadow (ambient light only), as RGBA bytes.</summary>
-    public int[] ShadowedGrass => Bytes(SoilColors.Grass * Lighting.Shade(Vector3.UnitY, lit: 0));
+    public int[] ShadowedGrass => PixelPrediction.Lit(Lighting, SoilColors.Grass, Vector3.UnitY, lit: 0);
 
     /// <summary>Rebuilds the excavator and camera of <paramref name="state"/>.</summary>
     public static ShadowReference From(EngineState state) => new(state);
@@ -185,9 +185,6 @@ internal sealed class ShadowReference
     }
 
     private static Vector3 ToVector(PointState point) => new(point.X, point.Y, point.Z);
-
-    private static int[] Bytes(Vector3 color) =>
-        [(int)Math.Round(color.X * 255), (int)Math.Round(color.Y * 255), (int)Math.Round(color.Z * 255), 255];
 
     // One placed mesh: world-space triangles and their bounding box, which most rays miss.
     private sealed record Part(Vector3[] Corners, Vector3 Min, Vector3 Max)
