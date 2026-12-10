@@ -161,7 +161,9 @@ function optionGroup(item, focused) {
   });
   const label = element('span', { id: labelId, class: 'screen-options-label' });
   label.textContent = item.label;
-  node.append(label);
+  // The options wrap as one block, so on short screens they can sit next to the label or below it, never split.
+  const choices = element('div', { class: 'screen-choices' });
+  node.append(label, choices);
   let focusNode = node;
   item.options.forEach((text, index) => {
     const selected = index === item.selected;
@@ -176,7 +178,7 @@ function optionGroup(item, focused) {
     });
     option.textContent = text;
     option.disabled = !item.enabled;
-    node.append(option);
+    choices.append(option);
     if (selected) {
       focusNode = option;
     }
@@ -211,11 +213,12 @@ function slider(item, focused) {
     'data-testid': `${testId}-value`,
   });
   value.textContent = item.options[item.selected];
-  node.append(
-    label,
+  const choices = element('div', { class: 'screen-choices' });
+  choices.append(
     sliderStep(item, testId, 'decrease', '\u2212', item.selected - 1),
     value,
     sliderStep(item, testId, 'increase', '+', item.selected + 1));
+  node.append(label, choices);
   return { node, focusNode: value };
 }
 
