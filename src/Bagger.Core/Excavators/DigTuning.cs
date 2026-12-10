@@ -12,6 +12,13 @@ public static class DigTuning
     /// </summary>
     public const float MinCuttingSpeed = 0.05f;
 
+    /// <summary>
+    /// How deep (m) the tool may be pushed into the soil while it does not cut: back-first, full, or too slow. A boom,
+    /// stick or tool step that would push it deeper stops short (see <see cref="Excavator.Update"/>), and the machine
+    /// cannot drive while the tool is deeper than this.
+    /// </summary>
+    public const float MaxPushDepth = 0.1f;
+
     /// <summary>While the tool cuts, boom, stick and tool move at this share of their speed, and the machine cannot drive.</summary>
     public const float Resistance = 0.5f;
 

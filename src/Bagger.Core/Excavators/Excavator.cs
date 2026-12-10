@@ -17,12 +17,14 @@ public sealed class Excavator
     private JointAngles _joints;
     private JointAngles _jointSpeeds;
     private Vector3? _lastTip;
+    private ToolDigging? _digging;
 
     /// <summary>Spawns <paramref name="definition"/> at <paramref name="pose"/> with every joint at its default angle.</summary>
     public Excavator(ExcavatorDefinition definition, VehiclePose pose)
     {
         ArgumentNullException.ThrowIfNull(definition);
         Definition = definition;
+        _digging = definition.Tool.Digging;
         _pose = pose;
         _joints = definition.DefaultJointAngles;
     }
@@ -84,6 +86,12 @@ public sealed class Excavator
     /// <summary>True when the tool cut soil in the last <see cref="Dig"/>; the arm then moves slower and the machine cannot drive.</summary>
     public bool IsCutting => Load.IsCutting;
 
+    /// <summary>
+    /// How deep the tool is in the soil in meters (see <see cref="ToolContact.Depth"/>), as of the last
+    /// <see cref="Update"/> with ground or <see cref="Dig"/>; 0 above the soil and for a tool that does not dig.
+    /// </summary>
+    public float ToolDepth { get; private set; }
+
     /// <summary>Sets one joint, clamped to its range.</summary>
     public void SetJoint(JointKind kind, float angle) => Joints = _joints.With(kind, angle);
 
@@ -99,8 +107,17 @@ public sealed class Excavator
     /// its height and tilt follow <paramref name="ground"/> (without ground they stay as they are).
     /// </summary>
     /// <remarks>
+    /// <para>
     /// While the tool <see cref="IsCutting"/>, the soil resists: boom, stick and tool move at
-    /// <see cref="DigTuning.Resistance"/> of their speed and the drive and turn inputs are ignored.
+    /// <see cref="DigTuning.Resistance"/> of their speed. While it cuts or is deeper than
+    /// <see cref="DigTuning.MaxPushDepth"/>, the machine stands still at once and the drive and turn inputs are ignored.
+    /// </para>
+    /// <para>
+    /// The soil pushes back on a tool that would not cut in this step (see <see cref="ToolLoad.WouldCut"/>, and no soil
+    /// inside its cutting shape counts as no cut): boom, stick and tool are checked in that order, and a step that would
+    /// take the tool deeper than <see cref="DigTuning.MaxPushDepth"/>, and deeper than it already is, stops short where
+    /// it reaches that depth and the joint stops. The swing is never blocked.
+    /// </para>
     /// </remarks>
     public void Update(in ControlInput input, float dt, PlayArea area, ISoilVolume? ground = null)
     {
@@ -114,8 +131,8 @@ public sealed class Excavator
             speeds = speeds.With(kind, speed);
         }
 
-        var drive = IsCutting
-            ? ExcavatorMotion.StepDrive(Definition.Undercarriage, Drive, 0, 0, dt)
+        var drive = IsCutting || ToolDepth > DigTuning.MaxPushDepth
+            ? Drive with { Speed = 0, YawRate = 0 }
             : ExcavatorMotion.StepDrive(Definition.Undercarriage, Drive, input.Drive, input.Turn, dt);
         var pose = area.Confine(ExcavatorMotion.Advance(_pose, drive, dt), Definition.Undercarriage.Bounds, out var blocked);
         if (ground is not null)
@@ -127,6 +144,11 @@ public sealed class Excavator
         {
             // Tracks may keep spinning on the spot; wheels cannot turn without rolling.
             drive = drive with { Speed = 0, YawRate = Definition.Undercarriage is WheeledUndercarriage ? 0 : drive.YawRate };
+        }
+
+        if (ground is not null && _digging is not null)
+        {
+            ToolDepth = Push(ground, _digging, pose, ref joints, ref speeds, dt);
         }
 
         Drive = drive;
@@ -152,7 +174,9 @@ public sealed class Excavator
         var tip = ToolTip;
         var velocity = _lastTip is { } last ? (tip - last) / dt : Vector3.Zero;
         _lastTip = tip;
-        Load.Step(soil, Definition.Tool, Transforms[ComponentKind.Tool], velocity, dt);
+        var toolTransform = Transforms[ComponentKind.Tool];
+        Load.Step(soil, Definition.Tool, toolTransform, velocity, dt);
+        ToolDepth = _digging is null ? 0 : ToolContact.Depth(soil, _digging.Outline, toolTransform);
     }
 
     /// <summary>
@@ -169,8 +193,94 @@ public sealed class Excavator
         }
 
         Definition = Definition.WithTool(tool);
+        _digging = tool.Digging;
         Joints = _joints;
     }
 
+    // Moves the arm from the current angles toward `target` (the joints' free step, at `pose`) one joint at a time, and
+    // cuts short every boom, stick or tool step that pushes the tool too deep (see Update). Returns the tool's depth at
+    // the resulting angles.
+    private float Push(ISoilVolume ground, ToolDigging digging, VehiclePose pose, ref JointAngles target, ref JointAngles speeds, float dt)
+    {
+        var arm = new ArmChain(Definition, pose, target.Swing);
+        var toolTarget = arm.Tool(target);
+        var velocity = (Vector3.Transform(Definition.Tool.TipPosition, toolTarget) - ToolTip) / dt;
+        if (Load.WouldCut(Definition.Tool, toolTarget, velocity) && ground.VolumeInside(digging.CuttingShape.Transform(toolTarget)) > 0)
+        {
+            return ToolContact.Depth(ground, digging.Outline, toolTarget);
+        }
+
+        var angles = new JointAngles(target.Swing, _joints.Boom, _joints.Stick, _joints.Tool);
+        var depth = ToolContact.Depth(ground, digging.Outline, arm.Tool(angles));
+        foreach (var kind in ArmJoints)
+        {
+            var from = angles[kind];
+            var to = target[kind];
+            if (from == to)
+            {
+                continue;
+            }
+
+            var limit = MathF.Max(DigTuning.MaxPushDepth, depth);
+            var next = ToolContact.Depth(ground, digging.Outline, arm.Tool(angles.With(kind, to)));
+            if (next > limit)
+            {
+                // Bisect for the farthest share of the step that stays within the limit: the start always does.
+                var allowed = 0f;
+                var high = 1f;
+                next = depth;
+                for (var k = 0; k < PushBisections; k++)
+                {
+                    var middle = (allowed + high) / 2;
+                    var trial = ToolContact.Depth(ground, digging.Outline, arm.Tool(angles.With(kind, from + ((to - from) * middle))));
+                    if (trial <= limit)
+                    {
+                        allowed = middle;
+                        next = trial;
+                    }
+                    else
+                    {
+                        high = middle;
+                    }
+                }
+
+                to = from + ((to - from) * allowed);
+                speeds = speeds.With(kind, 0);
+            }
+
+            angles = angles.With(kind, to);
+            depth = next;
+        }
+
+        target = angles;
+        return depth;
+    }
+
+    // How often a blocked joint step is halved: the step stops within 1/256 of its length of the limit.
+    private const int PushBisections = 8;
+
     private static readonly JointKind[] JointKinds = [JointKind.Swing, JointKind.Boom, JointKind.Stick, JointKind.Tool];
+
+    private static readonly JointKind[] ArmJoints = [JointKind.Boom, JointKind.Stick, JointKind.Tool];
+
+    // The arm from the upper structure out to the tool for one pose and swing angle, so trying boom, stick and tool
+    // angles builds only the last three frames (and the same ones ExcavatorKinematics.Solve builds).
+    private readonly struct ArmChain
+    {
+        private readonly Matrix4x4 _upper;
+        private readonly MountPoint _boom;
+        private readonly MountPoint _stick;
+        private readonly MountPoint _coupler;
+
+        public ArmChain(ExcavatorDefinition definition, VehiclePose pose, float swing)
+        {
+            _upper = definition.Undercarriage.SlewingRing.Attach(pose.Transform, swing);
+            _boom = definition.UpperStructure.BoomMount;
+            _stick = definition.Boom.StickMount;
+            _coupler = definition.Stick.CouplerMount;
+        }
+
+        public Matrix4x4 Tool(in JointAngles angles) =>
+            _coupler.Attach(_stick.Attach(_boom.Attach(_upper, angles.Boom), angles.Stick), angles.Tool);
+    }
 }

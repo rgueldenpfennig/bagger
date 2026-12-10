@@ -34,7 +34,20 @@ public interface ITool : IExcavatorComponent
 /// Unit direction the opening faces. The tool cuts while it moves this way (soil enters through the opening) and holds
 /// soil while this points up (see <see cref="DigTuning"/>).
 /// </param>
-public sealed record ToolDigging(OrientedBox CuttingShape, Vector3 OpeningNormal);
+/// <param name="Outline">
+/// Points on the tool's outer hull: how deep the tool is in the soil is how far the lowest of them lies below the
+/// surface (see <see cref="ToolContact"/>). For a bucket, the corners of its <see cref="BucketProfile"/> on both side
+/// plates.
+/// </param>
+public sealed record ToolDigging(OrientedBox CuttingShape, Vector3 OpeningNormal, IReadOnlyList<Vector3> Outline)
+{
+    /// <summary>Equal when the shape, the opening and every outline point (in order) are equal.</summary>
+    public bool Equals(ToolDigging? other) =>
+        other is not null && CuttingShape == other.CuttingShape && OpeningNormal == other.OpeningNormal && Outline.SequenceEqual(other.Outline);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(CuttingShape, OpeningNormal, Outline.Count);
+}
 
 /// <summary>
 /// Side profile of a bucket in the tool frame (XY), a convex polygon counter-clockwise: the opening edge runs
@@ -88,7 +101,24 @@ public readonly record struct BucketProfile(float TipRadius, float ShellDepth, f
             new Vector3(center, 0),
             new Vector3(length / 2, depth / 2, (width / 2) - PlateThickness),
             Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(along.Y, along.X)));
-        return new ToolDigging(box, new Vector3(-inward, 0));
+        return new ToolDigging(box, new Vector3(-inward, 0), Outline(width));
+    }
+
+    /// <summary>
+    /// The <see cref="Corners"/> on the outer faces of both side plates of a bucket of <paramref name="width"/> (ten
+    /// points): first the five at −Z, then the five at +Z.
+    /// </summary>
+    public Vector3[] Outline(float width)
+    {
+        var corners = Corners;
+        var outline = new Vector3[corners.Count * 2];
+        for (var k = 0; k < corners.Count; k++)
+        {
+            outline[k] = new Vector3(corners[k], -width / 2);
+            outline[k + corners.Count] = new Vector3(corners[k], width / 2);
+        }
+
+        return outline;
     }
 
     /// <summary>Box around the profile (plates included) for a bucket of <paramref name="width"/>.</summary>
