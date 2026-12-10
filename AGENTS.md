@@ -54,11 +54,15 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          game code reads actions only. Keyboard: InputBuffer, InputState (keys = KeyboardEvent.code
                          strings), KeyMap (actions → keys, plain data). Gamepad (standard mapping): GamepadState,
                          GamepadMap (actions → inputs, plain data, ISO layout), GamepadResponse (radial dead zone,
-                         triggers), GamepadStyle (Xbox or PlayStation button names, from Gamepad.id). IInputBindings (the active device's bindings as players see them;
+                         triggers), GamepadStyle (Xbox or PlayStation button names, from Gamepad.id). Touch:
+                         PointerInput (pointer events as the host batches them), TouchLayout (on-screen controls
+                         in CSS px for a viewport), TouchControls (pointer capture, TouchJoystick math, Drive/Work
+                         mapping) + TouchView/TouchJson (what touch.js draws). IInputBindings (the active device's bindings as players see them;
                          KeyboardBindings + KeyLabels, GamepadBindings + GamepadLabels)
   Graphics/              (overview in Graphics/README.md) IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh
                          (flat or smooth side walls), Camera, GlProjection, SceneLighting (sun + hemispheric ambient),
-                         InstanceBatch (per-frame draw list), MeshRegistry, RenderStats
+                         InstanceBatch (per-frame draw list), MeshRegistry, RenderStats, Viewport (window size,
+                         devicePixelRatio, touch screen) + PixelRatio (the cap at 2)
   Audio/                 IAudioDevice (sound abstraction; states Locked/Running/Suspended/Unavailable), SoundSynth
                          (deterministic clips from oscillators, noise and an envelope), SoundClip, AudioBatch
                          (per-frame voices plus master and effects gain), SoundPlayer (drops sounds unless running,
@@ -97,8 +101,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          roll from the soil under the footprint), ExcavatorCamera (chase and cab views),
                          ExcavatorMeshes + ExcavatorRenderer (procedural meshes, built once per device; the soil
                          in the bucket scales with its fill)
-  GameShell.cs           Owns loop, game state, settings and screens; routes input; defines main menu,
-                         pause, settings, level and garage screens
+  GameShell.cs           Owns loop, game state, settings and screens; routes input (keyboard, gamepad,
+                         touch); defines main menu, pause, settings, level, garage and rotate-hint screens
   GameLoop.cs, IGame.cs  Host-independent loop driving an IGame (simulates only while Playing)
   GameScene.cs           Current IGame: a World with the excavator entity, the soil and cameras;
                          respawns it from a catalog selection and cycles its tools
@@ -106,7 +110,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
                          ui.js is the generic screen renderer (mouse hover focuses items) and the corner garage
                          button, hud.js shows the HUD and key help, storage.js wraps localStorage, audio.js plays
-                         clips with Web Audio, gamepad.js polls navigator.getGamepads() once per frame)
+                         clips with Web Audio, gamepad.js polls navigator.getGamepads() once per frame,
+                         touch.js batches the canvas's pointer events per frame and draws the touch controls)
 tests/Bagger.Core.Tests/ Unit tests for Bagger.Core (fast, no browser)
 tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.Web into bin/.../app/
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`): coverage

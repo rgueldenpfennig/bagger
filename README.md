@@ -16,8 +16,9 @@ An arcade 3D excavator simulation for the browser, written in C# and compiled to
 > active input device (`H` shows or hides it). The excavator can be driven and operated on 64 m × 64 m
 > of soil, and it tilts with the ground under its tracks or wheels (see Controls below). It digs:
 > curling the bucket into the soil fills it, a bucket tilted past horizontal dumps its soil as a pile,
-> and pit walls and piles slump to about 35°. Keyboard and gamepad work side by side; the gamepad uses
-> the two-joystick layout of real excavators.
+> and pit walls and piles slump to about 35°. Keyboard, gamepad and touch screen work side by side;
+> the gamepad and the on-screen touch joysticks use the two-joystick layout of real excavators.
+> Phones and tablets are played in landscape.
 > Gameplay is defined and delivered issue by issue.
 
 ## Controls
@@ -41,6 +42,23 @@ key table shows its controls.
 | Garage                        | `M`                                        | Back / View                     |
 | Pause / back                  | `Escape`, `P`                              | Start / Menu; `B` goes back     |
 | Show / hide the key table     | `H`                                        | –                               |
+
+### Touch (phones and tablets)
+
+Tap the game and on-screen controls appear, laid out like the two joysticks in a real cab (a key or
+the gamepad hides them again):
+
+| Control                     | Action                                                                  |
+|-----------------------------|-------------------------------------------------------------------------|
+| Left joystick (*Work*)      | Swing house ← / →, stick out ↑ / in ↓ (like the gamepad's left stick)   |
+| Left joystick (*Drive*)     | Drive forward ↑ / backward ↓, turn ← / →                                |
+| Right joystick              | Boom lower ↑ / raise ↓, tool curl ← / dump → (like the right stick)     |
+| ⇄ *Work* / *Drive*          | Switches what the left joystick does                                    |
+| *Tool*, *Camera*            | Change tool, camera view                                                |
+| *Garage*, *Pause*           | Open the garage, pause                                                  |
+
+Both joysticks and a button work at the same time; a finger stays on the control it started on until it
+lets go. Menus work by tapping. Held upright, the game pauses and asks to turn the device sideways.
 
 In menus, the D-pad or the left stick moves the focus (held, it repeats), `A` confirms and `B` goes
 back. The table uses Xbox names; the buttons sit in the same places on every pad. On a PlayStation

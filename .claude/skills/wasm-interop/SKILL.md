@@ -26,7 +26,10 @@ description: >
    (one `ui.setPage` and one `ui.render` call); without WebGL2 it only shows a translated status;
    `requestAnimationFrame` drives `OnFrame`, which also carries the gamepad's reading from
    `gamepad.js` (`poll()`: 4 axes + 17 button values, or `[]`; `takeIdChange()`: the pad's
-   `Gamepad.id` only when it changed, else `null`), so the pad costs no extra call. Keys,
+   `Gamepad.id` only when it changed, else `null`) and the pointer events `touch.js` collected on the
+   canvas since the last frame (5 numbers each, see `PointerInput.Decode`), so neither the pad nor
+   touches cost an extra call. `OnViewport(width, height, devicePixelRatio, touchScreen)` runs at start
+   and on resize, rotation and pixel-ratio changes. Keys,
    focus loss, clicks on screen items and the mouse moving onto an item go to `OnKey`, `OnFocusLost`,
    `OnUiActivate` and `OnUiHover`. `GameHost` pushes the screen model to `ui.render` only
    when `UiPresenter` reports a change. audio.js reports state changes (unlocked, tab hidden or shown,
