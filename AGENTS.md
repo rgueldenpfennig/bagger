@@ -185,7 +185,8 @@ npm run build    # fetch the latest release into public/play/, then build the st
 npm run check    # astro check: types and templates (CI runs it)
 ```
 
-Browser tests need Chromium. Locally/CI: `pwsh tests/Bagger.E2E/bin/Debug/net11.0/playwright.ps1 install chromium`.
+Browser tests need Chromium: `pwsh tests/Bagger.E2E/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium`
+(`--with-deps` needs apt; on other Linux distributions leave it out, see README "Browser tests").
 Where Playwright's download is blocked but a Chromium exists (e.g. Claude Code cloud containers),
 set `BAGGER_E2E_CHROMIUM_PATH` (cloud: `/opt/pw-browsers/chromium`).
 

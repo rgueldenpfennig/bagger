@@ -86,8 +86,9 @@ dotnet test --project tests/Bagger.E2E --filter "FullyQualifiedName~InputTests"
 ```
 
 Chromium:
-- Developer machines and CI: `pwsh tests/Bagger.E2E/bin/Debug/net11.0/playwright.ps1 install chromium`
-  (CI adds `--with-deps`).
+- Developer machines and CI: `pwsh tests/Bagger.E2E/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium`
+  (`--with-deps` installs system libraries with apt; on Arch, Fedora and other distributions leave it out
+  and follow the README section "Browser tests: Chromium for Playwright").
 - Sandboxed containers with a preinstalled browser but no download access (Claude Code cloud):
   `export BAGGER_E2E_CHROMIUM_PATH=/opt/pw-browsers/chromium`.
 
