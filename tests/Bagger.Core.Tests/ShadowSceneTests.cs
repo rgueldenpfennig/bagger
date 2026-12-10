@@ -1,4 +1,5 @@
 using System.Numerics;
+using Bagger.Core.Diagnostics;
 using Bagger.Core.Excavators;
 using Bagger.Core.Graphics;
 using Bagger.Core.Input;
@@ -165,6 +166,25 @@ public sealed class ShadowSceneTests
         Assert.AreNotEqual(before.Pass.Projection, after.Pass.Projection, "The map moved with the arm.");
         CollectionAssert.AreNotEqual(before.Models, after.Models, "The casters are drawn where they are now.");
     }
+
+    [TestMethod]
+    public void Snapshot_ReportsTheCameraAndTheLastShadowMap()
+    {
+        var scene = new GameScene();
+        var shell = new GameShell(scene, new FakeGraphicsDevice(), scene: scene);
+        shell.Start();
+        Assert.IsNull(shell.Snapshot().Shadow, "Nothing rendered yet.");
+
+        shell.OnFrame(0);
+        var snapshot = shell.Snapshot();
+
+        Assert.AreEqual(scene.Camera, snapshot.Camera?.ToCamera());
+        Assert.AreEqual(new ShadowSnapshot(1024, scene.LastShadowPass!.Value.Size), snapshot.Shadow);
+    }
+
+    [TestMethod]
+    public void CameraSnapshot_RejectsNull() =>
+        Assert.ThrowsExactly<ArgumentNullException>(() => CameraSnapshot.From(null!));
 
     // The excavator's bounds lie inside the map: its center maps near the middle.
     private static void AssertCentered(ShadowPass pass, GameScene scene)

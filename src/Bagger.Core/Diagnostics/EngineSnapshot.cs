@@ -54,6 +54,12 @@ public sealed record EngineSnapshot(
     /// <summary>The active camera view, or null when the game has no excavator scene.</summary>
     public CameraMode? CameraMode { get; init; }
 
+    /// <summary>The active camera's pose and lens, or null when the game has no excavator scene.</summary>
+    public CameraSnapshot? Camera { get; init; }
+
+    /// <summary>The sun's shadow map of the last rendered frame, or null when nothing was rendered with shadows.</summary>
+    public ShadowSnapshot? Shadow { get; init; }
+
     /// <summary>The game's version as the main menu shows it, e.g. <c>"0.2.0"</c> or <c>"0.3.0-dev+abc1234"</c>.</summary>
     public string Version { get; init; } = BuildVersion.Unknown;
 
