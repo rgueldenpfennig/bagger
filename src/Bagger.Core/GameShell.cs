@@ -20,7 +20,8 @@ namespace Bagger.Core;
 /// <see cref="GameStateMachine"/> and the <see cref="ScreenStack"/>, routes keyboard and gamepad input either to the
 /// open screen or to the game, and defines the main-menu, pause, settings and garage screens. All their texts
 /// come from the translation tables of the current <see cref="PlayerSettings"/>; when a setting changes,
-/// every open screen is rebuilt in the new language. Confirming a screen item plays the <see cref="MenuSounds"/> click.
+/// every open screen is rebuilt in the new language. Confirming a screen item plays the <see cref="MenuSounds"/> click;
+/// the settings' volume applies to the <see cref="Sound"/> at once, and changing a volume plays the click as a preview.
 /// Host-independent; the web host only forwards browser events here. Next to the screens it presents two non-modal
 /// layers: the HUD with the machine's values and the key help panel generated from the active device's bindings; both
 /// are hidden while a modal screen is open.
@@ -64,6 +65,15 @@ public sealed class GameShell
     /// <summary>Settings item choosing the unit system.</summary>
     public const string UnitsItemId = "units";
 
+    /// <summary>Settings slider for the master volume.</summary>
+    public const string MasterVolumeItemId = "master-volume";
+
+    /// <summary>Settings slider for the effects volume.</summary>
+    public const string EffectsVolumeItemId = "effects-volume";
+
+    /// <summary>Settings item turning all sound on or off.</summary>
+    public const string SoundItemId = "sound";
+
     /// <summary>Settings item that closes the settings screen.</summary>
     public const string BackItemId = "back";
 
@@ -104,6 +114,9 @@ public sealed class GameShell
     private IInputBindings? _hudTextsBindings;
     private GamepadState _gamepad = GamepadState.Disconnected;
 
+    // A menu click waiting for the end of the frame, so a click on a volume step and its preview play only once.
+    private bool _menuClickPending;
+
     // The garage's pending choice (catalog indices) and the errors of the last failed respawn; kept here so
     // the screen survives a rebuild in another language.
     private int _garageUndercarriage;
@@ -137,6 +150,7 @@ public sealed class GameShell
         _presenter = new UiPresenter(Screens);
         Settings = settings ?? new PlayerSettings(Translations.FallbackLanguage, UnitSystem.Metric);
         Locale = new Localizer(Settings.Language, Settings.UnitSystem);
+        Sound.Volume = Settings.Volume;
         States.Transitioned += OnTransitioned;
         Settings.Changed += OnSettingsChanged;
     }
@@ -153,7 +167,7 @@ public sealed class GameShell
     /// <summary>Plays the game's sounds; output only, it never feeds back into the simulation.</summary>
     public SoundPlayer Sound { get; }
 
-    /// <summary>The player's language and unit system; changes apply immediately to every open screen.</summary>
+    /// <summary>The player's language, unit system and volume; changes apply immediately to every open screen and the sound.</summary>
     public PlayerSettings Settings { get; }
 
     /// <summary>Texts, numbers and quantities in the current <see cref="Settings"/>.</summary>
@@ -234,7 +248,8 @@ public sealed class GameShell
     /// <see cref="ControlAction.Garage"/> inputs open the garage, the <see cref="ControlAction.KeyHelp"/> inputs show or
     /// hide the key help, and the gamepad's actions go to the game, merged with the keyboard's. While the simulation is
     /// stopped (menus, pause), game events raised by the menus are delivered at the end of the frame instead of a tick.
-    /// The frame's sounds go to the audio device last, in one call.
+    /// The frame's sounds (at most one menu click, also when an item was confirmed and a volume changed) go to the audio
+    /// device last, in one call.
     /// </summary>
     public void OnFrame(double timestampMs, GamepadState gamepad)
     {
@@ -246,6 +261,12 @@ public sealed class GameShell
         if (!Loop.IsSimulating)
         {
             _scene?.World.DeliverEvents();
+        }
+
+        if (_menuClickPending)
+        {
+            _menuClickPending = false;
+            Sound.PlayOneShot(MenuSounds.ClickClipId);
         }
 
         Sound.EndFrame();
@@ -588,15 +609,28 @@ public sealed class GameShell
 
     private void OnScreenFeedback(ScreenFeedback feedback)
     {
-        if (MenuSounds.ClipFor(feedback) is { } clip)
+        if (MenuSounds.ClipFor(feedback) is not null)
         {
-            Sound.PlayOneShot(clip);
+            _menuClickPending = true;
         }
     }
 
+    // A volume change is heard at once: the new gains and the preview go out with the next frame. Only a new language or
+    // unit system needs a new locale (which also re-sends the HUD texts).
     private void OnSettingsChanged(PlayerSettings settings)
     {
-        Locale = new Localizer(settings.Language, settings.UnitSystem);
+        var previous = Sound.Volume;
+        Sound.Volume = settings.Volume;
+        if (previous.Master != settings.Volume.Master || previous.Effects != settings.Volume.Effects)
+        {
+            _menuClickPending = true;
+        }
+
+        if (Locale.Language != settings.Language || Locale.UnitSystem != settings.UnitSystem)
+        {
+            Locale = new Localizer(settings.Language, settings.UnitSystem);
+        }
+
         Screens.ReplaceAll(Rebuild);
     }
 
@@ -741,11 +775,14 @@ public sealed class GameShell
         }
     }
 
-    // Each language is listed in its own name, so players find theirs whatever is selected.
+    // Each language is listed in its own name, so players find theirs whatever is selected. The volume sliders step in
+    // AudioVolume.StepPercent; muting keeps their values.
     private Screen CreateSettingsScreen()
     {
         var languages = Translations.SupportedLanguages;
         var text = Locale.Text;
+        var volume = Settings.Volume;
+        var volumeSteps = VolumeSteps();
         return new(
             SettingsScreenId,
             text[TextKeys.SettingsTitle],
@@ -762,8 +799,38 @@ public sealed class GameShell
                     [text[TextKeys.UnitsMetric], text[TextKeys.UnitsImperial]],
                     selected: Array.IndexOf(UnitSystemChoices, Settings.UnitSystem),
                     onChanged: index => Settings.UnitSystem = UnitSystemChoices[index]),
+                new SliderItem(
+                    MasterVolumeItemId,
+                    text[TextKeys.MasterVolume],
+                    volumeSteps,
+                    selected: volume.Master / AudioVolume.StepPercent,
+                    onChanged: index => Settings.Volume = Settings.Volume with { Master = index * AudioVolume.StepPercent }),
+                new SliderItem(
+                    EffectsVolumeItemId,
+                    text[TextKeys.EffectsVolume],
+                    volumeSteps,
+                    selected: volume.Effects / AudioVolume.StepPercent,
+                    onChanged: index => Settings.Volume = Settings.Volume with { Effects = index * AudioVolume.StepPercent }),
+                new OptionGroupItem(
+                    SoundItemId,
+                    text[TextKeys.Sound],
+                    [text[TextKeys.On], text[TextKeys.Off]],
+                    selected: volume.Muted ? 1 : 0,
+                    onChanged: index => Settings.Volume = Settings.Volume with { Muted = index == 1 }),
                 new ButtonItem(BackItemId, text[TextKeys.Back], CloseSettings),
             ]);
+    }
+
+    // "0%" to "100%" (or "0 %" … in German), formatted for the current language.
+    private string[] VolumeSteps()
+    {
+        var steps = new string[(AudioVolume.MaxPercent / AudioVolume.StepPercent) + 1];
+        for (var i = 0; i < steps.Length; i++)
+        {
+            steps[i] = Locale.Text.Format(TextKeys.VolumeValue, ("percent", Locale.Numbers.Format(i * AudioVolume.StepPercent, 0)));
+        }
+
+        return steps;
     }
 
     // Undercarriage and tool choices come from the catalog; tools show their capacity in the chosen units.

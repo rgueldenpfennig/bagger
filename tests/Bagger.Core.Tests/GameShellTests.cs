@@ -574,7 +574,7 @@ public sealed class GameShellTests
         var settings = shell.Screens.Top!;
         Assert.AreEqual("Settings", settings.Title);
         Assert.AreEqual(GameShell.LanguageItemId, settings.FocusedItem?.Id);
-        CollectionAssert.AreEqual(new[] { "Language", "Units", "Back" }, Labels(settings));
+        CollectionAssert.AreEqual(new[] { "Language", "Units", "Master volume", "Effects", "Sound", "Back" }, Labels(settings));
         var language = (OptionGroupItem)settings.Items[0];
         var units = (OptionGroupItem)settings.Items[1];
         CollectionAssert.AreEqual(new[] { "English", "Deutsch" }, language.Options.ToArray());
@@ -628,7 +628,7 @@ public sealed class GameShellTests
         Assert.AreEqual("de", shell.Locale.Language);
         var settings = shell.Screens.Top!;
         Assert.AreEqual("Einstellungen", settings.Title);
-        CollectionAssert.AreEqual(new[] { "Sprache", "Einheiten", "Zurück" }, Labels(settings));
+        CollectionAssert.AreEqual(new[] { "Sprache", "Einheiten", "Gesamtlautstärke", "Effekte", "Ton", "Zurück" }, Labels(settings));
         CollectionAssert.AreEqual(new[] { "English", "Deutsch" }, ((OptionGroupItem)settings.Items[0]).Options.ToArray(), "Each language in its own name.");
         CollectionAssert.AreEqual(new[] { "Metrisch", "Imperial" }, ((OptionGroupItem)settings.Items[1]).Options.ToArray());
         Assert.AreEqual(GameShell.LanguageItemId, settings.FocusedItem?.Id, "The focus stays on the language.");

@@ -75,6 +75,24 @@ public static class TextKeys
     /// <summary>Name of <see cref="UnitSystem.Imperial"/>.</summary>
     public const string UnitsImperial = "settings.units.imperial";
 
+    /// <summary>Label of the master volume slider.</summary>
+    public const string MasterVolume = "settings.masterVolume";
+
+    /// <summary>Label of the effects volume slider.</summary>
+    public const string EffectsVolume = "settings.effectsVolume";
+
+    /// <summary>A volume step; placeholder <c>{percent}</c> (a whole number), e.g. "80%" or "80 %".</summary>
+    public const string VolumeValue = "settings.volumeValue";
+
+    /// <summary>Label of the sound on/off choice.</summary>
+    public const string Sound = "settings.sound";
+
+    /// <summary>Option that turns a setting on (sound on).</summary>
+    public const string On = "settings.on";
+
+    /// <summary>Option that turns a setting off (sound off).</summary>
+    public const string Off = "settings.off";
+
     /// <summary>Frame-rate readout; placeholder <c>{fps}</c>.</summary>
     public const string FrameRate = "debug.frameRate";
 
