@@ -18,8 +18,8 @@ public enum SideShading
 /// <summary>
 /// Builds vertex-colored <see cref="Mesh"/>es from primitives (the procedural low-poly look). Faces are
 /// flat-shaded (every face gets its own vertices, so normals are per face) unless a primitive asks for
-/// <see cref="SideShading.Smooth"/> side walls. All primitives are closed and wind counter-clockwise when
-/// seen from outside.
+/// <see cref="SideShading.Smooth"/> side walls. All primitives wind counter-clockwise when seen from outside
+/// and are closed, except a swept tube without caps.
 /// </summary>
 public sealed class MeshBuilder
 {

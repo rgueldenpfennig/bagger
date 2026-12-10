@@ -102,8 +102,9 @@ outside, and back faces are culled.
 ### MeshBuilder
 
 `MeshBuilder` builds the procedural low-poly look from primitives: `AddTriangle`, `AddQuad`,
-`AddPolygon` (a convex fan), `AddBox`, `AddWedge`, `AddCylinder` (axis along Y) and `AddPrism` (a
-convex counter-clockwise profile extruded along Z). Every primitive is closed and faces outward.
+`AddPolygon` (a convex fan), `AddBox`, `AddChamferedBox`, `AddWedge`, `AddCylinder` (axis along Y),
+`AddPrism` (a convex counter-clockwise profile extruded along Z) and `AddSweptTube`. Every primitive
+faces outward, and all except an uncapped swept tube are closed.
 
 - **Flat shading (default):** each face gets its own vertices and the face normal, giving crisp
   edges. Boxes and wedges are always flat. `AddCylinder` and `AddPrism` are flat unless they ask
@@ -113,6 +114,15 @@ convex counter-clockwise profile extruded along Z). Every primitive is closed an
   radial for a regular polygon. The fragment shader interpolates the normals across a face, so the
   surface reads as curved. End caps stay flat. The triangle count is the same as flat (4n − 4 for n
   segments), with fewer vertices (4n instead of 6n).
+- **Chamfered box (`AddChamferedBox`):** a box with all 12 edges beveled at 45°, so the edges catch
+  the sun: 6 faces, 12 bevel strips and 8 corner triangles, each flat-shaded with its own normal (96
+  vertices, 44 triangles). The chamfer must be less than half the smallest size.
+- **Swept tube (`AddSweptTube`):** a round tube of constant radius along a piecewise-linear path
+  (hydraulic hoses). Each straight piece is an exact cylinder, and the pieces meet in mitered joints.
+  The cross-section is carried from piece to piece by parallel transport (the smallest rotation
+  between the two directions), so the tube neither twists on straight runs nor flips at an inflection.
+  The side wall is smooth, with one shared ring of vertices per path point. The ends are open unless
+  `capped` is set, because hose ends sit inside fittings.
 
 ### What the scene is made of
 

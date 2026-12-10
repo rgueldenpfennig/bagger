@@ -60,7 +60,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          mapping) + TouchView/TouchJson (what touch.js draws). IInputBindings (the active device's bindings as players see them;
                          KeyboardBindings + KeyLabels, GamepadBindings + GamepadLabels)
   Graphics/              (overview in Graphics/README.md) IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh
-                         (flat or smooth side walls), Camera, GlProjection, SceneLighting (sun + hemispheric ambient),
+                         (flat or smooth side walls, chamfered boxes, swept tubes), Camera, GlProjection,
+                         SceneLighting (sun + hemispheric ambient),
                          ShadowSettings + ShadowProjection + ShadowPass (sun shadow map fitted around the excavator),
                          InstanceBatch (per-frame draw list), MeshRegistry, RenderStats, Viewport (window size,
                          devicePixelRatio, touch screen) + PixelRatio (the cap at 2)
