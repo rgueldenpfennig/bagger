@@ -13,7 +13,7 @@ It is a developer tool: it is not part of the game build, the release or the web
 2. Pick a sound and move its sliders. Releasing a slider plays the sound. **Play** (or the keys `1`–`9`)
    plays it again. The waveform preview and the length update as you go.
 3. When it sounds right, copy the C# from the bottom of the page. Each line replaces the property of the same
-   name in the file named in the comment above it (e.g. `Tick` in `src/Bagger.Core/Audio/MenuSounds.cs`).
+   name in the file named in the comment above it (e.g. `Click` in `src/Bagger.Core/Audio/MenuSounds.cs`).
 4. Hear it in the game: `dotnet run --project src/Bagger.Web`, then <http://localhost:5080>.
 5. Update the same values in `tools/sound-lab/sounds.js`, so the lab starts from what the game plays now
    (a browser test fails until they match, see below), and commit.
