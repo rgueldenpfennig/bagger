@@ -15,8 +15,9 @@ An arcade 3D excavator simulation for the browser, written in C# and compiled to
 > ground speed and camera view, and a key table in the lower right corner lists all controls of the
 > active input device (`H` shows or hides it). The excavator can be driven and operated on 64 m × 64 m
 > of soil, and it tilts with the ground under its tracks or wheels (see Controls below). It digs:
-> curling the bucket into the soil fills it, a bucket tilted past horizontal dumps its soil as a pile,
-> and pit walls and piles slump to about 35°. Keyboard, gamepad and touch screen work side by side;
+> pulling or curling the bucket through the soil with its opening leading fills it, the soil stops a
+> bucket pushed in back-first, too slowly or full, a bucket tilted past horizontal above the ground
+> dumps its soil as a pile, and pit walls and piles slump to about 35°. Keyboard, gamepad and touch screen work side by side;
 > the gamepad and the on-screen touch joysticks use the two-joystick layout of real excavators.
 > Phones and tablets are played in landscape.
 > Gameplay is defined and delivered issue by issue.
