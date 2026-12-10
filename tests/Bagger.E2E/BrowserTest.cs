@@ -26,6 +26,12 @@ public abstract class BrowserTest
     /// <summary>Whether new pages emulate a touch screen (needed for <c>TapAsync</c>).</summary>
     protected virtual bool HasTouch => false;
 
+    /// <summary>Whether new pages emulate a mobile browser (meta viewport, touch as the primary pointer).</summary>
+    protected virtual bool IsMobile => false;
+
+    /// <summary>The emulated <c>devicePixelRatio</c>; null for the browser's default.</summary>
+    protected virtual float? DeviceScaleFactor => null;
+
     /// <summary>Browser locale (<c>navigator.languages</c>) for new pages; picks the default language and units.</summary>
     protected virtual string Locale => "en-US";
 
@@ -38,6 +44,8 @@ public abstract class BrowserTest
             ViewportSize = Viewport,
             Locale = Locale,
             HasTouch = HasTouch,
+            IsMobile = IsMobile,
+            DeviceScaleFactor = DeviceScaleFactor,
         });
         Page = await _context.NewPageAsync();
         Page.Console += (_, message) =>
@@ -199,14 +207,18 @@ public sealed record EngineState(
     bool IsCutting,
     string ActiveInputDevice,
     bool GamepadConnected,
-    string GamepadStyle)
+    string GamepadStyle,
+    bool TouchControlsVisible,
+    string TouchMode,
+    double PixelRatio)
 {
     public override string ToString() =>
         $"tick={Tick} frame={Frame} size={Width}x{Height} keys=[{string.Join(',', HeldKeys)}] drawCalls={DrawCalls} triangles={Triangles} " +
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
         $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} level={Level} soil={SoilVolume} toolFill={ToolFill} toolCapacity={ToolCapacity} cutting={IsCutting} chunksRebuilt={ChunksRebuiltLastFrame} " +
         $"audio={Audio.State}/{Audio.OneShotsPlayed}/{Audio.OutputLevel:0.####} volume={Audio.MasterVolume}/{Audio.EffectsVolume}/{(Audio.Muted ? "muted" : "on")}/{Audio.MasterGain:0.####} " +
-        $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}] keyHelp={KeyHelpVisible} device={ActiveInputDevice} gamepad={GamepadConnected}/{GamepadStyle}";
+        $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}] keyHelp={KeyHelpVisible} device={ActiveInputDevice} gamepad={GamepadConnected}/{GamepadStyle} " +
+        $"touch={TouchControlsVisible}/{TouchMode} pixelRatio={PixelRatio}";
 }
 
 /// <summary>Mirror of Bagger.Core.Diagnostics.ExcavatorSnapshot.</summary>
