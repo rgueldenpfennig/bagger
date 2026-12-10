@@ -66,6 +66,12 @@ internal sealed class ShadowReference
     /// <summary>Untouched flat soil in full shadow (ambient light only), as RGBA bytes.</summary>
     public int[] ShadowedGrass => Bytes(SoilColors.Grass * Lighting.Shade(Vector3.UnitY, lit: 0));
 
+    /// <summary>
+    /// A flat face of <paramref name="color"/> with world normal <paramref name="normal"/>, in the sun or in the shadow,
+    /// as RGBA bytes (<see cref="SceneLighting.Shade(Vector3, float)"/>).
+    /// </summary>
+    public int[] Shaded(Vector3 color, Vector3 normal, bool lit) => Bytes(color * Lighting.Shade(normal, lit ? 1 : 0));
+
     /// <summary>Rebuilds the excavator and camera of <paramref name="state"/>.</summary>
     public static ShadowReference From(EngineState state) => new(state);
 
