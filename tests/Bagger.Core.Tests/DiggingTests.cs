@@ -186,16 +186,16 @@ public sealed class DiggingTests
         return excavator;
     }
 
-    // The approach of a realistic dig: the stick out, the bucket opened a little, the boom lowered until the teeth touch.
-    internal static void Approach(GameScene scene)
+    // The approach of a realistic dig (the E2E DiggingTests use the same keys): the stick out, the boom lowered until
+    // the bucket touches the soil; its opening faces the machine.
+    private static void Approach(GameScene scene)
     {
         Until(scene, StickOut, () => scene.Excavator.Joints.Stick > -1.3f);
-        Until(scene, Dump, () => scene.Excavator.Joints.Tool > -1.0f);
         Until(scene, Lower, () => scene.Excavator.ToolDepth > 0);
     }
 
-    // A realistic dig into the flat soil of `scene`: the approach, then the stick pulls the open bucket in through the
-    // soil, its opening leading, until it is full. `tick` runs after every step.
+    // A realistic dig into the flat soil of `scene`: the approach, then the stick pulls the bucket in through the soil,
+    // its opening leading, until it is full. `tick` runs after every step.
     private static void Fill(GameScene scene, Action? tick = null)
     {
         Approach(scene);
