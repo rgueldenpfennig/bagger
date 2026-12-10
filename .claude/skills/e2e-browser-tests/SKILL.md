@@ -88,9 +88,8 @@ Rules:
 - Tests run in parallel (method level); never share mutable state between tests. A test that depends
   on frame timing (e.g. the output level) gets `[DoNotParallelize]`, so it runs alone after the rest.
 - CI renders WebGL in software, and with 8 workers a page can drop to about 1 frame/s. To check that
-  something does *not* happen, wait for only a few frames (2–3) with a longer timeout, plus some elapsed
-  time if browser events matter (`KeyboardFocus_IsNotPulledBackByARestingMouse`), not for 10 frames within
-  the default 10 s. To try a test at that speed, wrap `requestAnimationFrame` in an init script
+  something does *not* happen, wait for only a few frames (2–3), plus some elapsed time if browser events
+  matter (`KeyboardFocus_IsNotPulledBackByARestingMouse`), not for 10 frames within the default 10 s. To try a test at that speed, wrap `requestAnimationFrame` in an init script
   (`cb => setTimeout(() => raf(cb), 1000)`), and remove it again.
 - Keep each test focused on one user-visible behavior; logic details belong in unit tests.
 
