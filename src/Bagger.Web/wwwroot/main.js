@@ -1,5 +1,5 @@
 // Boots the .NET WebAssembly runtime and wires the browser (WebGL canvas, UI overlay, HUD, audio, keyboard,
-// gamepad, focus, animation frames) to the C# game shell. Keep this file thin: game logic belongs in C# (Bagger.Core).
+// gamepad, touch, viewport, focus, animation frames) to the C# game shell. Keep this file thin: game logic belongs in C# (Bagger.Core).
 import { dotnet } from './_framework/dotnet.js';
 import * as webgl from './webgl.js';
 import * as ui from './ui.js';
@@ -7,6 +7,7 @@ import * as hud from './hud.js';
 import * as storage from './storage.js';
 import * as audio from './audio.js';
 import * as gamepad from './gamepad.js';
+import * as touch from './touch.js';
 
 // All player-facing text comes translated from C#; only "Loading…" in index.html is shown before .NET runs.
 const canvas = document.getElementById('game-canvas');
@@ -21,6 +22,7 @@ hud.attach({
   hud: document.getElementById('hud'),
   help: document.getElementById('help-panel'),
 });
+touch.attach({ layer: document.getElementById('touch-controls'), canvas });
 const webGl2Supported = webgl.attach(canvas);
 // Audio starts with the first user gesture (click, tap or key press); without Web Audio the game is silent.
 audio.attach();
@@ -35,6 +37,7 @@ setModuleImports('bagger/ui', ui);
 setModuleImports('bagger/hud', hud);
 setModuleImports('bagger/storage', storage);
 setModuleImports('bagger/audio', audio);
+setModuleImports('bagger/touch', touch);
 
 const exports = await getAssemblyExports(getConfig().mainAssemblyName);
 const host = exports.Bagger.Web.GameHost;
@@ -80,10 +83,28 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// Animation frames → C#, each with the gamepad's reading (polled here, not in a timer). The C# loop converts
-// timestamps into fixed simulation steps.
+// The window's size, pixel ratio and primary pointer → C#: at start, on resize and rotation, and when the pixel ratio
+// changes (browser zoom, another monitor). C# lays out the touch controls, caps the pixel ratio and asks to turn a
+// phone held upright.
+const coarsePointer = matchMedia('(pointer: coarse)');
+const reportViewport = () =>
+  host.OnViewport(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, coarsePointer.matches);
+const watchPixelRatio = () => {
+  matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`).addEventListener('change', () => {
+    reportViewport();
+    watchPixelRatio();
+  }, { once: true });
+};
+window.addEventListener('resize', reportViewport);
+coarsePointer.addEventListener('change', reportViewport);
+watchPixelRatio();
+reportViewport();
+
+// Animation frames → C#, each with the gamepad's reading (polled here, not in a timer) and the pointer events since
+// the last frame. The C# loop converts timestamps into fixed simulation steps.
 const frame = (timestamp) => {
-  host.OnFrame(timestamp, gamepad.poll(), gamepad.takeIdChange());
+  host.OnFrame(timestamp, gamepad.poll(), gamepad.takeIdChange(), touch.pointerEvents());
+  touch.clearPointerEvents();
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);

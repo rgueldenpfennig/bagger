@@ -52,6 +52,7 @@ let gl = null;
 let program = null;
 let uniforms = null;
 let contextRestoredHandler = null;
+let pixelRatio = 1; // drawing-buffer pixels per CSS pixel; C# caps the device's ratio (Bagger.Core.Graphics.PixelRatio)
 
 /** id (assigned by C#) → { vao, vertexBuffer, vertexBytes, indexBuffer, indexCount } */
 const meshes = new Map();
@@ -143,12 +144,17 @@ export function createProgram(vertexSource, fragmentSource) {
   return result;
 }
 
-/** Matches the drawing buffer to the canvas' displayed size (in device pixels). */
+/** Sets the drawing-buffer pixels per CSS pixel (decided by C#) and resizes the buffer at once. */
+export function setPixelRatio(ratio) {
+  pixelRatio = ratio;
+  resize();
+}
+
+/** Matches the drawing buffer to the canvas' displayed size times the pixel ratio. */
 function resize() {
   const canvas = gl.canvas;
-  const dpr = window.devicePixelRatio || 1;
-  const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
-  const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+  const width = Math.max(1, Math.round(canvas.clientWidth * pixelRatio));
+  const height = Math.max(1, Math.round(canvas.clientHeight * pixelRatio));
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;

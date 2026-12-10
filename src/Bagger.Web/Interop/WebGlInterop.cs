@@ -20,6 +20,10 @@ internal static partial class WebGlInterop
     [JSImport("height", Module)]
     internal static partial int Height();
 
+    /// <param name="ratio">Drawing-buffer pixels per CSS pixel; webgl.js resizes the buffer at once.</param>
+    [JSImport("setPixelRatio", Module)]
+    internal static partial void SetPixelRatio(double ratio);
+
     [JSImport("clear", Module)]
     internal static partial void Clear(double r, double g, double b, double a);
 

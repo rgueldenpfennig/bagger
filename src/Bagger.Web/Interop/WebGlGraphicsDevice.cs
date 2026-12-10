@@ -14,10 +14,24 @@ internal sealed class WebGlGraphicsDevice : IGraphicsDevice
 
     private readonly MeshRegistry _meshes = new();
     private readonly float[] _frame = new float[FrameFloats];
+    private double _pixelRatio = 1;
 
     public int Width => WebGlInterop.Width();
 
     public int Height => WebGlInterop.Height();
+
+    public double PixelRatio
+    {
+        get => _pixelRatio;
+        set
+        {
+            if (value != _pixelRatio)
+            {
+                _pixelRatio = value;
+                WebGlInterop.SetPixelRatio(value);
+            }
+        }
+    }
 
     public RenderStats LastFrameStats { get; private set; }
 
