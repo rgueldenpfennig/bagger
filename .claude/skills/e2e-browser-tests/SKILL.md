@@ -77,6 +77,11 @@ Rules:
   `data-testid="touch-<id>"` (`left-stick`, `right-stick`, `mode`, `change-tool`, `camera`, `garage`,
   `pause`). `Page.SetViewportSizeAsync` rotates the phone. `HasTouch` alone makes `(pointer: coarse)`
   match, so a portrait viewport with touch shows the rotate hint.
+- Full screen (`FullscreenTests.cs`): headless Chromium enters and leaves it for real, and every
+  Playwright call (`EvaluateAsync` included) counts as a user gesture, so it grants every request.
+  Simulate a refusal or a browser without support with an init script (`requestFullscreen` returning
+  a rejected promise, `fullscreenEnabled` false); `document.exitFullscreen()` from the page stands in
+  for the browser's own exit gesture.
 - The browser locale defaults to `en-US` (English, imperial). Override `Locale` (e.g. `"de-DE"`) or
   `Viewport` in a test class to test other languages or screen sizes. Assert visible texts in the
   language the test sets; each context starts with empty `localStorage`, so saved settings never leak

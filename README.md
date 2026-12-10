@@ -60,6 +60,9 @@ the gamepad hides them again):
 
 Both joysticks and a button work at the same time; a finger stays on the control it started on until it
 lets go. Menus work by tapping. Held upright, the game pauses and asks to turn the device sideways.
+Held sideways, the main menu and the pause screen offer *Full screen*, which hides the browser's address
+bar and system bars (*Exit full screen* or the browser's own back gesture leaves it). iPhone Safari allows
+full screen only for videos, so the button is not shown there.
 
 In menus, the D-pad or the left stick moves the focus (held, it repeats), `A` confirms and `B` goes
 back. The table uses Xbox names; the buttons sit in the same places on every pad. On a PlayStation
