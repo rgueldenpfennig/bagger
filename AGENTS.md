@@ -49,7 +49,7 @@ Planning metadata on GitHub:
 ```
 src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or Web APIs.
   Timing/                FixedTimestep, GameTime
-  Input/                 Device-neutral action layer: ActionFrame (per-step analog axes in [−1, 1] plus held/pressed
+  Input/                 (overview in Input/README.md) Device-neutral action layer: ActionFrame (per-step analog axes in [−1, 1] plus held/pressed
                          actions; sources merged, the larger absolute value wins) and ControlInput (the machine's axes);
                          game code reads actions only. Keyboard: InputBuffer, InputState (keys = KeyboardEvent.code
                          strings), KeyMap (actions → keys, plain data). Gamepad (standard mapping): GamepadState,
