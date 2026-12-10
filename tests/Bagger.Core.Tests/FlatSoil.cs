@@ -21,6 +21,8 @@ internal sealed class FlatSoil : ISoilVolume
 
     public bool Raycast(SoilRay ray, float maxDistance, out SoilHit hit) => _inner.Raycast(ray, maxDistance, out hit);
 
+    public double VolumeInside(IToolShape shape) => _inner.VolumeInside(shape);
+
     public double Remove(IToolShape shape, double maxVolume) => _inner.Remove(shape, maxVolume);
 
     public double Deposit(Vector3 position, double volume) => _inner.Deposit(position, volume);

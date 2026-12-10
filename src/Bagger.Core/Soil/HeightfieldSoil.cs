@@ -241,6 +241,18 @@ public sealed class HeightfieldSoil : ISoilVolume
 
     /// <inheritdoc />
     /// <remarks>
+    /// Sums, over every sample column whose vertical line passes through <paramref name="shape"/>, the part of the span
+    /// that lies in soil above the floor, times the area the sample stands for: the same overlap <see cref="Remove"/>
+    /// takes.
+    /// </remarks>
+    public double VolumeInside(IToolShape shape)
+    {
+        ArgumentNullException.ThrowIfNull(shape);
+        return TryGetSampleRange(shape.Bounds, out var i0, out var i1, out var j0, out var j1) ? Overlap(shape, i0, i1, j0, j1) : 0;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
     /// Every sample column whose vertical line passes through <paramref name="shape"/> loses the part of the span that
     /// lies in soil above the floor. A shape below the surface lowers the column by that amount too: the heightfield
     /// cannot keep the soil above it hanging. When more than <paramref name="maxVolume"/> could be removed, every
@@ -254,15 +266,7 @@ public sealed class HeightfieldSoil : ISoilVolume
             return 0;
         }
 
-        var possible = 0.0;
-        for (var j = j0; j <= j1; j++)
-        {
-            for (var i = i0; i <= i1; i++)
-            {
-                possible += Overlap(shape, i, j) * SampleArea(i, j);
-            }
-        }
-
+        var possible = Overlap(shape, i0, i1, j0, j1);
         if (possible <= 0)
         {
             return 0;
@@ -491,6 +495,21 @@ public sealed class HeightfieldSoil : ISoilVolume
 
         normal = Vector3.Normalize(new Vector3(-slopeX / spacing, 1, -slopeZ / spacing));
         return height;
+    }
+
+    // The soil volume inside the shape over the sample range i0…i1, j0…j1.
+    private double Overlap(IToolShape shape, int i0, int i1, int j0, int j1)
+    {
+        var volume = 0.0;
+        for (var j = j0; j <= j1; j++)
+        {
+            for (var i = i0; i <= i1; i++)
+            {
+                volume += Overlap(shape, i, j) * SampleArea(i, j);
+            }
+        }
+
+        return volume;
     }
 
     // How much of column (i, j) lies inside the shape: soil between the floor and the surface.
