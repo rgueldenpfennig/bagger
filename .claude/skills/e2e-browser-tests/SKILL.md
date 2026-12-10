@@ -70,6 +70,13 @@ Rules:
 - Playwright cannot attach gamepads. `GamepadTests` adds an init script that replaces
   `navigator.getGamepads` with a scripted standard pad (`window.__testPad.connect()`, `setAxes`,
   `setButton`, `disconnect()`); hold a button until the state shows its effect, then release it.
+- Touch: derive from `TouchTestBase` (`TouchTests.cs`), an emulated phone (`HasTouch`, `IsMobile`,
+  844 × 390, `DeviceScaleFactor` 3). Taps go through `Page.Touchscreen.TapAsync` (or `TapAsync` on a
+  locator); drags dispatch `PointerEvent`s with `pointerType: 'touch'` and distinct `pointerId`s on the
+  canvas (`DragStickAsync`, `PointerAsync`), which is where the game listens. Find controls by
+  `data-testid="touch-<id>"` (`left-stick`, `right-stick`, `mode`, `change-tool`, `camera`, `garage`,
+  `pause`). `Page.SetViewportSizeAsync` rotates the phone. `HasTouch` alone makes `(pointer: coarse)`
+  match, so a portrait viewport with touch shows the rotate hint.
 - The browser locale defaults to `en-US` (English, imperial). Override `Locale` (e.g. `"de-DE"`) or
   `Viewport` in a test class to test other languages or screen sizes. Assert visible texts in the
   language the test sets; each context starts with empty `localStorage`, so saved settings never leak

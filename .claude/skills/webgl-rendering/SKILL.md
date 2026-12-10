@@ -64,8 +64,10 @@ To add a capability: extend `IGraphicsDevice` → implement it in `WebGlGraphics
 - **8-bit pixel checks have limits:** near a Lambert maximum, or on near-black materials (tires are
   0.05), neighboring pixels round to the same value whether the surface is smooth or faceted. Pin
   normals and lighting math in unit tests; in E2E tests probe flat faces of known orientation.
-- **Resizing/DPI:** `webgl.js` keeps the drawing buffer at CSS size × `devicePixelRatio` and updates
-  the viewport. Read `IGraphicsDevice.Width/Height` each frame for the aspect ratio.
+- **Resizing/DPI:** `webgl.js` keeps the drawing buffer at CSS size × `IGraphicsDevice.PixelRatio` and
+  updates the viewport. `GameShell.OnViewportChanged` sets that ratio to the device's
+  `devicePixelRatio` capped at 2 (`PixelRatio.Effective`, snapshot field `pixelRatio`), so phones do not
+  render 9× the CSS pixels. Read `IGraphicsDevice.Width/Height` each frame for the aspect ratio.
 - **Context loss:** `webgl.js` calls `preventDefault()` on `webglcontextlost`, rebuilds its state
   (program, GL flags) on `webglcontextrestored`, then calls `GameHost.OnContextRestored`, which
   re-uploads every mesh from `MeshRegistry` under the same handles. Game code notices nothing.

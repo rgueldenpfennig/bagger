@@ -24,7 +24,7 @@ flowchart TD
 | Layer | Where | Responsibility |
 |---|---|---|
 | Scene | `GameScene`, `SoilRenderer`, `ExcavatorRenderer` (Bagger.Core) | Decides *what* to draw: camera, lighting, which meshes and where. |
-| Abstraction | `IGraphicsDevice` (Bagger.Core) | Backend-neutral API: `Clear`, `CreateMesh`, `UpdateMesh`, `DeleteMesh`, `BeginFrame`, `DrawInstances`. |
+| Abstraction | `IGraphicsDevice` (Bagger.Core) | Backend-neutral API: `Clear`, `CreateMesh`, `UpdateMesh`, `DeleteMesh`, `BeginFrame`, `DrawInstances`, `PixelRatio`. |
 | Geometry | `MeshBuilder`, `Mesh`, `ExcavatorMeshes`, `HeightfieldMesher` (Bagger.Core) | Builds vertex data in C#. No model files and no textures. |
 | Backend | `WebGlGraphicsDevice`, `WebGlInterop` (Bagger.Web) | Translates device calls into a few interop calls per frame. |
 | GPU | `wwwroot/webgl.js` | Shaders, GL state, buffers and VAOs. It makes no rendering decisions. |
@@ -190,8 +190,10 @@ pixel colors in tests.
   `Float32Array`s, so nothing is converted or allocated per frame.
 - **Per instance:** one `uniformMatrix4fv` and one `drawElements` call. The VAO is bound only when the
   mesh changes, which is why the batch is sorted by mesh.
-- **Resizing:** a `ResizeObserver` keeps the drawing buffer at CSS size × `devicePixelRatio` and
-  updates the viewport. The scene reads `IGraphicsDevice.Width/Height` every frame for the aspect
+- **Resizing:** a `ResizeObserver` keeps the drawing buffer at CSS size × `IGraphicsDevice.PixelRatio`
+  and updates the viewport. `GameShell.OnViewportChanged` sets that ratio to the device's
+  `devicePixelRatio` capped at 2 (`PixelRatio.Effective`, snapshot field `pixelRatio`), so phones do not
+  render 9× the CSS pixels. The scene reads `IGraphicsDevice.Width/Height` every frame for the aspect
   ratio.
 
 ## Frame budget

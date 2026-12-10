@@ -1,6 +1,6 @@
 # Input
 
-How player input reaches the game. Keyboard and gamepad (and later touch, #16) all feed one
+How player input reaches the game. Keyboard, gamepad and touch screen all feed one
 **device-neutral action layer**: game code and screens never see a key code or a gamepad button, only
 **actions** (`ControlAction`) with analog values.
 
@@ -15,10 +15,12 @@ How player input reaches the game. Keyboard and gamepad (and later touch, #16) a
                                                           ├─ shell action? pause, garage, key help
                                                           └─ else          GameLoop.OnKey → InputBuffer
  requestAnimationFrame
-   gamepad.js poll() ───────►  GameHost.OnFrame ──────►  GameShell.OnFrame(timestamp, GamepadState)
-   (one call per frame)                                   ├─ open screen?  GamepadNavigation → NavigationCommand
-                                                          ├─ shell action? GamepadMap: Pause, Garage, KeyHelp
-                                                          └─ else          GameLoop.SetActions(GamepadMap.Read(…))
+   gamepad.js poll() ───────►  GameHost.OnFrame ──────►  GameShell.OnFrame(timestamp, GamepadState, pointers)
+   touch.js pointerEvents()                               ├─ open screen?  GamepadNavigation → NavigationCommand
+   (one call per frame)                                   ├─ shell action? GamepadMap / touch buttons: Pause, Garage, KeyHelp
+                                                          └─ else          GameLoop.SetActions(Merge(GamepadMap.Read(…), TouchControls.Read()))
+ resize, rotation ─────────►  GameHost.OnViewport ────►  GameShell.OnViewportChanged(Viewport)
+                                                            touch layout, pixel-ratio cap, rotate hint
 
  per simulation tick (60 Hz), in GameLoop:
    ActionFrame.Merge( KeyMap.Read(keyboard), gamepad frame )  ──►  IGame.Update(time, actions)
@@ -28,7 +30,8 @@ How player input reaches the game. Keyboard and gamepad (and later touch, #16) a
 - **Keys** arrive as browser events, at any time. `InputBuffer` collects them between ticks.
 - **The gamepad** has no events, so `gamepad.js` reads it once per animation frame. The reading travels with the
   frame call, so the pad adds no extra JS↔.NET call.
-- **Each tick** the loop turns both sources into `ActionFrame`s and merges them; the game reads only that.
+- **Touches** arrive as pointer events on the canvas. `touch.js` collects them and sends them with the frame call too.
+- **Each tick** the loop turns the sources into `ActionFrame`s and merges them; the game reads only that.
 
 ## Actions
 
@@ -121,6 +124,36 @@ The key help has no gamepad input by default, but the map can bind one (any `Con
 `GamepadState.FromValues`. Connecting and disconnecting are picked up by polling: an empty reading is
 `GamepadState.Disconnected`. Chromium only shows a pad to the page after one of its buttons was pressed.
 
+## Touch
+
+On phones and tablets the game shows on-screen controls with the gamepad's layout. Everything but drawing and
+collecting pointer events is in Core:
+
+| Type | Role |
+|---|---|
+| `PointerInput` | One pointer event: `pointerId`, `PointerPhase` (down, move, up, cancel), position in CSS pixels, `PointerKind` (mouse, pen, touch). `Decode` reads the host's flat encoding (5 numbers per event) |
+| `TouchLayout` | Where each `TouchControlId` sits for a viewport size, in CSS pixels: the left joystick in the lower left corner with the ⇄ mode button next to it, the right joystick in the lower right corner with the tool and camera buttons, garage and pause in the upper right corner. Joystick radius 20 % of the shorter side (48 to 88 px), buttons 80 × 48 px; nothing is smaller than 44 px, nothing overlaps, and the top left stays free for the HUD. `HitTest` finds the control under a touch (joysticks are round) |
+| `TouchJoystick` | Pure joystick math: `Offset` (finger to center in radii, clamped to the radius) and `Deflection` (the gamepad's radial dead zone, 0.15, with y turned up) |
+| `TouchControls` | Pointer capture and the action mapping. A touch going down on a free control is bound to it until it is released: it moves a joystick, presses a button once, or switches the `TouchMode`. A touch that starts on nothing, or on a control another touch holds, controls nothing, even when it slides onto a control. `Read()` gives the `ActionFrame` |
+| `TouchMode` | `Work`: the left joystick swings (← →) and moves the stick (↑ out, ↓ in), as on the gamepad. `Drive`: it drives (↑ forward, ↓ backward) and steers (← →). The right joystick always moves boom (↑ lower, ↓ raise) and tool (← curl, → dump) |
+| `TouchView`, `TouchLayoutView`, `TouchJson` | What `touch.js` draws: knobs and held controls as plain numbers (only when changed), layout and translated labels as JSON (only when the viewport, the mode or the language changed) |
+
+`wwwroot/touch.js` is a raw primitive: it records `pointerdown`/`move`/`up`/`cancel` on the canvas as
+`[pointerId, phase, x, y, kind]` and draws the controls where Core puts them. The drawn controls have
+`pointer-events: none`, so every touch lands on the canvas, and canvas and controls use `touch-action: none`, so the
+browser does not scroll or zoom.
+
+**Visibility:** the controls are shown while the touch screen is the active device, the game is playing and no modal
+screen is open. While they are shown, the key help is hidden (it would cover the right joystick; the controls are
+labeled) and so is the corner garage button (they have their own). Hidden controls hold no touch.
+
+**Viewport:** `main.js` reports the window's size, `devicePixelRatio` and whether the primary pointer is coarse
+(`Viewport`) at start, on resize and rotation and when the pixel ratio changes. `GameShell.OnViewportChanged` lays the
+controls out again, renders at the device's ratio capped at 2 (`PixelRatio.Effective`, through
+`IGraphicsDevice.PixelRatio`), and on a touch screen held upright (`Viewport.NeedsRotation`) pauses a running game and
+shows the `rotate` screen until the device is turned sideways. The pause screen stays, so play resumes when the player
+taps Resume.
+
 ## The shell: screens, shell actions and the game
 
 `GameShell` decides where input goes. It is the only place that knows both devices.
@@ -150,15 +183,17 @@ The key help has no gamepad input by default, but the map can bind one (any `Con
 - a key going down makes it `Keyboard`;
 - a gamepad button going down, or a stick or trigger **leaving** its dead zone, makes it `Gamepad`
   (`GamepadMap.HasActivity`). A pad that is connected but untouched, or a stick held still, never takes over;
+- a finger touching the canvas makes it `Touch` (mouse and pen do not). In play, that touch only reveals the controls;
 - disconnecting the active pad makes it `Keyboard`.
 
 `ActiveBindings` is the active device's `IInputBindings`: `KeyboardBindings` (keys through `KeyLabels`) or
-`GamepadBindings` (inputs through `GamepadLabels`, in the pad's `GamepadStyle`). The key help panel
+`GamepadBindings` (inputs through `GamepadLabels`, in the pad's `GamepadStyle`). The touch screen has no key help, so
+it keeps the keyboard's. The key help panel
 (`Hud/KeyHelp`) is generated from it, so it always shows what the active device really does. `GameShell` sends
 new texts to the page whenever the language, the active device or the pad's style changes.
 
 `EngineSnapshot` reports `activeInputDevice`, `gamepadConnected` and `gamepadStyle` (and `heldKeys` for the
-keyboard) for browser tests.
+keyboard), `touchControlsVisible`, `touchMode` (`work` or `drive`) and `pixelRatio` for browser tests.
 
 ## Extending
 
@@ -167,9 +202,13 @@ keyboard) for browser tests.
   every action once). If it is an axis, add the axis to `ActionFrame` and `ControlInput`.
 - **Rebinding:** pass another `KeyMap` or `GamepadMap` to `GameShell` (and `GameScene`). Both are plain data; a
   remapping screen would only build new maps.
-- **A new device (touch, #16):** produce an `ActionFrame` per frame (analog values in [0, 1] per action through
-  `ActionFrame.FromValues`), merge it with the gamepad's before `GameLoop.SetActions`, add an `InputDevice` value
-  and an `IInputBindings` for its key help, and map its menu input to `NavigationCommand`s.
+- **A new device:** produce an `ActionFrame` per frame (analog values in [0, 1] per action through
+  `ActionFrame.FromValues`), merge it with the others before `GameLoop.SetActions`, add an `InputDevice` value
+  and an `IInputBindings` for its key help, and map its menu input to `NavigationCommand`s (touch needs none: menus
+  are tapped).
+- **A new touch control:** add a `TouchControlId`, place it in `TouchLayout.Create` (the layout tests check size,
+  overlap and the HUD area for several viewports), give it an action in `TouchControls.ActionFor` and a label in
+  `TouchLayoutView`.
 - **Another button style:** add a `GamepadStyle`, recognize it in `GamepadStyles.FromId` and name the differing
   buttons in `GamepadLabels`.
 
@@ -179,8 +218,13 @@ keyboard) for browser tests.
   `GamepadResponseTests` (dead zone and trigger curves), `GamepadStateTests`, `GamepadMapTests` (every row of
   the default layout, styles, labels), `GamepadNavigationTests` (repeat delay, A/B, input held while a screen
   opens) and `GamepadShellTests` (driving, half deflection gives about half the speed, menus, active device,
-  connect and disconnect).
+  connect and disconnect). Touch: `TouchControlsTests` (joystick math, pointer capture, multi-touch, Drive/Work,
+  layout for several viewports, `PointerInput.Decode`), `TouchShellTests` (visibility, buttons, rotate hint, pixel
+  ratio, layout updates) and `ViewportTests` (the pixel-ratio cap).
 - **Browser tests** (`tests/Bagger.E2E/GamepadTests.cs`): Playwright cannot attach real gamepads, so an init
   script replaces `navigator.getGamepads` with a scripted standard pad. The tests control it through
   `window.__testPad` (`connect()`, `disconnect()`, `setAxes([lx, ly, rx, ry])`, `setButton(index, value)`,
   `setId(id)`). Hold a button until the state shows its effect, then release it.
+- **Browser tests** (`tests/Bagger.E2E/TouchTests.cs`): an emulated phone (844 × 390, touch, mobile, pixel ratio 3).
+  Taps use Playwright's touchscreen; drags dispatch touch `PointerEvent`s on the canvas, two at once with different
+  `pointerId`s; `SetViewportSizeAsync(390, 844)` turns the phone upright.
