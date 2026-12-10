@@ -23,6 +23,24 @@ public sealed class InstanceBatchTests
     }
 
     [TestMethod]
+    public void AddRange_AppendsTheOtherBatchInOrderAndGrows()
+    {
+        var batch = new InstanceBatch(1);
+        batch.Add(3, Matrix4x4.Identity);
+        var other = new InstanceBatch();
+        other.Add(9, Matrix4x4.CreateTranslation(1, 2, 3));
+        other.Add(2, Matrix4x4.CreateScale(2));
+
+        batch.AddRange(other);
+
+        CollectionAssert.AreEqual(new[] { 3, 9, 2 }, batch.MeshHandles.ToArray());
+        Assert.AreEqual(Matrix4x4.CreateTranslation(1, 2, 3), batch.GetModelMatrix(1));
+        Assert.AreEqual(Matrix4x4.CreateScale(2), batch.GetModelMatrix(2));
+        Assert.AreEqual(2, other.Count, "The other batch is unchanged.");
+        Assert.ThrowsExactly<ArgumentNullException>(() => batch.AddRange(null!));
+    }
+
+    [TestMethod]
     public void Add_PutsTranslationAtFloats12To14()
     {
         var batch = new InstanceBatch();

@@ -12,9 +12,13 @@ internal sealed class WebGlGraphicsDevice : IGraphicsDevice
     // View-projection (16) + light direction (3) + light color (3) + sky (3) + ground (3).
     private const int FrameFloats = 28;
 
+    // Light view-projection (16) + resolution + depth bias + normal offset.
+    private const int ShadowFloats = 19;
+
     private readonly MeshRegistry _meshes = new();
     private readonly float[] _frame = new float[FrameFloats];
     private double _pixelRatio = 1;
+    private readonly float[] _shadow = new float[ShadowFloats];
 
     public int Width => WebGlInterop.Width();
 
@@ -75,6 +79,21 @@ internal sealed class WebGlGraphicsDevice : IGraphicsDevice
         lighting.SkyColor.CopyTo(frame[22..]);
         lighting.GroundColor.CopyTo(frame[25..]);
         WebGlInterop.BeginFrame(MemoryMarshal.Cast<float, int>(frame));
+    }
+
+    public void DrawShadowCasters(in ShadowPass pass, InstanceBatch casters)
+    {
+        // Validates every handle before anything reaches JS.
+        LastFrameStats += _meshes.Measure(casters);
+        var shadow = _shadow.AsSpan();
+        MemoryMarshal.Write(MemoryMarshal.AsBytes(shadow), pass.ViewProjection);
+        shadow[16] = pass.Resolution;
+        shadow[17] = pass.DepthBias;
+        shadow[18] = pass.NormalOffset;
+        WebGlInterop.DrawShadowCasters(
+            MemoryMarshal.Cast<float, int>(shadow),
+            AsWritable(casters.MeshHandles),
+            AsWritable(MemoryMarshal.Cast<float, int>(casters.ModelMatrices)));
     }
 
     public void DrawInstances(InstanceBatch batch)

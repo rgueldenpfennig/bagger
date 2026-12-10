@@ -15,12 +15,15 @@ uniform mat4 u_model;
 
 out vec3 v_normal;
 out vec3 v_color;
+out vec3 v_worldPosition;
 
 void main() {
   // mat3(u_model) is a correct normal matrix for rotations, translations and uniform scales.
   v_normal = mat3(u_model) * a_normal;
   v_color = a_color;
-  gl_Position = u_viewProj * u_model * vec4(a_position, 1.0);
+  vec4 world = u_model * vec4(a_position, 1.0);
+  v_worldPosition = world.xyz;
+  gl_Position = u_viewProj * world;
 }`;
 
 const FRAGMENT_SHADER = `#version 300 es
@@ -30,27 +33,83 @@ uniform vec3 u_lightDirection; // direction the light travels, normalized
 uniform vec3 u_lightColor;
 uniform vec3 u_skyColor;    // hemispheric ambient from above
 uniform vec3 u_groundColor; // hemispheric ambient from below
+uniform mat4 u_lightViewProj; // world → the shadow map's clip space
+uniform vec3 u_shadow; // x: 1 if this frame has a shadow map, y: depth bias (depth-buffer units), z: normal offset (m)
+uniform highp sampler2DShadow u_shadowMap;
 
 in vec3 v_normal; // world space; interpolated, so renormalize (smooth side walls vary across a face)
 in vec3 v_color;
+in vec3 v_worldPosition;
 
 out vec4 o_color;
 
-// Matches SceneLighting.Shade in C#.
+// The fraction of the sun that reaches this fragment: 3 × 3 PCF taps, each a bilinear depth comparison.
+float sunlight(vec3 normal, float facing) {
+  if (u_shadow.x == 0.0) {
+    return 1.0;
+  }
+  // Normal-offset bias: look up a point pushed off the surface, further the more the face grazes the light.
+  vec3 position = v_worldPosition + normal * (u_shadow.z * (1.0 - facing));
+  vec4 clip = u_lightViewProj * vec4(position, 1.0);
+  vec3 coord = clip.xyz / clip.w * 0.5 + 0.5;
+  if (coord.x < 0.0 || coord.x > 1.0 || coord.y < 0.0 || coord.y > 1.0) {
+    return 1.0; // Outside the map: nothing casts a shadow there.
+  }
+  // The depth range covers only the casters. Receivers behind it (the ground) compare as if on the far plane, so
+  // they stay shadowed where a caster is in front of them.
+  float reference = min(coord.z, 1.0) - u_shadow.y;
+  vec2 texel = 1.0 / vec2(textureSize(u_shadowMap, 0));
+  float sum = 0.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      sum += texture(u_shadowMap, vec3(coord.xy + vec2(x, y) * texel, reference));
+    }
+  }
+  return sum / 9.0;
+}
+
+// Matches SceneLighting.Shade(normal, lit) in C#.
 void main() {
   vec3 normal = normalize(v_normal);
   vec3 ambient = mix(u_groundColor, u_skyColor, normal.y * 0.5 + 0.5);
-  float diffuse = max(dot(normal, -u_lightDirection), 0.0);
-  o_color = vec4(v_color * (ambient + u_lightColor * diffuse), 1.0);
+  float facing = dot(normal, -u_lightDirection);
+  float diffuse = max(facing, 0.0);
+  // Faces turned away from the sun get no direct light anyway, so they need no lookup (and show no acne).
+  float lit = diffuse > 0.0 ? sunlight(normal, facing) : 1.0;
+  o_color = vec4(v_color * (ambient + u_lightColor * diffuse * lit), 1.0);
+}`;
+
+// Depth-only pass from the light: only the depth buffer of the shadow map is written.
+const SHADOW_VERTEX_SHADER = `#version 300 es
+layout(location = 0) in vec3 a_position;
+
+uniform mat4 u_lightViewProj;
+uniform mat4 u_model;
+
+void main() {
+  gl_Position = u_lightViewProj * u_model * vec4(a_position, 1.0);
+}`;
+
+const SHADOW_FRAGMENT_SHADER = `#version 300 es
+precision mediump float;
+
+void main() {
 }`;
 
 const FLOATS_PER_VERTEX = 9; // position, normal, color
 const FLOATS_PER_INSTANCE = 16; // model matrix
 const FRAME_FLOATS = 28; // view-projection, light direction, light color, sky, ground
+const SHADOW_FLOATS = 19; // light view-projection, resolution, depth bias, normal offset
+const DEFAULT_SHADOW_SIZE = 1024;
 
 let gl = null;
 let program = null;
 let uniforms = null;
+let shadowProgram = null;
+let shadowUniforms = null;
+/** The shadow map: { texture, framebuffer, size }. Lives in the GL context, so it is recreated after a loss. */
+let shadowMap = null;
+let shadowSize = DEFAULT_SHADOW_SIZE;
 let contextRestoredHandler = null;
 let pixelRatio = 1; // drawing-buffer pixels per CSS pixel; C# caps the device's ratio (Bagger.Core.Graphics.PixelRatio)
 
@@ -59,6 +118,8 @@ const meshes = new Map();
 
 const frameBits = new Int32Array(FRAME_FLOATS);
 const frameFloats = new Float32Array(frameBits.buffer);
+const shadowBits = new Int32Array(SHADOW_FLOATS);
+const shadowFloats = new Float32Array(shadowBits.buffer);
 let handleScratch = new Int32Array(64);
 let matrixBits = new Int32Array(64 * FLOATS_PER_INSTANCE);
 let matrixFloats = new Float32Array(matrixBits.buffer);
@@ -76,6 +137,9 @@ export function attach(canvas) {
     meshes.clear();
     program = null;
     uniforms = null;
+    shadowProgram = null;
+    shadowUniforms = null;
+    shadowMap = null;
   });
   canvas.addEventListener('webglcontextrestored', () => {
     initState();
@@ -106,8 +170,56 @@ function initState() {
     lightColor: gl.getUniformLocation(program, 'u_lightColor'),
     skyColor: gl.getUniformLocation(program, 'u_skyColor'),
     groundColor: gl.getUniformLocation(program, 'u_groundColor'),
+    lightViewProj: gl.getUniformLocation(program, 'u_lightViewProj'),
+    shadow: gl.getUniformLocation(program, 'u_shadow'),
+    shadowMap: gl.getUniformLocation(program, 'u_shadowMap'),
   };
+  gl.useProgram(program);
+  gl.uniform1i(uniforms.shadowMap, 0); // texture unit 0 always holds the shadow map
+  shadowProgram = createProgram(SHADOW_VERTEX_SHADER, SHADOW_FRAGMENT_SHADER);
+  shadowUniforms = {
+    lightViewProj: gl.getUniformLocation(shadowProgram, 'u_lightViewProj'),
+    model: gl.getUniformLocation(shadowProgram, 'u_model'),
+  };
+  createShadowMap(shadowSize);
   resize();
+}
+
+/**
+ * (Re)creates the shadow map: a depth texture that is sampled with comparison and bilinear filtering (hardware PCF),
+ * attached to a framebuffer without color. It always exists, even in frames without shadows, because the main
+ * program's shadow sampler must always see a valid comparison texture.
+ */
+function createShadowMap(size) {
+  if (shadowMap) {
+    gl.deleteFramebuffer(shadowMap.framebuffer);
+    gl.deleteTexture(shadowMap.texture);
+  }
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+  const framebuffer = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
+  gl.clearDepth(1);
+  gl.clear(gl.DEPTH_BUFFER_BIT); // Nothing casts a shadow until the first shadow pass.
+  const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  shadowMap = { texture, framebuffer, size, complete };
+  shadowSize = size;
+}
+
+/** The shadow map's size and framebuffer status, for browser tests (e.g. after a context restore). */
+export function shadowMapInfo() {
+  return shadowMap && !gl.isContextLost() ? { size: shadowMap.size, complete: shadowMap.complete } : null;
 }
 
 function compileShader(type, source) {
@@ -230,13 +342,14 @@ export function deleteMesh(id) {
   meshes.delete(id);
 }
 
-/** Sets camera and lighting uniforms for the frame. */
+/** Sets camera and lighting uniforms for the frame; it is unshadowed until drawShadowCasters runs. */
 export function beginFrame(bits) {
   if (!ready()) {
     return;
   }
   bits.copyTo(frameBits);
   gl.useProgram(program);
+  gl.uniform3f(uniforms.shadow, 0, 0, 0);
   gl.uniformMatrix4fv(uniforms.viewProj, false, frameFloats, 0, 16);
   gl.uniform3fv(uniforms.lightDirection, frameFloats, 16, 3);
   gl.uniform3fv(uniforms.lightColor, frameFloats, 19, 3);
@@ -244,11 +357,52 @@ export function beginFrame(bits) {
   gl.uniform3fv(uniforms.groundColor, frameFloats, 25, 3);
 }
 
+/**
+ * Renders the casters' depth into the shadow map from the light, then lets the frame's following draws sample it.
+ * Front faces are culled, so the map holds the casters' back faces: lit faces never compare against themselves,
+ * which keeps flat low-poly faces free of acne.
+ */
+export function drawShadowCasters(passBits, handles, bits) {
+  if (!ready()) {
+    return;
+  }
+  passBits.copyTo(shadowBits);
+  const size = shadowFloats[16];
+  if (!shadowMap || shadowMap.size !== size) {
+    createShadowMap(size);
+  }
+  const count = copyInstances(handles, bits);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowMap.framebuffer);
+  gl.viewport(0, 0, size, size);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.cullFace(gl.FRONT);
+  gl.useProgram(shadowProgram);
+  gl.uniformMatrix4fv(shadowUniforms.lightViewProj, false, shadowFloats, 0, 16);
+  drawCopiedInstances(shadowUniforms.model, count);
+  gl.cullFace(gl.BACK);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+
+  gl.useProgram(program);
+  gl.uniformMatrix4fv(uniforms.lightViewProj, false, shadowFloats, 0, 16);
+  gl.uniform3f(uniforms.shadow, 1, shadowFloats[17], shadowFloats[18]);
+}
+
 /** Draws all instances of the frame: one draw call each, switching VAOs only when the mesh changes. */
 export function drawInstances(handles, bits) {
   if (!ready()) {
     return;
   }
+  const count = copyInstances(handles, bits);
+  gl.useProgram(program);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, shadowMap.texture);
+  drawCopiedInstances(uniforms.model, count);
+}
+
+/** Copies a batch into the reusable scratch arrays (growing them if needed) and returns its instance count. */
+function copyInstances(handles, bits) {
   const count = handles.length;
   if (handleScratch.length < count) {
     handleScratch = new Int32Array(count * 2);
@@ -257,8 +411,11 @@ export function drawInstances(handles, bits) {
   }
   handles.copyTo(handleScratch);
   bits.copyTo(matrixBits);
+  return count;
+}
 
-  gl.useProgram(program);
+/** Draws the copied instances with the current program, setting each model matrix at <modelLocation>. */
+function drawCopiedInstances(modelLocation, count) {
   let currentId = -1;
   let mesh = null;
   for (let i = 0; i < count; i++) {
@@ -271,7 +428,7 @@ export function drawInstances(handles, bits) {
       gl.bindVertexArray(mesh.vao);
       currentId = id;
     }
-    gl.uniformMatrix4fv(uniforms.model, false, matrixFloats, i * FLOATS_PER_INSTANCE, FLOATS_PER_INSTANCE);
+    gl.uniformMatrix4fv(modelLocation, false, matrixFloats, i * FLOATS_PER_INSTANCE, FLOATS_PER_INSTANCE);
     gl.drawElements(gl.TRIANGLES, mesh.indexCount, gl.UNSIGNED_INT, 0);
   }
   gl.bindVertexArray(null);

@@ -48,6 +48,15 @@ internal static partial class WebGlInterop
     [JSImport("beginFrame", Module)]
     internal static partial void BeginFrame([JSMarshalAs<JSType.MemoryView>] Span<int> frameBits);
 
+    /// <param name="shadowBits">Light view-projection (16), resolution, depth bias, normal offset as raw float bits.</param>
+    /// <param name="meshHandles">Mesh handle per shadow caster.</param>
+    /// <param name="matrixBits">Model matrix per shadow caster (16 floats) as raw float bits.</param>
+    [JSImport("drawShadowCasters", Module)]
+    internal static partial void DrawShadowCasters(
+        [JSMarshalAs<JSType.MemoryView>] Span<int> shadowBits,
+        [JSMarshalAs<JSType.MemoryView>] Span<int> meshHandles,
+        [JSMarshalAs<JSType.MemoryView>] Span<int> matrixBits);
+
     /// <param name="meshHandles">Mesh handle per instance.</param>
     /// <param name="matrixBits">Model matrix per instance (16 floats) as raw float bits.</param>
     [JSImport("drawInstances", Module)]

@@ -48,6 +48,16 @@ public sealed class InstanceBatch
         Count++;
     }
 
+    /// <summary>Appends every instance of <paramref name="other"/>, in its order.</summary>
+    public void AddRange(InstanceBatch other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        for (var i = 0; i < other.Count; i++)
+        {
+            Add(other._meshes[i], other._matrices[i]);
+        }
+    }
+
     /// <summary>Model matrix of instance <paramref name="index"/>.</summary>
     public Matrix4x4 GetModelMatrix(int index)
     {

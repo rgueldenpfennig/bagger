@@ -29,6 +29,7 @@ public sealed class GameScene : IGame
     public static readonly Vector4 SkyColor = new(0.53f, 0.71f, 0.88f, 1f);
 
     private readonly InstanceBatch _batch = new(32);
+    private readonly InstanceBatch _casters = new(16);
     private readonly ExcavatorRenderer _renderer = new();
     private SoilRenderer _soilRenderer;
     private readonly PlayerInputSystem _input;
@@ -110,13 +111,23 @@ public sealed class GameScene : IGame
     /// <summary>
     /// Sun from the upper left front (behind the camera), plus hemispheric ambient light so shaded faces stay
     /// readable: a cool sky from above and a darker, warm bounce from the soil below, so faces turned away from
-    /// the sun still differ by orientation.
+    /// the sun still differ by orientation. Settable, e.g. for a later day and night cycle; it stays a plain input,
+    /// so the sun's direction (and with it the shadow) is deterministic.
     /// </summary>
-    public SceneLighting Lighting { get; } = new(
+    public SceneLighting Lighting { get; set; } = new(
         lightDirection: new Vector3(-0.5f, -1f, 0.4f),
         lightColor: new Vector3(0.65f),
         skyColor: new Vector3(0.36f, 0.38f, 0.42f),
         groundColor: new Vector3(0.18f, 0.16f, 0.13f));
+
+    /// <summary>
+    /// How the sun's shadow map is rendered (<see cref="ShadowSettings.Default"/>: on, 1024 × 1024). The excavator
+    /// casts the shadow; it falls on the soil and on the excavator itself.
+    /// </summary>
+    public ShadowSettings Shadows { get; set; } = ShadowSettings.Default;
+
+    /// <summary>The shadow map of the last rendered frame, fitted around the excavator; null when shadows are off.</summary>
+    public ShadowPass? LastShadowPass { get; private set; }
 
     /// <summary>
     /// Replaces the excavator with a new one built from <paramref name="selection"/>, at the spawn point with
@@ -222,9 +233,23 @@ public sealed class GameScene : IGame
         var aspect = Camera.AspectRatio(graphics.Width, graphics.Height);
         graphics.BeginFrame(Camera.ViewMatrix, Camera.GetProjectionMatrix(aspect), Lighting);
 
+        // The soil is meshed first, so its chunks keep the lowest mesh handles.
         _batch.Clear();
         _soilRenderer.AddInstances(graphics, _batch);
-        _renderer.AddInstances(graphics, _batch, Excavator);
+        _casters.Clear();
+        _renderer.AddInstances(graphics, _casters, Excavator);
+
+        // Only the excavator casts shadows (soil does not yet); the soil and the excavator receive them.
+        LastShadowPass = null;
+        if (Shadows.Enabled)
+        {
+            var bounds = _renderer.Bounds;
+            var pass = ShadowProjection.Fit(Lighting.LightDirection, bounds.Min, bounds.Max, Shadows);
+            graphics.DrawShadowCasters(pass, _casters);
+            LastShadowPass = pass;
+        }
+
+        _batch.AddRange(_casters);
         _batch.SortByMesh();
         graphics.DrawInstances(_batch);
     }

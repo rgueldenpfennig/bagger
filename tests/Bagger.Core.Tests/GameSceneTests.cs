@@ -80,14 +80,14 @@ public sealed class GameSceneTests
     }
 
     [TestMethod]
-    public void Render_ClearsThenBeginsFrameThenDrawsOnce()
+    public void Render_ClearsBeginsFrameDrawsTheShadowCastersThenDrawsOnce()
     {
         var graphics = new FakeGraphicsDevice();
         var scene = new GameScene();
 
         scene.Render(graphics, alpha: 0);
 
-        CollectionAssert.AreEqual(new[] { "Clear", "BeginFrame", "DrawInstances" }, graphics.Calls.Where(call => call != "CreateMesh").ToArray());
+        CollectionAssert.AreEqual(new[] { "Clear", "BeginFrame", "DrawShadowCasters", "DrawInstances" }, graphics.Calls.Where(call => call != "CreateMesh").ToArray());
         Assert.AreEqual(GameScene.SkyColor, graphics.Clears.Single());
     }
 
@@ -108,7 +108,7 @@ public sealed class GameSceneTests
             Assert.AreEqual(Matrix4x4.Identity, models[i]);
         }
 
-        Assert.AreEqual(SoilChunks + ExcavatorInstances, graphics.LastFrameStats.DrawCalls);
+        Assert.AreEqual(SoilChunks + (2 * ExcavatorInstances), graphics.LastFrameStats.DrawCalls, "The excavator is drawn again into the shadow map.");
         Assert.AreEqual(SoilChunks, scene.ChunksRebuiltLastFrame);
     }
 
@@ -124,7 +124,7 @@ public sealed class GameSceneTests
         // wheeled: 4 tires × 32 + 4 hubs × 48 + slewing ring 32 = 352.
         // Smooth side walls share vertices but keep the triangles, and every part is still one mesh (one draw call).
         var graphics = new FakeGraphicsDevice();
-        var scene = new GameScene();
+        var scene = new GameScene { Shadows = default }; // Only the main pass: the shadow pass is pinned in ShadowSceneTests.
         Assert.IsTrue(scene.TryRespawn(new ExcavatorSelection(undercarriage, "bucket"), out _));
 
         scene.Render(graphics, alpha: 0);
@@ -214,7 +214,7 @@ public sealed class GameSceneTests
         scene.Render(other, alpha: 0);
 
         Assert.AreEqual(SoilChunks + 12, other.Meshes.Count);
-        Assert.AreEqual(SoilChunks + ExcavatorInstances, other.LastFrameStats.DrawCalls);
+        Assert.AreEqual(SoilChunks + (2 * ExcavatorInstances), other.LastFrameStats.DrawCalls);
     }
 
     [TestMethod]

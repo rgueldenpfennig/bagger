@@ -136,6 +136,31 @@ public sealed class BoundingBoxTests
         Assert.AreEqual(new BoundingBox(new Vector3(-1, 0, 0), new Vector3(1, 3, 1)), union);
         Assert.AreEqual(new Vector3(2, 3, 1), union.Size);
     }
+
+    [TestMethod]
+    public void Transform_ContainsEveryTransformedCornerTightly()
+    {
+        var box = new BoundingBox(new Vector3(-1, 0, -2), new Vector3(3, 1, 2));
+        var transform = Matrix4x4.CreateScale(0.5f) * Matrix4x4.CreateRotationY(0.7f) * Matrix4x4.CreateRotationX(-0.3f) * Matrix4x4.CreateTranslation(4, -1, 2);
+
+        var placed = box.Transform(transform);
+
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        for (var i = 0; i < 8; i++)
+        {
+            var corner = Vector3.Transform(new Vector3((i & 1) == 0 ? box.Min.X : box.Max.X, (i & 2) == 0 ? box.Min.Y : box.Max.Y, (i & 4) == 0 ? box.Min.Z : box.Max.Z), transform);
+            min = Vector3.Min(min, corner);
+            max = Vector3.Max(max, corner);
+        }
+
+        JointTests.AssertVector(min, placed.Min);
+        JointTests.AssertVector(max, placed.Max);
+    }
+
+    [TestMethod]
+    public void Transform_ByATranslation_MovesTheBox() =>
+        Assert.AreEqual(new BoundingBox(new Vector3(1, 2, 3), new Vector3(2, 3, 4)), new BoundingBox(Vector3.Zero, Vector3.One).Transform(Matrix4x4.CreateTranslation(1, 2, 3)));
 }
 
 [TestClass]
