@@ -82,7 +82,10 @@ new configuration, and soil edits.
   rigid or uniformly scaled model matrices, so non-uniform sizes are baked into the meshes. The one
   exception is the soil in the bucket, scaled by (s, s, 1) with its fill level. That is safe because
   the fill is a flat prism extruded along Z: every face normal lies in the XY plane (scaled uniformly)
-  or along Z (unchanged), and the fragment shader renormalizes.
+  or along Z (unchanged), and the fragment shader renormalizes. The other exception is a hose piece,
+  scaled along its axis (local Y) only: it is an open tube whose smooth radial normals have no Y
+  component, so the scale leaves them unit length and perpendicular to the piece
+  (`ExcavatorRenderer.HosePiece`, tested in `HoseTests`).
 
 ## Meshes
 
@@ -131,12 +134,46 @@ faces outward, and all except an uncapped swept tube are closed.
 | Soil chunk | `HeightfieldMesher` | One grid vertex per height sample, shared by its triangles (smooth). Normals come from central differences, also across chunk borders, so no seams show. Colors depend on depth (`SoilColors`: grass, soil, deep). All chunks share one index array. |
 | Undercarriage, house, boom, stick, tool | `ExcavatorMeshes.Build` | One mesh per component, in the component's local frame and inside its declared bounds. |
 | Quick coupler | `ExcavatorMeshes.BuildCoupler` | Drawn with the tool's transform. |
-| Cylinder barrel and rod | `ExcavatorMeshes.BuildBarrel` / `BuildRod` | One pair per cylinder spec, along +Y, placed pin to pin each frame (`ExcavatorRenderer.AlongY`). |
+| Cylinder barrel and rod | `ExcavatorMeshes.BuildBarrel` / `BuildRod` | One pair per cylinder spec, along +Y, placed pin to pin each frame (`ExcavatorRenderer.AlongY`). The barrel carries a steel fitting at each of its hose ports. |
+| Hose piece | `ExcavatorMeshes.BuildHosePiece` | One open 8-sided tube from (0, 0, 0) to (0, 1, 0), shared by every piece of every hose (see [Hoses](#hoses)). |
 | Soil in the bucket | `ExcavatorMeshes.BuildFill` | The bucket's side profile in soil color, built the first time a tool holds soil. Drawn only while it holds soil, scaled about `FillPivot` by the square root of the fill fraction. |
 
 Round excavator parts (wheels, sprockets, idlers, rollers, pin bosses, the slewing ring) use
 `ExcavatorMeshes.RoundSegments` = 24 segments. Cylinder barrels, rods and the exhaust use
-`CylinderSegments` = 16. All of them have smooth side walls. The colors are in `ExcavatorPalette`.
+`CylinderSegments` = 16. All of them have smooth side walls. Hoses, pipes and fittings use
+`HoseSegments` = 8. The colors are in `ExcavatorPalette`.
+
+**Shape detail.** The house's blocks and the cab are chamfered boxes (`HouseChamfer` = 6 cm, thin
+plates at most 40 % of their thickness), the counterweight has broad 15 cm bevels
+(`CounterweightChamfer`), so the silhouette shows lit bevel edges. Hexagonal bolt heads lock the
+boom's foot and stick pins and hold the counterweight. Steel pipes on the boom's back (feeding the
+stick cylinder) and a valve block on the stick (feeding the tool cylinder) end in fittings, all inside
+the components' meshes and bounds.
+
+### Hoses
+
+Each cylinder has two hydraulic hoses (cap end and rod end) from a port on the component that holds
+its base pin to fittings near the barrel's base: the boom cylinders' from the house's front face, the
+stick cylinder's from the boom's pipes, the tool cylinder's from the stick's valve block
+(`HoseRouting.Layout`, derived from the components' parameters). The barrel swings about its base pin
+as the joint moves, so a hose changes shape with the joint. Meshes are not rebuilt per frame, so a
+hose is a chain of `HoseRouting.Pieces` = 3 straight pieces:
+
+1. `HoseRouting.Route` computes 4 waypoints every frame from the current pins and ports: points of a
+   cubic Bézier curve from the fixed port to the barrel port whose handles leave each port along its
+   exit direction (`HandleShare` = 0.35 of their distance), the inner ones sagged by `Sag` = 4 cm
+   toward the base component's −Y. Deterministic, without state, allocation-free.
+2. `ExcavatorRenderer` draws each piece as one instance of the shared hose piece:
+   `HosePiece(from, to)` is a rigid transform onto the segment times a scale along its axis only. At
+   an inner waypoint both pieces reach `JointOverlap` = r · tan(bend / 2) past it, so no gap opens on
+   the outside of the bend.
+
+`HoseTests` sample every joint at its limits, default and in between (5 × 5 × 5 configurations): the
+ends stay on their ports within 1 mm, each hose stays within `MinStretch`–`MaxStretch` (0.9–1.25) of
+its rest length (at the default pose), no two pieces bend more than `MaxBend` = 120°, and the
+waypoints stay inside the world bounds of the two components the cylinder connects plus
+`ContainmentMargin` = 15 cm. The hoses belong to no component, so the bounds rule of the meshes does
+not apply to them.
 
 ## Mesh lifetime and GPU resources
 
@@ -269,21 +306,27 @@ always exists, even then, because a `sampler2DShadow` must always see a valid co
 | | Draw calls | Triangles |
 |---|---|---|
 | Soil (flat, 64 m × 64 m: 256 × 256 cells of 0.25 m in 8 × 8 chunks of 32 × 32 cells) | 64 | 131,072 (2,048 per chunk) |
-| Excavator, tracked with bucket: 5 components + coupler + 4 cylinders × (barrel + rod) | 14 | 2,772 |
-| Excavator, wheeled with bucket | 14 | 2,372 |
+| Excavator, tracked with bucket: 5 components + coupler + 4 cylinders × (barrel + rod) + 8 hoses × 3 pieces | 38 | 4,024 |
+| Excavator, wheeled with bucket | 38 | 3,624 |
 | Soil in the bucket, only while it holds soil | +1 | + one flat prism |
-| Shadow pass: the excavator again (tracked, empty bucket) | 14 | 2,772 |
-| **Frame (tracked, empty bucket)** | **92** | **136,616** |
+| Shadow pass: the excavator again (tracked, empty bucket) | 38 | 4,024 |
+| **Frame (tracked, empty bucket)** | **140** | **139,120** |
+
+The shape detail (#26) adds **24 draw calls per pass**, one per hose piece, and 1,252 triangles to
+the excavator: 256 for chamfers, 120 for bolt heads, 168 for the boom's pipes and fittings, 100 for
+the stick's valve block and fittings, 224 for the barrels' fittings and 384 for the hose pieces.
 
 The shadow pass draws every caster again, so draw calls must stay at most **twice those without
-shadows plus 4** (78 → at most 160). Since only the excavator casts, it adds 14.
+shadows plus 4** (102 → at most 208). Since only the excavator casts, it adds 38.
 
 `IGraphicsDevice.LastFrameStats` (`RenderStats`) reports the draw calls and triangles of the last
 frame. `MeshRegistry.Measure` computes them and validates every handle before anything reaches JS.
 `EngineSnapshot.DrawCalls` and `Triangles` expose them to browser tests. `F3` shows the frame rate. The
-unit tests `GameSceneTests.Render_RoundPartsAddABoundedNumberOfTrianglesAndNoDrawCalls` (without
-shadows) and `ShadowSceneTests.Render_DrawCallsAtMostDoubleThoseWithoutShadowsPlusASmallConstant` pin
-the numbers above; `ShadowTests` checks the bound in the browser.
+unit tests `GameSceneTests.Render_RoundPartsAddABoundedNumberOfTrianglesAndNoDrawCalls`,
+`GameSceneTests.Render_ShapeDetailAddsOnlyTheHosePiecesAsDrawCalls` (without shadows) and
+`ShadowSceneTests.Render_DrawCallsAtMostDoubleThoseWithoutShadowsPlusASmallConstant` pin the numbers
+above; `ShadowTests` checks the bound in the browser and `ShapeDetailTests` the detail's draw calls
+and, loosely, its triangles (at most 2,000 per pass).
 
 ## Testing
 

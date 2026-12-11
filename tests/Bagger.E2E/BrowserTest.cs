@@ -108,6 +108,41 @@ public abstract class BrowserTest
         return await WaitForStateAsync(s => s.GameState == "Playing" && s.Level == level);
     }
 
+    // The state once the excavator and the camera have stopped moving (the camera eases toward its target): unchanged
+    // over 10 simulation steps. Steps are counted, not wall time, because a busy browser can skip frames.
+    protected async Task<EngineState> SettledStateAsync()
+    {
+        var previous = await WaitForStateAsync(s => s.Frame > 2 && s.Camera is not null);
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (DateTime.UtcNow < deadline)
+        {
+            var state = await WaitForStateAsync(s => s.Tick >= previous.Tick + 10, timeoutMs: 20_000);
+            if (IsSameScene(previous, state))
+            {
+                return state;
+            }
+
+            previous = state;
+        }
+
+        throw new TimeoutException($"The scene did not settle. Last state: {previous}");
+    }
+
+    // Fails if the scene moved after the reference was taken, so a pixel mismatch is not blamed on the rendering.
+    protected async Task AssertUnchangedAsync(EngineState settled)
+    {
+        var now = await GetStateAsync();
+        Assert.IsTrue(IsSameScene(settled, now), $"The scene moved while the pixels were read: {settled} → {now}");
+    }
+
+    protected static bool IsSameScene(EngineState a, EngineState b) =>
+        Distance(a.Camera!.Position, b.Camera!.Position) < 1e-3
+        && Distance(a.Camera.Target, b.Camera.Target) < 1e-3
+        && a.Excavator! == b.Excavator!;
+
+    private static double Distance(PointState a, PointState b) =>
+        Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2) + Math.Pow(a.Z - b.Z, 2));
+
     /// <summary>Reads the engine state via <c>window.bagger.getState()</c>.</summary>
     protected async Task<EngineState> GetStateAsync()
     {

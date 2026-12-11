@@ -28,6 +28,9 @@ public static class ExcavatorPalette
     /// <summary>Pins, bosses, the slewing ring and the exhaust.</summary>
     public static readonly Vector3 Dark = new(0.1f, 0.1f, 0.1f);
 
+    /// <summary>Rubber hydraulic hoses.</summary>
+    public static readonly Vector3 Hose = new(0.06f, 0.06f, 0.07f);
+
     /// <summary>Tinted cab glass.</summary>
     public static readonly Vector3 Glass = new(0.25f, 0.4f, 0.5f);
 }
@@ -49,6 +52,33 @@ public static class ExcavatorMeshes
 
     /// <summary>Side faces of thin tubes: hydraulic cylinder barrels and rods, the exhaust.</summary>
     public const int CylinderSegments = 16;
+
+    /// <summary>Bevel of the house's blocks and the cab (meters); thin blocks get at most 40 % of their thickness.</summary>
+    public const float HouseChamfer = 0.06f;
+
+    /// <summary>Bevel of the counterweight, a heavy casting with broad rounded edges (meters).</summary>
+    public const float CounterweightChamfer = 0.15f;
+
+    /// <summary>Radius of a bolt head (across its corners, meters).</summary>
+    public const float BoltRadius = 0.04f;
+
+    /// <summary>Height of a bolt head (meters).</summary>
+    public const float BoltHeight = 0.03f;
+
+    /// <summary>Sides of a bolt head: hexagonal.</summary>
+    public const int BoltSegments = 6;
+
+    /// <summary>Where the boom's pipes start, as a share of the foot-to-knee distance.</summary>
+    public const float PipeStartShare = 0.12f;
+
+    /// <summary>Sides of hoses, pipes and their fittings.</summary>
+    public const int HoseSegments = 8;
+
+    /// <summary>Radius of a hose fitting (meters): a short steel sleeve the hose ends in.</summary>
+    public const float FittingRadius = HoseRouting.Radius * 1.4f;
+
+    /// <summary>How far a fitting reaches out of the surface it sits on, along the hose (meters).</summary>
+    public const float FittingLength = 0.05f;
 
     /// <summary>Builds the mesh of <paramref name="component"/>.</summary>
     /// <exception cref="NotSupportedException">No mesh builder exists for the component's type.</exception>
@@ -164,7 +194,11 @@ public static class ExcavatorMeshes
         return builder.Build();
     }
 
-    /// <summary>Deck, counterweight, engine hood, tank, boom foot bracket, cab and exhaust.</summary>
+    /// <summary>
+    /// Deck, counterweight, engine hood, tank, boom foot bracket, cab and exhaust. Every block is a chamfered box
+    /// (<see cref="HouseChamfer"/>, the counterweight <see cref="CounterweightChamfer"/>), so the silhouette shows lit
+    /// bevels; two bolt heads sit on the counterweight.
+    /// </summary>
     public static Mesh Build(UpperStructure house)
     {
         ArgumentNullException.ThrowIfNull(house);
@@ -173,25 +207,37 @@ public static class ExcavatorMeshes
         var deck = house.DeckHeight;
         var hoodTop = deck + house.EngineHoodHeight;
         var counterweightFront = -house.TailRadius + house.CounterweightLength;
+        var counterweightTop = hoodTop + 0.05f;
         var cabRear = house.FrontLength - house.CabLength;
 
-        AddBox(builder, new Vector3(counterweightFront, 0, -halfWidth), new Vector3(house.FrontLength, deck, halfWidth), ExcavatorPalette.Body);
-        AddBox(builder, new Vector3(-house.TailRadius, 0, -halfWidth), new Vector3(counterweightFront, hoodTop + 0.05f, halfWidth), ExcavatorPalette.Body);
-        AddBox(builder, new Vector3(counterweightFront, deck, -halfWidth), new Vector3(cabRear, hoodTop, halfWidth), ExcavatorPalette.Body);
-        AddBox(builder, new Vector3(cabRear, deck, 0.5f), new Vector3(house.FrontLength, deck + (house.EngineHoodHeight * 0.75f), halfWidth), ExcavatorPalette.Body);
-        AddBox(builder, new Vector3(house.BoomPin.X - 0.3f, deck, -0.3f), new Vector3(MathF.Min(house.BoomPin.X + 0.3f, house.FrontLength), house.BoomPin.Y, 0.3f), ExcavatorPalette.Body);
+        AddChamfered(builder, new Vector3(counterweightFront, 0, -halfWidth), new Vector3(house.FrontLength, deck, halfWidth), HouseChamfer, ExcavatorPalette.Body);
+        AddChamfered(builder, new Vector3(-house.TailRadius, 0, -halfWidth), new Vector3(counterweightFront, counterweightTop, halfWidth), CounterweightChamfer, ExcavatorPalette.Body);
+        AddChamfered(builder, new Vector3(counterweightFront, deck, -halfWidth), new Vector3(cabRear, hoodTop, halfWidth), HouseChamfer, ExcavatorPalette.Body);
+        AddChamfered(builder, new Vector3(cabRear, deck, 0.5f), new Vector3(house.FrontLength, deck + (house.EngineHoodHeight * 0.75f), halfWidth), HouseChamfer, ExcavatorPalette.Body);
+        AddChamfered(builder, new Vector3(house.BoomPin.X - 0.3f, deck, -0.3f), new Vector3(MathF.Min(house.BoomPin.X + 0.3f, house.FrontLength), house.BoomPin.Y, 0.3f), HouseChamfer, ExcavatorPalette.Body);
         builder.AddCylinder(new Vector3(counterweightFront + 0.5f, hoodTop + 0.2f, halfWidth * 0.5f), 0.06f, 0.4f, CylinderSegments, ExcavatorPalette.Dark, SideShading.Smooth);
 
-        // Cab: yellow lower body, tinted glass, yellow roof.
+        // Bolt heads holding the counterweight, on its flat top.
+        var boltX = -house.TailRadius + (house.CounterweightLength / 2);
+        foreach (var side in (ReadOnlySpan<float>)[-1f, 1f])
+        {
+            builder.AddCylinder(new Vector3(boltX, counterweightTop + (BoltHeight / 2), side * halfWidth * 0.6f), BoltRadius, BoltHeight, BoltSegments, ExcavatorPalette.Dark);
+        }
+
+        // Cab: yellow lower body, tinted glass (set in slightly), yellow roof.
         var cabRight = -halfWidth + house.CabWidth;
         var top = deck + house.CabHeight;
-        AddBox(builder, new Vector3(cabRear, deck, -halfWidth), new Vector3(house.FrontLength, deck + 0.45f, cabRight), ExcavatorPalette.Body);
-        AddBox(builder, new Vector3(cabRear, deck + 0.45f, -halfWidth), new Vector3(house.FrontLength, top - 0.08f, cabRight), ExcavatorPalette.Glass);
-        AddBox(builder, new Vector3(cabRear, top - 0.08f, -halfWidth), new Vector3(house.FrontLength, top, cabRight), ExcavatorPalette.Body);
+        const float Inset = 0.02f;
+        AddChamfered(builder, new Vector3(cabRear, deck, -halfWidth), new Vector3(house.FrontLength, deck + 0.45f, cabRight), HouseChamfer, ExcavatorPalette.Body);
+        AddChamfered(builder, new Vector3(cabRear + Inset, deck + 0.45f, -halfWidth + Inset), new Vector3(house.FrontLength - Inset, top - 0.08f, cabRight - Inset), HouseChamfer, ExcavatorPalette.Glass);
+        AddChamfered(builder, new Vector3(cabRear, top - 0.08f, -halfWidth), new Vector3(house.FrontLength, top, cabRight), HouseChamfer, ExcavatorPalette.Body);
         return builder.Build();
     }
 
-    /// <summary>Two tapered segments bent at the knee, pin bosses and the cylinder lugs.</summary>
+    /// <summary>
+    /// Two tapered segments bent at the knee, pin bosses with their lock bolts, the cylinder lugs and the steel pipes
+    /// that feed the stick cylinder.
+    /// </summary>
     public static Mesh Build(Boom boom)
     {
         ArgumentNullException.ThrowIfNull(boom);
@@ -203,16 +249,38 @@ public static class ExcavatorMeshes
         AddRound(builder, Vector2.Zero, boom.FootHeight / 2, boom.Width + 0.04f, 0, ExcavatorPalette.Dark);
         AddRound(builder, tip, boom.TipHeight / 2, boom.Width + 0.04f, 0, ExcavatorPalette.Dark);
 
+        // The bolts that lock the foot and stick pins, on the outer faces of the bosses.
+        foreach (var pin in (ReadOnlySpan<Vector2>)[Vector2.Zero, tip])
+        {
+            foreach (var side in (ReadOnlySpan<float>)[-1f, 1f])
+            {
+                AddBoltHead(builder, pin, side * ((boom.Width / 2) + 0.02f), side * BoltHeight, ExcavatorPalette.Steel);
+            }
+        }
+
         // Lugs for the boom cylinder rods (both sides) and the stick cylinder base (on top).
         var rod = boom.BoomCylinderRodPin;
         var lugReach = MathF.Abs(rod.Z) + (Boom.LugSize / 2);
         AddBox(builder, new Vector3(rod.X - (Boom.LugSize / 2), rod.Y - Boom.LugSize, -lugReach), new Vector3(rod.X + (Boom.LugSize / 2), rod.Y + 0.2f, lugReach), ExcavatorPalette.Dark);
         var stickBase = boom.StickCylinderBase;
         AddBox(builder, new Vector3(stickBase.X - Boom.LugSize, boom.Knee.Y, stickBase.Z - 0.15f), new Vector3(stickBase.X + Boom.LugSize, stickBase.Y + Boom.LugSize, stickBase.Z + 0.15f), ExcavatorPalette.Body);
+
+        // Steel pipes along the boom's back feed the stick cylinder; its hoses leave their fittings near the knee.
+        var lift = HoseRouting.BoomUpperNormal(boom) * HoseRouting.PipeLift;
+        foreach (var side in (ReadOnlySpan<float>)[-1f, 1f])
+        {
+            var across = side * HoseRouting.PipeAcross;
+            var start = new Vector3(HoseRouting.BoomUpperEdge(boom, PipeStartShare) + lift, across);
+            var end = HoseRouting.BoomPipeEnd(boom, across);
+            builder.AddSweptTube([start, end], HoseRouting.Radius, HoseSegments, ExcavatorPalette.Steel, capped: true);
+            AddFitting(builder, end, HoseRouting.BoomPortExit);
+            AddFitting(builder, start, Vector3.Normalize(start - end));
+        }
+
         return builder.Build();
     }
 
-    /// <summary>Tapered main beam, the lever behind the pin, pin bosses and the tool cylinder bracket.</summary>
+    /// <summary>Tapered main beam, the lever behind the pin, pin bosses, the tool cylinder bracket and its valve block.</summary>
     public static Mesh Build(Stick stick)
     {
         ArgumentNullException.ThrowIfNull(stick);
@@ -226,6 +294,16 @@ public static class ExcavatorMeshes
         AddRound(builder, lever, Stick.LugSize, stick.Width * 0.6f, 0, ExcavatorPalette.Dark);
         var toolBase = stick.ToolCylinderBase;
         AddBox(builder, new Vector3(toolBase.X - Stick.LugSize, 0, -0.12f), new Vector3(toolBase.X + Stick.LugSize, toolBase.Y + (Stick.LugSize / 2), 0.12f), ExcavatorPalette.Body);
+
+        // The valve block that feeds the tool cylinder: its hoses leave fittings on top, one on each side.
+        var valveX = HoseRouting.ValveBlockX(stick);
+        var valveTop = HoseRouting.StickTop(stick, valveX) + HoseRouting.ValveBlockHeight;
+        AddChamfered(builder, new Vector3(valveX - 0.07f, valveTop - HoseRouting.ValveBlockHeight - 0.03f, -stick.Width / 2), new Vector3(valveX + 0.07f, valveTop, stick.Width / 2), 0.015f, ExcavatorPalette.Steel);
+        foreach (var side in (ReadOnlySpan<float>)[-1f, 1f])
+        {
+            AddFitting(builder, HoseRouting.StickValvePort(stick, side * HoseRouting.ValvePortAcross), Vector3.UnitY);
+        }
+
         return builder.Build();
     }
 
@@ -261,6 +339,31 @@ public static class ExcavatorMeshes
         var length = BarrelLength(spec);
         return new MeshBuilder().AddCylinder(new Vector3(0, length / 2, 0), spec.BarrelRadius, length, CylinderSegments, ExcavatorPalette.Body, SideShading.Smooth).Build();
     }
+
+    /// <summary>
+    /// The barrel with a fitting at the barrel port of every hose in <paramref name="hoses"/> (in the barrel frame), so
+    /// the hoses end in steel sleeves.
+    /// </summary>
+    public static Mesh BuildBarrel(CylinderSpec spec, IEnumerable<HoseMount> hoses)
+    {
+        ArgumentNullException.ThrowIfNull(hoses);
+        var length = BarrelLength(spec);
+        var builder = new MeshBuilder().AddCylinder(new Vector3(0, length / 2, 0), spec.BarrelRadius, length, CylinderSegments, ExcavatorPalette.Body, SideShading.Smooth);
+        foreach (var hose in hoses)
+        {
+            AddFitting(builder, hose.BarrelPort, hose.BarrelExit);
+        }
+
+        return builder.Build();
+    }
+
+    /// <summary>
+    /// One straight hose piece: an open tube of <see cref="HoseRouting.Radius"/> from the origin to (0, 1, 0). The
+    /// renderer stretches it along Y to each piece's length. Its smooth side wall has radial normals without a Y
+    /// component, so that scale leaves them unit length and perpendicular to the axis.
+    /// </summary>
+    public static Mesh BuildHosePiece() =>
+        new MeshBuilder().AddSweptTube([Vector3.Zero, Vector3.UnitY], HoseRouting.Radius, HoseSegments, ExcavatorPalette.Hose).Build();
 
     /// <summary>The piston rod: a chrome rod from the rod pin along +Y.</summary>
     public static Mesh BuildRod(CylinderSpec spec)
@@ -332,4 +435,32 @@ public static class ExcavatorMeshes
 
     private static void AddBox(MeshBuilder builder, Vector3 min, Vector3 max, Vector3 color) =>
         builder.AddBox((min + max) / 2, max - min, color);
+
+    // A hose fitting: a short capped steel sleeve at a port, reaching out along the hose's exit direction.
+    private static void AddFitting(MeshBuilder builder, Vector3 port, Vector3 exit)
+    {
+        var direction = Vector3.Normalize(exit);
+        builder.AddSweptTube([port - (direction * 0.01f), port + (direction * FittingLength)], FittingRadius, HoseSegments, ExcavatorPalette.Steel, capped: true);
+    }
+
+    // A chamfered box between two corners; the chamfer shrinks to 40 % of the thinnest side for thin plates.
+    private static void AddChamfered(MeshBuilder builder, Vector3 min, Vector3 max, float chamfer, Vector3 color)
+    {
+        var size = max - min;
+        var thinnest = MathF.Min(size.X, MathF.Min(size.Y, size.Z));
+        builder.AddChamferedBox((min + max) / 2, size, MathF.Min(chamfer, thinnest * 0.4f), color);
+    }
+
+    // A hexagonal bolt head (or nut) whose axis is parallel to Z, from z to z + height (height negative: toward −Z).
+    private static void AddBoltHead(MeshBuilder builder, Vector2 center, float z, float height, Vector3 color)
+    {
+        Span<Vector2> profile = stackalloc Vector2[BoltSegments];
+        for (var i = 0; i < BoltSegments; i++)
+        {
+            var angle = (2 * MathF.PI * i / BoltSegments) + (MathF.PI / BoltSegments);
+            profile[i] = center + new Vector2(BoltRadius * MathF.Cos(angle), BoltRadius * MathF.Sin(angle));
+        }
+
+        builder.AddPrism(profile, MathF.Abs(height), new Vector3(0, 0, z + (height / 2)), color);
+    }
 }

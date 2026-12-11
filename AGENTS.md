@@ -106,7 +106,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          PlayArea (keeps the undercarriage on the soil), VehicleGrounding (height, pitch and
                          roll from the soil under the footprint), ExcavatorCamera (chase and cab views),
                          ExcavatorMeshes + ExcavatorRenderer (procedural meshes, built once per device; the soil
-                         in the bucket scales with its fill)
+                         in the bucket scales with its fill), HoseRouting (hydraulic hoses: waypoints per frame from
+                         pins and ports, drawn as straight pieces stretched along their axis)
   GameShell.cs           Owns loop, game state, settings and screens; routes input (keyboard, gamepad,
                          touch); defines main menu, pause, settings, level, garage and rotate-hint screens
   GameLoop.cs, IGame.cs  Host-independent loop driving an IGame (simulates only while Playing)
