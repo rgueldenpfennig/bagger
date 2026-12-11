@@ -71,8 +71,11 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          (per-frame voices plus master and effects gain), SoundPlayer (drops sounds unless running,
                          one submit per frame), AudioVolume (master/effects in 10 % steps, mute; gain = square of
                          the slider), MenuSounds (a click when an item is confirmed or a volume changes; focus
-                         moves and Back are silent)
-  Diagnostics/           EngineSnapshot (+ JSON; with camera, shadow map and display) exposed to browser tests; FrameRateCounter (F3 readout);
+                         moves and Back are silent), MachineSounds (looped engine, hydraulics, relief, track and
+                         tyre clips, tool clunk), MachineAudio (engine load stepped per tick, voices per frame
+                         interpolated with the loop's alpha; idles quietly while paused, silent in the main menu).
+                         AudioBatch carries one-shots and loops; a loop plays only while every frame lists it
+  Diagnostics/           EngineSnapshot (+ JSON; with camera, shadow map, display and the audio voices) exposed to browser tests; FrameRateCounter (F3 readout);
                          BuildVersion (the version players see)
   Localization/          Translations (embedded tables Translations/<lang>.json) + TextKeys, NumberFormatter,
                          UnitFormatter (SI → metric/imperial), UnitConversion, LocaleDefaults, Localizer
@@ -96,6 +99,7 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          UiPresenter (change detection)
   Excavators/            (overview of digging and soil contact in Excavators/README.md) Modular excavator: components as data (records with mount points and joints),
                          ExcavatorDefinition (validated assembly), BuiltInParts, PartsCatalog,
+                         SoundTuning (EngineSound, HydraulicsSound, TravelSound: how a component sounds),
                          ExcavatorKinematics (forward kinematics), Excavator (pose, joints, motion, tool change,
                          digging), ToolLoad (a tool's soil: cut, hold, dump; rules in DigTuning; tools give their
                          cutting shape and outline as ToolDigging), ToolContact (the tool's depth in the soil; a
@@ -111,7 +115,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   GameLoop.cs, IGame.cs  Host-independent loop driving an IGame (simulates only while Playing)
   GameScene.cs           Current IGame: a World with the excavator entity, the soil and cameras;
                          respawns it from a catalog selection and cycles its tools
-  GameSceneSystems.cs    The scene's world systems: player input, machine, digging and soil settling, camera
+  GameSceneSystems.cs    The scene's world systems: player input, machine, digging and soil settling, camera,
+                         machine audio
 src/Bagger.Web/          WASM host: GameHost ([JSExport]), Interop/ ([JSImport]), wwwroot/ (HTML/JS/CSS;
                          ui.js is the generic screen renderer (mouse hover focuses items) and the corner garage
                          button, hud.js shows the HUD and key help, storage.js wraps localStorage, audio.js plays

@@ -256,6 +256,7 @@ public sealed record EngineState(
         $"state={GameState} screens=[{string.Join(',', Screens)}] focused={FocusedItem} " +
         $"showFps={ShowFrameRate} fps={FramesPerSecond:0.#} language={Language} units={UnitSystem} menuOpen={MenuOpen} excavator={Excavator} camera={CameraMode} version={Version} level={Level} soil={SoilVolume} toolFill={ToolFill} toolCapacity={ToolCapacity} toolDepth={ToolDepth} cutting={IsCutting} chunksRebuilt={ChunksRebuiltLastFrame} " +
         $"audio={Audio.State}/{Audio.OneShotsPlayed}/{Audio.OutputLevel:0.####} volume={Audio.MasterVolume}/{Audio.EffectsVolume}/{(Audio.Muted ? "muted" : "on")}/{Audio.MasterGain:0.####} " +
+        $"voices=[{string.Join(',', Audio.Voices.Select(v => $"{v.Id}:{v.Gain:0.###}@{v.Rate:0.###}"))}] engineLoad={Audio.EngineLoad:0.###} " +
         $"events=[{string.Join(',', RecentEvents.Select(e => $"{e.Type}@{e.Tick}"))}] keyHelp={KeyHelpVisible} device={ActiveInputDevice} gamepad={GamepadConnected}/{GamepadStyle} " +
         $"touch={TouchControlsVisible}/{TouchMode} pixelRatio={PixelRatio} fullscreen={Display.Fullscreen} (supported: {Display.FullscreenSupported})";
 }
@@ -291,7 +292,16 @@ public sealed record AudioStateSnapshot(
     int MasterVolume,
     int EffectsVolume,
     bool Muted,
-    double MasterGain);
+    double MasterGain,
+    IReadOnlyList<VoiceState> Voices,
+    double EngineLoad)
+{
+    /// <summary>The looped voice <paramref name="id"/> of the last frame, or null when it is silent.</summary>
+    public VoiceState? Voice(string id) => Voices.FirstOrDefault(voice => voice.Id == id);
+}
+
+/// <summary>Mirror of Bagger.Core.Diagnostics.VoiceSnapshot.</summary>
+public sealed record VoiceState(string Id, double Gain, double Rate);
 
 /// <summary>Mirror of Bagger.Core.Simulation.EventRecord: a delivered game event.</summary>
 public sealed record EventState(long Tick, string Type);

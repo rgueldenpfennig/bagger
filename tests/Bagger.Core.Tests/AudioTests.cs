@@ -43,6 +43,71 @@ public sealed class AudioTests
     }
 
     [TestMethod]
+    public void AudioBatch_StoresLoopsApartFromOneShotsAndGrows()
+    {
+        var batch = new AudioBatch(capacity: 1);
+
+        batch.AddOneShot(9);
+        batch.AddLoop(3, 0.5f, 2f);
+        batch.AddLoop(4, 0f, 1f);
+
+        Assert.AreEqual((1, 2), (batch.Count, batch.LoopCount));
+        Assert.AreEqual((3, 0.5f, 2f), batch.GetLoop(0));
+        CollectionAssert.AreEqual(new[] { 3f, 0.5f, 2f, 4f, 0f, 1f }, batch.Loops.ToArray());
+        batch.Clear();
+        Assert.AreEqual((0, 0), (batch.Count, batch.LoopCount));
+        Assert.IsTrue(batch.Loops.IsEmpty);
+    }
+
+    [TestMethod]
+    public void AudioBatch_InvalidLoops_Throw()
+    {
+        var batch = new AudioBatch();
+        batch.AddLoop(1, 1f, 1f);
+
+        Assert.ThrowsExactly<ArgumentException>(() => batch.AddLoop(1, 0.5f, 1f), "A clip loops at most once.");
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => batch.AddLoop(-1, 1f, 1f));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => batch.AddLoop(2, -1f, 1f));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => batch.AddLoop(2, 1f, 0f));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => batch.GetLoop(1));
+    }
+
+    [TestMethod]
+    public void SoundPlayer_Loops_GoOutWithTheFrameAndOnlyWhileAskedFor()
+    {
+        var device = new FakeAudioDevice();
+        var player = new SoundPlayer(device, [ClipA, ClipB]);
+
+        Assert.IsTrue(player.PlayLoop("hum", ClipA.Id, 0.5f, 1.25f));
+        player.PlayOneShot(ClipB.Id);
+        player.EndFrame();
+        var playing = player.Snapshot().Voices;
+        player.EndFrame();
+
+        CollectionAssert.AreEqual(new[] { (ClipA.Id, 0.5f, 1.25f) }, device.LoopSubmits[0]);
+        CollectionAssert.AreEqual(new[] { (ClipB.Id, 1f, 1f) }, device.Submits[0]);
+        Assert.AreEqual(new VoiceSnapshot("hum", 0.5, 1.25), playing.Single());
+        Assert.IsEmpty(device.LoopSubmits[1], "A loop that is not asked for again stops.");
+        Assert.IsEmpty(player.Snapshot().Voices);
+    }
+
+    [TestMethod]
+    public void SoundPlayer_NotRunning_DropsLoops()
+    {
+        var device = new FakeAudioDevice(AudioState.Locked);
+        var player = new SoundPlayer(device, [ClipA]);
+
+        var played = player.PlayLoop("hum", ClipA.Id, 1f, 1f);
+        player.EndFrame();
+
+        Assert.IsFalse(played);
+        Assert.IsEmpty(device.LoopSubmits);
+        Assert.IsEmpty(player.Snapshot().Voices);
+        Assert.ThrowsExactly<ArgumentException>(() => player.PlayLoop("hum", 99, 1f, 1f));
+        Assert.ThrowsExactly<ArgumentException>(() => player.PlayLoop(string.Empty, ClipA.Id, 1f, 1f));
+    }
+
+    [TestMethod]
     public void AudioBatch_InvalidArguments_Throw()
     {
         var batch = new AudioBatch();
@@ -335,6 +400,20 @@ public sealed class AudioTests
     }
 
     [TestMethod]
+    public void AudioSnapshot_ComparesVoicesByValue()
+    {
+        var playing = AudioSnapshot.Unavailable with { Voices = [new VoiceSnapshot("engine", 0.5, 1)], EngineLoad = 0.25 };
+        var same = AudioSnapshot.Unavailable with { Voices = [new VoiceSnapshot("engine", 0.5, 1)], EngineLoad = 0.25 };
+
+        Assert.AreEqual(playing, same);
+        Assert.AreEqual(playing.GetHashCode(), same.GetHashCode());
+        Assert.AreNotEqual(playing, same with { Voices = [new VoiceSnapshot("engine", 0.5, 1.5)] });
+        Assert.AreNotEqual(playing, same with { EngineLoad = 0.5 });
+        Assert.AreNotEqual(playing, AudioSnapshot.Unavailable);
+        Assert.IsFalse(playing.Equals(null));
+    }
+
+    [TestMethod]
     public void EngineSnapshotJson_ContainsTheAudioSection()
     {
         var (shell, _) = CreateShell();
@@ -343,7 +422,7 @@ public sealed class AudioTests
 
         var json = EngineSnapshotJson.Serialize(shell.Snapshot());
 
-        StringAssert.Contains(json, "\"audio\":{\"state\":\"Running\",\"oneShotsPlayed\":1,\"outputLevel\":0,\"masterVolume\":80,\"effectsVolume\":100,\"muted\":false,\"masterGain\":0.64}");
+        StringAssert.Contains(json, "\"audio\":{\"state\":\"Running\",\"oneShotsPlayed\":1,\"outputLevel\":0,\"masterVolume\":80,\"effectsVolume\":100,\"muted\":false,\"masterGain\":0.64,\"voices\":[],\"engineLoad\":0}");
         Assert.AreEqual(shell.Snapshot().Audio, EngineSnapshotJson.Deserialize(json).Audio);
     }
 
