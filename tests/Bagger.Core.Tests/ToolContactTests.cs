@@ -20,7 +20,6 @@ public sealed class ToolContactTests
     private static readonly ControlInput Lower = new(0, 0, 0, Boom: -1, 0, 0);
     private static readonly ControlInput Raise = new(0, 0, 0, Boom: 1, 0, 0);
     private static readonly ControlInput StickIn = new(0, 0, 0, 0, Stick: -1, 0);
-    private static readonly ControlInput Curl = new(0, 0, 0, 0, 0, Tool: -1);
 
     [TestMethod]
     public void Depth_IsHowFarTheLowestOutlinePointLiesBelowTheSurface()
@@ -101,22 +100,35 @@ public sealed class ToolContactTests
     [TestMethod]
     [DataRow(-1f, 0f, 0f, DisplayName = "lower")]
     [DataRow(0f, -1f, 0f, DisplayName = "stick in")]
-    [DataRow(0f, 0f, -1f, DisplayName = "curl")]
-    public void PushingAFullBucketIntoTheSoil_StopsAtThePushDepthAndRemovesNothing(float boom, float stick, float tool)
+    public void PullingAFullBucketThroughTheSoil_EdgeFirst_SlicesOnAndRemovesNothing(float boom, float stick, float tool)
     {
         var soil = new HeightfieldSoil();
         var cup = BuiltInParts.Bucket with { Id = "cup", Capacity = 0.001f };
-        var excavator = Touching(soil, cup);
-        Run(excavator, soil, StickIn, 60, until: () => excavator.FillVolume >= cup.Capacity);
-        Assert.AreEqual(cup.Capacity, excavator.FillVolume, 1e-9, "Full after its first cut.");
-        Assert.IsLessThanOrEqualTo(DigTuning.MaxPushDepth, excavator.ToolDepth, "Still in contact.");
+        var excavator = Full(soil, cup);
+        var volume = soil.TotalVolume;
+        var slowest = 1f;
+
+        var deepest = Run(excavator, soil, new ControlInput(0, 0, 0, boom, stick, tool), 180, () => slowest = MathF.Min(slowest, excavator.DigResistance));
+
+        Assert.IsGreaterThan(DigTuning.MaxPushDepth + 0.05f, deepest, "A full bucket that leads with its edge finishes the stroke.");
+        Assert.IsLessThan(1f, slowest, "The soil still resists it.");
+        Assert.AreEqual(volume, soil.TotalVolume, "A full bucket removes no soil.");
+        Assert.AreEqual(cup.Capacity, excavator.FillVolume, 1e-9);
+        Assert.IsFalse(excavator.IsCutting);
+    }
+
+    [TestMethod]
+    public void PullingAFullBucketIn_TooSlowlyToSlice_StopsAtThePushDepth()
+    {
+        var soil = new HeightfieldSoil();
+        var cup = BuiltInParts.Bucket with { Id = "cup", Capacity = 0.001f };
+        var excavator = Full(soil, cup);
         var volume = soil.TotalVolume;
 
-        var deepest = Run(excavator, soil, new ControlInput(0, 0, 0, boom, stick, tool), 180);
+        var deepest = Run(excavator, soil, StickIn with { Stick = -0.015f }, 600);
 
         Assert.IsLessThanOrEqualTo(DigTuning.MaxPushDepth + DepthTolerance, deepest);
         Assert.AreEqual(volume, soil.TotalVolume, "A full bucket removes no soil.");
-        Assert.IsFalse(excavator.IsCutting);
     }
 
     [TestMethod]
@@ -307,6 +319,16 @@ public sealed class ToolContactTests
         excavator.Joints = new JointAngles(0, above, -1.3f, -1.0f);
         excavator.Dig(soil, Dt);
         Assert.AreEqual(depth, excavator.ToolDepth, 1e-3f, "The teeth touch the soil.");
+        return excavator;
+    }
+
+    // An excavator whose small `cup` filled with its first cut while its teeth just touch `soil` (see Touching).
+    private static Excavator Full(HeightfieldSoil soil, Bucket cup)
+    {
+        var excavator = Touching(soil, cup);
+        Run(excavator, soil, StickIn, 60, until: () => !excavator.Load.HasRoom(cup));
+        Assert.AreEqual(cup.Capacity, excavator.FillVolume, 1e-9, "Full after its first cut.");
+        Assert.IsLessThanOrEqualTo(DigTuning.MaxPushDepth, excavator.ToolDepth, "Still in contact.");
         return excavator;
     }
 

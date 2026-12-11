@@ -93,18 +93,32 @@ public sealed class ToolLoad
 
     /// <summary>
     /// True when <paramref name="tool"/>, placed by <paramref name="toolTransform"/> and moving at
-    /// <paramref name="tipVelocity"/>, would cut: it digs, it has room left and its tip moves at least
-    /// <see cref="DigTuning.MinCuttingSpeed"/> along the direction its opening faces. Whether there is soil to cut is up
-    /// to the soil (<see cref="ISoilVolume.VolumeInside"/>).
+    /// <paramref name="tipVelocity"/>, would cut: it slices (see <see cref="WouldSlice"/>) and it has room left.
+    /// Whether there is soil to cut is up to the soil (<see cref="ISoilVolume.VolumeInside"/>).
     /// </summary>
     public bool WouldCut(ITool tool, in Matrix4x4 toolTransform, Vector3 tipVelocity)
     {
         ArgumentNullException.ThrowIfNull(tool);
-        return Digging(tool) is { } digging && CanCut(tool, Opening(digging, toolTransform), tipVelocity);
+        return HasRoom(tool) && WouldSlice(tool, toolTransform, tipVelocity);
+    }
+
+    /// <summary>
+    /// True when <paramref name="tool"/>, placed by <paramref name="toolTransform"/> and moving at
+    /// <paramref name="tipVelocity"/>, would slice through the soil: it digs and its tip moves at least
+    /// <see cref="DigTuning.MinCuttingSpeed"/> along the direction its opening faces, full or not. A full tool slices
+    /// through without taking soil in: what it sweeps spills over its sides and stays in the ground.
+    /// </summary>
+    public bool WouldSlice(ITool tool, in Matrix4x4 toolTransform, Vector3 tipVelocity)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        return Digging(tool) is { } digging && LeadsWithTheEdge(Opening(digging, toolTransform), tipVelocity);
     }
 
     private bool CanCut(ITool tool, Vector3 opening, Vector3 tipVelocity) =>
-        HasRoom(tool) && Vector3.Dot(tipVelocity, opening) >= DigTuning.MinCuttingSpeed;
+        HasRoom(tool) && LeadsWithTheEdge(opening, tipVelocity);
+
+    private static bool LeadsWithTheEdge(Vector3 opening, Vector3 tipVelocity) =>
+        Vector3.Dot(tipVelocity, opening) >= DigTuning.MinCuttingSpeed;
 
     private static Vector3 Opening(ToolDigging digging, in Matrix4x4 toolTransform) =>
         Vector3.Normalize(Vector3.TransformNormal(digging.OpeningNormal, toolTransform));

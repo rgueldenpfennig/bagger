@@ -91,13 +91,14 @@ public sealed class Excavator
 
     /// <summary>
     /// The force in N with which the soil resists the tool's cut, as of the last <see cref="Dig"/> (see
-    /// <see cref="DigForce.Cutting"/>): while its cutting edge is below the surface and it has room for soil; 0 otherwise.
+    /// <see cref="DigForce.Cutting"/>): while its cutting edge is below the surface, full or not (a full tool slices on
+    /// through the soil, see <see cref="ToolLoad.WouldSlice"/>); 0 otherwise.
     /// </summary>
     public float CuttingForce
     {
         get
         {
-            if (_digging is not { } digging || Load.DepthOfCut <= 0 || !Load.HasRoom(Definition.Tool))
+            if (_digging is not { } digging || Load.DepthOfCut <= 0)
             {
                 return 0;
             }
@@ -141,8 +142,8 @@ public sealed class Excavator
     /// <remarks>
     /// <para>
     /// The soil resists a cut: each of boom, stick and tool whose commanded motion drives the cutting edge into the
-    /// soil, the way the opening faces (not back first), while the edge is below the surface and the tool has room (a
-    /// <see cref="CuttingForce"/>), aims for <see cref="DigForce.SpeedScale"/> of its speed against its
+    /// soil, the way the opening faces (not back first), while the edge is below the surface (a
+    /// <see cref="CuttingForce"/>, full or not), aims for <see cref="DigForce.SpeedScale"/> of its speed against its
     /// <see cref="JointMotion.MaxForce"/>; every other joint aims for its full speed, and the swing is never slowed. The
     /// scale eases toward that target (<see cref="DigTuning.ResistanceTimeConstant"/>, at most
     /// <see cref="DigTuning.MaxResistanceStep"/> per step), so the arm never jerks. While the tool cuts or is deeper
@@ -150,10 +151,12 @@ public sealed class Excavator
     /// ignored.
     /// </para>
     /// <para>
-    /// The soil pushes back on a tool that would not cut in this step (see <see cref="ToolLoad.WouldCut"/>, and no soil
-    /// inside its cutting shape counts as no cut): boom, stick and tool are checked in that order, and a step that would
-    /// take the tool deeper than <see cref="DigTuning.MaxPushDepth"/>, and deeper than it already is, stops short where
-    /// it reaches that depth and the joint stops. The swing is never blocked.
+    /// The soil pushes back on a tool that would not slice through it in this step (see
+    /// <see cref="ToolLoad.WouldSlice"/>: back first or too slow; no soil inside its cutting shape counts as no slice):
+    /// boom, stick and tool are checked in that order, and a step that would take the tool deeper than
+    /// <see cref="DigTuning.MaxPushDepth"/>, and deeper than it already is, stops short where it reaches that depth and
+    /// the joint stops. A full tool that leads with its edge is not blocked, so a stroke can be finished: it slices on
+    /// through the soil against the same resistance, without taking more soil in. The swing is never blocked.
     /// </para>
     /// </remarks>
     public void Update(in ControlInput input, float dt, PlayArea area, ISoilVolume? ground = null)
@@ -236,14 +239,14 @@ public sealed class Excavator
     }
 
     // Moves the arm from the current angles toward `target` (the joints' free step, at `pose`) one joint at a time, and
-    // cuts short every boom, stick or tool step that pushes the tool too deep (see Update). Returns the tool's depth at
+    // cuts short every boom, stick or tool step that pushes the tool too deep without slicing (see Update). Returns the tool's depth at
     // the resulting angles.
     private float Push(ISoilVolume ground, ToolDigging digging, VehiclePose pose, ref JointAngles target, ref JointAngles speeds, float dt)
     {
         var arm = new ArmChain(Definition, pose, target.Swing);
         var toolTarget = arm.Tool(target);
         var velocity = (Vector3.Transform(Definition.Tool.TipPosition, toolTarget) - ToolTip) / dt;
-        if (Load.WouldCut(Definition.Tool, toolTarget, velocity)
+        if (Load.WouldSlice(Definition.Tool, toolTarget, velocity)
             && DigForce.DepthOfCut(ground, Definition.Tool, digging, toolTarget) > 0
             && ground.VolumeInside(digging.CuttingShape.Transform(toolTarget)) > 0)
         {

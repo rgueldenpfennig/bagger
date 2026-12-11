@@ -237,6 +237,23 @@ public sealed class ToolLoadTests
     }
 
     [TestMethod]
+    public void WouldSlice_NeedsTheTipMovingAlongTheOpeningFastEnough_FullOrNot()
+    {
+        var soil = new HeightfieldSoil();
+        var empty = new ToolLoad();
+        var full = Filled(soil);
+        var facing = Facing(Vector3.Zero);
+        var fast = Vector3.UnitX * (DigTuning.MinCuttingSpeed * 2);
+
+        Assert.IsTrue(empty.WouldSlice(BuiltInParts.Bucket, facing, fast), "Opening leading.");
+        Assert.IsTrue(full.WouldSlice(BuiltInParts.Bucket, facing, fast), "A full tool slices on.");
+        Assert.IsFalse(full.WouldSlice(BuiltInParts.Bucket, facing, -fast), "Back first.");
+        Assert.IsFalse(full.WouldSlice(BuiltInParts.Bucket, facing, fast * 0.25f), "Too slow.");
+        Assert.IsFalse(full.WouldSlice(new NonDiggingTool(), facing, fast), "Does not dig.");
+        Assert.ThrowsExactly<ArgumentNullException>(() => full.WouldSlice(null!, facing, fast));
+    }
+
+    [TestMethod]
     public void Step_PouringOutBeyondTheSoil_KeepsTheSoilInTheTool()
     {
         var soil = new HeightfieldSoil();

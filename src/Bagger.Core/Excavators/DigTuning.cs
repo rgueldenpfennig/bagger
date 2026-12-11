@@ -13,9 +13,10 @@ public static class DigTuning
     public const float MinCuttingSpeed = 0.05f;
 
     /// <summary>
-    /// How deep (m) the tool may be pushed into the soil while it does not cut: back-first, full, or too slow. A boom,
-    /// stick or tool step that would push it deeper stops short (see <see cref="Excavator.Update"/>), and the machine
-    /// cannot drive while the tool is deeper than this.
+    /// How deep (m) the tool may be pushed into the soil while it does not slice through it: back-first or too slow (a
+    /// full tool that leads with its edge slices on, see <see cref="ToolLoad.WouldSlice"/>). A boom, stick or tool step
+    /// that would push it deeper stops short (see <see cref="Excavator.Update"/>), and the machine cannot drive while
+    /// the tool is deeper than this.
     /// </summary>
     public const float MaxPushDepth = 0.1f;
 

@@ -147,6 +147,37 @@ public sealed class DiggingTests
     }
 
     [TestMethod]
+    [DataRow(-1f, 0f, DisplayName = "stick in")]
+    [DataRow(-1f, -0.5f, DisplayName = "stick in and curl")]
+    public void FullBucket_FinishesTheStrokeThroughTheSoil_WithoutTakingMore(float stick, float tool)
+    {
+        // A small bucket with its teeth 0.3 m deep fills early in the stroke, while the stick still pulls it deeper: the
+        // stroke carries on through the soil and brings it out, without the boom.
+        var cup = BuiltInParts.Bucket with { Id = "cup", Capacity = 0.05f };
+        var excavator = new Excavator(ExcavatorDefinitionTests.Default(tool: cup), GameScene.SpawnPose) { Joints = Opened };
+        var soil = new HeightfieldSoil(surface: (_, _) => excavator.ToolTip.Y + 0.3f);
+        excavator.Dig(soil, Dt);
+        var input = new ControlInput(0, 0, 0, 0, stick, tool);
+        var start = soil.TotalVolume;
+        var full = -1;
+        var deepest = 0f;
+        var ticks = 0;
+        for (; ticks < 600 && (full < 0 || excavator.ToolDepth > 0); ticks++)
+        {
+            excavator.Update(input, Dt, Area, soil);
+            excavator.Dig(soil, Dt);
+            Assert.AreEqual(start, soil.TotalVolume + excavator.FillVolume, 1e-6, $"Tick {ticks}: soil + tool volume.");
+            full = full < 0 && !excavator.Load.HasRoom(cup) ? ticks : full;
+            deepest = full >= 0 ? MathF.Max(deepest, excavator.ToolDepth) : deepest;
+        }
+
+        Assert.IsGreaterThanOrEqualTo(0, full, "It filled.");
+        Assert.IsGreaterThan(DigTuning.MaxPushDepth, deepest, "Full deep in the soil.");
+        Assert.AreEqual(0f, excavator.ToolDepth, $"Out of the soil after {ticks} ticks.");
+        Assert.AreEqual(cup.Capacity, excavator.FillVolume, 1e-6, "Full, and no more.");
+    }
+
+    [TestMethod]
     public void Resistance_AfterTheCut_IsBackAtFullSpeedWithinHalfASecond()
     {
         var definition = ExcavatorDefinitionTests.Default(tool: BuiltInParts.Bucket with { Id = "huge", Capacity = 1000 });
