@@ -97,9 +97,11 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
   Excavators/            (overview of digging and soil contact in Excavators/README.md) Modular excavator: components as data (records with mount points and joints),
                          ExcavatorDefinition (validated assembly), BuiltInParts, PartsCatalog,
                          ExcavatorKinematics (forward kinematics), Excavator (pose, joints, motion, tool change,
-                         digging), ToolLoad (a tool's soil: cut, hold, dump; rules in DigTuning; tools give their
-                         cutting shape and outline as ToolDigging), ToolContact (the tool's depth in the soil; a
-                         step that does not cut stops at DigTuning.MaxPushDepth, see Excavator.Update),
+                         digging), ToolLoad (a tool's soil: cut the swept slice, hold, dump; rules in DigTuning;
+                         tools give their cutting shape and outline as ToolDigging), DigForce (the soil's cutting
+                         force and the speed scale of joints that push the cut, against JointMotion.MaxForce),
+                         ToolContact (the tool's depth in the soil; a step that does not cut stops at
+                         DigTuning.MaxPushDepth, but a full tool leading with its edge slices on, see Excavator.Update),
                          Motion (arcade kinematic drive and joint model; tuning lives in the components),
                          PlayArea (keeps the undercarriage on the soil), VehicleGrounding (height, pitch and
                          roll from the soil under the footprint), ExcavatorCamera (chase and cab views),

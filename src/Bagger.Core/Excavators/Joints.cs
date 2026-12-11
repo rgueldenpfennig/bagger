@@ -69,13 +69,21 @@ public sealed record JointDefinition(JointKind Kind, Vector3 Axis, float MinAngl
     public Matrix4x4 Rotation(float angle) => Matrix4x4.CreateFromAxisAngle(Axis, angle);
 }
 
-/// <summary>How fast a joint moves: its top speed under full input and how quickly it gets there.</summary>
+/// <summary>
+/// How fast a joint moves: its top speed under full input and how quickly it gets there, and how hard it can push the
+/// tool's cutting edge into the soil.
+/// </summary>
 /// <param name="MaxSpeed">Angular speed at full input in radians per second.</param>
 /// <param name="Acceleration">
 /// Angular acceleration in radians per second squared. It eases the joint in when it starts, out when it stops, and
 /// before a limit, so the motion never jerks.
 /// </param>
-public readonly record struct JointMotion(float MaxSpeed, float Acceleration);
+/// <param name="MaxForce">
+/// The hydraulic limit: the largest force in newtons the joint's cylinders exert at the cutting edge (a spec sheet's
+/// "bucket digging force" or "stick digging force"). The soil slows a joint the more, the closer its digging force
+/// comes to this (see <see cref="DigForce.SpeedScale"/>). Infinite for a joint the soil never slows, like the swing.
+/// </param>
+public readonly record struct JointMotion(float MaxSpeed, float Acceleration, float MaxForce = float.PositiveInfinity);
 
 /// <summary>An angle (radians), or an angular speed (radians per second), for each joint.</summary>
 /// <param name="Swing">Slewing ring yaw.</param>

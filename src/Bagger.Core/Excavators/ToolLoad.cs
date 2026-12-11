@@ -23,13 +23,34 @@ public sealed class ToolLoad
     public bool IsCutting { get; private set; }
 
     /// <summary>
+    /// How deep the cutting edge was below the soil surface in the last <see cref="Step"/> in meters, at most the
+    /// opening's length (see <see cref="DigForce.DepthOfCut"/>); 0 above the soil and for a tool that does not dig.
+    /// </summary>
+    public float DepthOfCut { get; private set; }
+
+    /// <summary>
+    /// How fast the cutting edge moved along the direction the opening faces in the last <see cref="Step"/>, in m/s; 0
+    /// when it moved back-first or not at all.
+    /// </summary>
+    public float CuttingSpeed { get; private set; }
+
+    /// <summary>True when the tool has room left for soil (more than <see cref="DigTuning.FullTolerance"/>).</summary>
+    public bool HasRoom(ITool tool)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        return tool.Capacity - FillVolume > DigTuning.FullTolerance;
+    }
+
+    /// <summary>
     /// Lets <paramref name="tool"/>, placed in the world by <paramref name="toolTransform"/> (rigid) and moving at
     /// <paramref name="tipVelocity"/> (m/s), work <paramref name="soil"/> for <paramref name="dt"/> seconds.
     /// <list type="bullet">
     /// <item>
     /// Cutting: while the tool tip moves at least <see cref="DigTuning.MinCuttingSpeed"/> along the direction the
-    /// opening faces, the soil inside the tool's cutting shape is removed and added to <see cref="FillVolume"/>, up to
-    /// the tool's capacity.
+    /// opening faces, soil inside the tool's cutting shape is removed and added to <see cref="FillVolume"/>, up to the
+    /// tool's capacity. In one step the tool takes at most the slice its cutting edge sweeps: cutting width ×
+    /// <see cref="DepthOfCut"/> × the edge's displacement along the opening's direction (plus
+    /// <see cref="DigTuning.SweptVolumeTolerance"/>), so it fills gradually while it is dragged through the soil.
     /// </item>
     /// <item>
     /// Dumping: while the opening is tilted more than <see cref="DigTuning.HoldAngle"/> from straight up and the tool
@@ -45,15 +66,20 @@ public sealed class ToolLoad
         ArgumentNullException.ThrowIfNull(tool);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dt);
         IsCutting = false;
+        DepthOfCut = 0;
+        CuttingSpeed = 0;
         if (Digging(tool) is not { } digging)
         {
             return;
         }
 
         var opening = Opening(digging, toolTransform);
+        DepthOfCut = DigForce.DepthOfCut(soil, tool, digging, toolTransform);
+        CuttingSpeed = MathF.Max(0, Vector3.Dot(tipVelocity, opening));
         if (CanCut(tool, opening, tipVelocity))
         {
-            var removed = soil.Remove(digging.CuttingShape.Transform(toolTransform), tool.Capacity - FillVolume);
+            var swept = (double)digging.CuttingWidth * DepthOfCut * CuttingSpeed * dt * (1 + DigTuning.SweptVolumeTolerance);
+            var removed = soil.Remove(digging.CuttingShape.Transform(toolTransform), Math.Min(tool.Capacity - FillVolume, swept));
             FillVolume += removed;
             IsCutting = removed > 0;
         }
@@ -67,18 +93,32 @@ public sealed class ToolLoad
 
     /// <summary>
     /// True when <paramref name="tool"/>, placed by <paramref name="toolTransform"/> and moving at
-    /// <paramref name="tipVelocity"/>, would cut: it digs, it has room left and its tip moves at least
-    /// <see cref="DigTuning.MinCuttingSpeed"/> along the direction its opening faces. Whether there is soil to cut is up
-    /// to the soil (<see cref="ISoilVolume.VolumeInside"/>).
+    /// <paramref name="tipVelocity"/>, would cut: it slices (see <see cref="WouldSlice"/>) and it has room left.
+    /// Whether there is soil to cut is up to the soil (<see cref="ISoilVolume.VolumeInside"/>).
     /// </summary>
     public bool WouldCut(ITool tool, in Matrix4x4 toolTransform, Vector3 tipVelocity)
     {
         ArgumentNullException.ThrowIfNull(tool);
-        return Digging(tool) is { } digging && CanCut(tool, Opening(digging, toolTransform), tipVelocity);
+        return HasRoom(tool) && WouldSlice(tool, toolTransform, tipVelocity);
+    }
+
+    /// <summary>
+    /// True when <paramref name="tool"/>, placed by <paramref name="toolTransform"/> and moving at
+    /// <paramref name="tipVelocity"/>, would slice through the soil: it digs and its tip moves at least
+    /// <see cref="DigTuning.MinCuttingSpeed"/> along the direction its opening faces, full or not. A full tool slices
+    /// through without taking soil in: what it sweeps spills over its sides and stays in the ground.
+    /// </summary>
+    public bool WouldSlice(ITool tool, in Matrix4x4 toolTransform, Vector3 tipVelocity)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        return Digging(tool) is { } digging && LeadsWithTheEdge(Opening(digging, toolTransform), tipVelocity);
     }
 
     private bool CanCut(ITool tool, Vector3 opening, Vector3 tipVelocity) =>
-        tool.Capacity - FillVolume > DigTuning.FullTolerance && Vector3.Dot(tipVelocity, opening) >= DigTuning.MinCuttingSpeed;
+        HasRoom(tool) && LeadsWithTheEdge(opening, tipVelocity);
+
+    private static bool LeadsWithTheEdge(Vector3 opening, Vector3 tipVelocity) =>
+        Vector3.Dot(tipVelocity, opening) >= DigTuning.MinCuttingSpeed;
 
     private static Vector3 Opening(ToolDigging digging, in Matrix4x4 toolTransform) =>
         Vector3.Normalize(Vector3.TransformNormal(digging.OpeningNormal, toolTransform));

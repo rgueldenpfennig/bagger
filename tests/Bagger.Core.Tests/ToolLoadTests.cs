@@ -52,21 +52,56 @@ public sealed class ToolLoadTests
     }
 
     [TestMethod]
-    public void Step_SweepingIntoFlatSoil_RemovesTheSweptVolumeIntoTheTool()
+    public void Step_InOneStep_TakesTheSliceTheCuttingEdgeSweeps()
     {
         var soil = new HeightfieldSoil();
         var before = soil.TotalVolume;
         var load = new ToolLoad();
+        var tool = BuiltInParts.Bucket;
+        var speed = 1.2f;
 
-        Sweep(load, soil, BuiltInParts.Bucket, from: -1, to: 1, bottom: -0.3f);
+        // The bucket already sits 0.3 m deep in the soil, with much more soil inside its cutting box than one step takes.
+        var placed = AtDepth(tool, 0, 0.3f);
+        Assert.IsGreaterThan(0.1, soil.VolumeInside(tool.Digging!.CuttingShape.Transform(placed)));
+        load.Step(soil, tool, placed, new Vector3(speed, 0, 0), Dt);
 
-        // Every sample the box passed over lost 0.3 m: 3 rows (z = −0.25, 0, 0.25) of the 0.92 m wide box and the
-        // 11 columns from x = −1.25 to 1.25 under the 0.67 m deep box moving from −1 to 1.
-        var expected = 0.3 * (3 * 0.25) * (11 * 0.25);
-        Assert.AreEqual(expected, load.FillVolume, 1e-4);
+        var swept = tool.Digging.CuttingWidth * 0.3 * speed * Dt;
+        Assert.IsTrue(load.IsCutting);
+        Assert.AreEqual(0.3f, load.DepthOfCut, 1e-5f);
+        Assert.AreEqual(speed, load.CuttingSpeed, 1e-5f);
+        Assert.AreEqual(swept * (1 + DigTuning.SweptVolumeTolerance), load.FillVolume, swept * 1e-5, "Width × depth of cut × displacement, plus the tolerance.");
         Assert.AreEqual(before - load.FillVolume, soil.TotalVolume, VolumeTolerance, "The removed soil is in the tool.");
-        Assert.AreEqual(-0.3f, soil.SurfaceHeight(0, 0), 1e-4f);
-        Assert.AreEqual(0f, soil.SurfaceHeight(0, 0.5f), "Beside the box the soil stays.");
+    }
+
+    [TestMethod]
+    [DataRow(0.5f)]
+    [DataRow(2f)]
+    public void Step_DraggingAtAConstantDepthOfCut_FillsAfterTheSweptDistance(float speed)
+    {
+        // 0.7 m³ / (0.92 m × 0.3 m) ≈ 2.5 m. Centered between two sample rows, the 0.92 m wide box covers four rows of
+        // the 0.25 m grid, so the soil under it never runs short.
+        var soil = new HeightfieldSoil();
+        var before = soil.TotalVolume;
+        var load = new ToolLoad();
+        var tool = BuiltInParts.Bucket;
+        var expected = tool.Capacity / (tool.Digging!.CuttingWidth * 0.3f);
+        var sweptPerStep = tool.Digging.CuttingWidth * 0.3 * speed * Dt;
+        var distance = 0f;
+        var steps = 0;
+
+        while (load.FillVolume < tool.Capacity - 1e-9 && steps < 10_000)
+        {
+            var fill = load.FillVolume;
+            load.Step(soil, tool, AtDepth(tool, -10 + distance, 0.3f, z: 0.125f), new Vector3(speed, 0, 0), Dt);
+            Assert.IsLessThanOrEqualTo(sweptPerStep * (1 + DigTuning.SweptVolumeTolerance + 1e-5), load.FillVolume - fill, $"Step {steps}.");
+            Assert.AreEqual(before, soil.TotalVolume + load.FillVolume, 1e-6);
+            distance += speed * Dt;
+            steps++;
+        }
+
+        Assert.AreEqual(tool.Capacity, load.FillVolume, 1e-9);
+        Assert.IsInRange(expected * 0.9f, expected * 1.1f, distance, $"Filled after {distance} m, expected about {expected} m.");
+        Assert.IsGreaterThan(30, steps, "Gradually, not in one step.");
     }
 
     [TestMethod]
@@ -120,7 +155,8 @@ public sealed class ToolLoadTests
 
         Sweep(load, soil, BuiltInParts.Bucket, from: -1, to: 1, bottom: -0.3f);
 
-        Assert.AreEqual(0.1 * (3 * 0.25) * (11 * 0.25), load.FillVolume, 1e-4, "Only the 0.1 m down to the floor.");
+        Assert.IsLessThanOrEqualTo(0.1 * (3 * 0.25) * (11 * 0.25), load.FillVolume, "At most the 0.1 m down to the floor.");
+        Assert.IsGreaterThan(0.0, load.FillVolume);
         Assert.AreEqual(-0.1f, soil.SurfaceHeight(0, 0), 1e-6f);
     }
 
@@ -201,6 +237,23 @@ public sealed class ToolLoadTests
     }
 
     [TestMethod]
+    public void WouldSlice_NeedsTheTipMovingAlongTheOpeningFastEnough_FullOrNot()
+    {
+        var soil = new HeightfieldSoil();
+        var empty = new ToolLoad();
+        var full = Filled(soil);
+        var facing = Facing(Vector3.Zero);
+        var fast = Vector3.UnitX * (DigTuning.MinCuttingSpeed * 2);
+
+        Assert.IsTrue(empty.WouldSlice(BuiltInParts.Bucket, facing, fast), "Opening leading.");
+        Assert.IsTrue(full.WouldSlice(BuiltInParts.Bucket, facing, fast), "A full tool slices on.");
+        Assert.IsFalse(full.WouldSlice(BuiltInParts.Bucket, facing, -fast), "Back first.");
+        Assert.IsFalse(full.WouldSlice(BuiltInParts.Bucket, facing, fast * 0.25f), "Too slow.");
+        Assert.IsFalse(full.WouldSlice(new NonDiggingTool(), facing, fast), "Does not dig.");
+        Assert.ThrowsExactly<ArgumentNullException>(() => full.WouldSlice(null!, facing, fast));
+    }
+
+    [TestMethod]
     public void Step_PouringOutBeyondTheSoil_KeepsTheSoilInTheTool()
     {
         var soil = new HeightfieldSoil();
@@ -264,11 +317,20 @@ public sealed class ToolLoadTests
         return cutting;
     }
 
-    // A tool frame at `position` whose opening faces +X (the opening's edge runs vertically).
-    private static Matrix4x4 Facing(Vector3 position, ITool? tool = null)
+    // A tool frame at `position` whose opening faces +X with its cutting edge at the bottom, as when the stick pulls the
+    // bucket through the soil (the opening's edge runs vertically).
+    internal static Matrix4x4 Facing(Vector3 position, ITool? tool = null)
     {
         var normal = (tool ?? BuiltInParts.Bucket).Digging?.OpeningNormal ?? Vector3.UnitX;
-        return Matrix4x4.CreateRotationZ(-MathF.Atan2(normal.Y, normal.X)) * Matrix4x4.CreateTranslation(position);
+        return Matrix4x4.CreateRotationZ(MathF.PI - MathF.Atan2(normal.Y, normal.X)) * Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(position);
+    }
+
+    // A tool frame whose opening faces +X with its cutting edge `depth` below a surface at 0, at x and z.
+    private static Matrix4x4 AtDepth(Bucket tool, float x, float depth, float z = 0)
+    {
+        var facing = Facing(Vector3.Zero, tool);
+        var tip = Vector3.Transform(tool.TipPosition, facing);
+        return facing * Matrix4x4.CreateTranslation(new Vector3(x, -depth, z) - tip);
     }
 
     // A tool frame at `position` whose bucket opening is tilted `degrees` from straight up.
