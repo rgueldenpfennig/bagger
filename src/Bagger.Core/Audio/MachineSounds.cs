@@ -28,8 +28,8 @@ public static class MachineSounds
     public const int ToolClunkClipId = 7;
 
     // MachineSounds.cs
-    /// <summary>A diesel's low, chugging rumble (loop).</summary>
-    public static SynthParameters Engine { get; } = new(Waveform.Sawtooth, 55, 55, new Envelope(0f, 1f, 0f), Noise: 0.3f, Gain: 0.5f, Seed: 2, Pulse: 25f, PulseDepth: 0.5f);
+    /// <summary>A diesel's deep, muffled hum with a soft beat (loop).</summary>
+    public static SynthParameters Engine { get; } = new(Waveform.Triangle, 36, 36, new Envelope(0f, 1f, 0f), Noise: 0.45f, Gain: 1f, Seed: 2, Pulse: 18f, PulseDepth: 0.3f, LowPass: 180f);
 
     /// <summary>The hydraulic pumps' whine (loop).</summary>
     public static SynthParameters Hydraulics { get; } = new(Waveform.Triangle, 420, 420, new Envelope(0f, 1f, 0f), Noise: 0.2f, Gain: 0.3f, Seed: 3);

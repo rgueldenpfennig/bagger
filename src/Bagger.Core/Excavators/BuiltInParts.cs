@@ -66,7 +66,7 @@ public static class BuiltInParts
         BoomJoint: JointDefinition.Limited(JointKind.Boom, Vector3.UnitZ, -45 * Degrees, 60 * Degrees, 20 * Degrees, new JointMotion(40 * Degrees, 250 * Degrees)),
         BoomCylinderBase: new Vector3(1.0f, 0.05f, 0.36f))
     {
-        EngineSound = new EngineSound(IdlePitch: 1f, FullPitch: 1.7f, IdleGain: 0.35f, FullGain: 0.8f, RiseRate: 2f, FallRate: 1.25f, PausedGain: 0.15f),
+        EngineSound = new EngineSound(IdlePitch: 1f, FullPitch: 1.4f, IdleGain: 0.35f, FullGain: 0.8f, RiseRate: 2f, FallRate: 1.25f, PausedGain: 0.15f),
         HydraulicsSound = new HydraulicsSound(FullJointSpeed: 1.2f, Gain: 0.5f, MinPitch: 0.85f, MaxPitch: 1.25f, ReliefGain: 0.5f, ReliefPitch: 1f),
     };
 

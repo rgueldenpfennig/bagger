@@ -116,7 +116,7 @@ public sealed class SoundLabTests : BrowserTest
         StringAssert.Contains(csharp, "// MachineSounds.cs");
         StringAssert.Contains(
             csharp,
-            "public static SynthParameters Engine { get; } = new(Waveform.Sawtooth, 55, 55, new Envelope(0f, 1f, 0f), Noise: 0.3f, Gain: 0.5f, Seed: 2, Pulse: 25f, PulseDepth: 0.5f);");
+            "public static SynthParameters Engine { get; } = new(Waveform.Triangle, 36, 36, new Envelope(0f, 1f, 0f), Noise: 0.45f, Gain: 1f, Seed: 2, Pulse: 18f, PulseDepth: 0.3f, LowPass: 180f);");
         foreach (var id in CSharpSounds.Keys)
         {
             StringAssert.Contains(csharp, $"public static SynthParameters {id.Split('.')[1]} {{ get; }}");

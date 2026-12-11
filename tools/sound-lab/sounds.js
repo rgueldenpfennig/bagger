@@ -20,8 +20,8 @@ globalThis.LAB_SOUNDS = [
   {
     csharp: 'MachineSounds.Engine',
     label: 'Machine: engine (loop)',
-    description: "A diesel's low, chugging rumble (loop).",
-    params: { waveform: 'Sawtooth', frequency: 55, endFrequency: 55, attack: 0, hold: 1, release: 0, noise: 0.3, gain: 0.5, seed: 2, pulse: 25, pulseDepth: 0.5, lowPass: 0 },
+    description: "A diesel's deep, muffled hum with a soft beat (loop).",
+    params: { waveform: 'Triangle', frequency: 36, endFrequency: 36, attack: 0, hold: 1, release: 0, noise: 0.45, gain: 1, seed: 2, pulse: 18, pulseDepth: 0.3, lowPass: 180 },
   },
   {
     csharp: 'MachineSounds.Hydraulics',
