@@ -43,7 +43,8 @@ Bagger.Core.Tests.
    camera rig is a world system in the *presentation* phase, so the camera also moves at 60 Hz,
    deterministically. While a menu pauses the game, no steps run, but every frame is still rendered.
 3. **Render.** `GameScene.Render(graphics, alpha)` runs once per display frame:
-   1. `Clear(SkyColor)` fills the background with the sky color (0.53, 0.71, 0.88).
+   1. `Clear(ClearColor)` fills the background with the sky: `GameScene.SkyColor` (sRGB (0.53, 0.71, 0.88))
+      through the same tone map and sRGB encoding as lit surfaces (see [Color pipeline](#color-pipeline)).
    2. `BeginFrame(view, projection, lighting)` sets the camera matrices and lighting for the frame.
    3. `SoilRenderer.AddInstances` appends one entry per soil chunk to `_batch`, and
       `ExcavatorRenderer.AddInstances` one per excavator part to `_casters`: a mesh handle and a model
@@ -94,7 +95,7 @@ new configuration, and soil edits.
 |---|---|---|
 | 3 | 0 (`PositionOffset`) | position, in the mesh's local frame (`a_position`, 0) |
 | 3 | 3 (`NormalOffset`) | unit normal (`a_normal`, 1) |
-| 3 | 6 (`ColorOffset`) | linear RGB color, 0..1 (`a_color`, 2) |
+| 3 | 6 (`ColorOffset`) | linear RGB color, 0..1 (`a_color`, 2); see [Color pipeline](#color-pipeline) |
 
 `Mesh.FloatsPerVertex` = 9 (stride 36 bytes). Front faces wind **counter-clockwise** seen from
 outside, and back faces are culled.
@@ -136,7 +137,8 @@ faces outward, and all except an uncapped swept tube are closed.
 
 Round excavator parts (wheels, sprockets, idlers, rollers, pin bosses, the slewing ring) use
 `ExcavatorMeshes.RoundSegments` = 24 segments. Cylinder barrels, rods and the exhaust use
-`CylinderSegments` = 16. All of them have smooth side walls. The colors are in `ExcavatorPalette`.
+`CylinderSegments` = 16. All of them have smooth side walls. The colors are in `ExcavatorPalette`, written
+in sRGB; the meshes carry their linear values.
 
 ## Mesh lifetime and GPU resources
 
@@ -171,13 +173,14 @@ The chase state keeps following while the cab view is active, so switching back 
 ## Lighting and shading
 
 `SceneLighting` holds one directional light plus **hemispheric ambient** light. The fragment shader
-computes the same factor as `SceneLighting.Shade(n, lit)`, with `n` the renormalized world-space normal
+computes, in linear RGB, the same factor as `SceneLighting.Shade(n, lit)`, with `n` the renormalized world-space normal
 and `lit` the fraction of the sun the shadow map lets through (0 in full shadow, 1 in full sun):
 
 ```
 ambient = mix(groundColor, skyColor, n.y / 2 + 0.5)    // up: sky, down: ground, horizontal: midpoint
 diffuse = max(dot(n, −lightDirection), 0)
-color   = vertexColor × (ambient + lightColor × diffuse × lit)
+color   = vertexColor × (ambient + lightColor × diffuse × lit)    // linear, may exceed 1
+output  = ColorPipeline.ToDisplay(color)                          // tone map, then sRGB
 ```
 
 Shadows dim only the sun's part: a shaded surface keeps its ambient light. `GameScene.Lighting` is
@@ -187,13 +190,42 @@ the shadow are deterministic.
 | Parameter (`GameScene.Lighting`) | Value |
 |---|---|
 | Light direction (travels toward) | normalize(−0.5, −1, 0.4): the sun is high, in front of the machine (+X) and on its cab side (−Z) |
-| Light color | 0.65 |
-| Sky color (ambient from above) | (0.36, 0.38, 0.42), slightly cool |
-| Ground color (ambient from below) | (0.18, 0.16, 0.13), darker and warm |
+| Light color | 0.85 |
+| Sky color (ambient from above) | (0.17, 0.18, 0.21), slightly cool |
+| Ground color (ambient from below) | (0.06, 0.05, 0.035), darker and warm |
 
-There are no textures, fog, specular highlights or gamma correction: vertex colors are treated as
-linear and written to the canvas as they are. `Shade` is useful for computing expected pixel colors in
-tests.
+The intensities are linear. They were retuned with linear lighting (#65) so the default chase view keeps
+its overall brightness: the canvas's mean luma at spawn was 127.8 before and is 130.5 after
+(`RenderingTests` keeps it within ±10 %). There are no textures, fog or specular highlights.
+
+## Color pipeline
+
+Colors and light behave like light: lighting is computed in **linear RGB**, then tone-mapped and written
+as **sRGB**.
+
+1. **Colors are written in sRGB.** `ExcavatorPalette` and `SoilColors` hold `SrgbColor`s, values picked
+   by eye on a display. `SrgbColor.Linear` converts them once, when the color is created, with the exact
+   piecewise curve (`ColorSpace.SrgbToLinear`: c / 12.92 up to the knee at 0.04045, ((c + 0.055) /
+   1.055)^2.4 above). Meshes carry the linear values; soil colors are blended in linear RGB.
+2. **Lighting is linear** (see above) and may exceed 1.
+3. **Output stage**, the last step of the fragment shader, mirrored by `ColorPipeline.ToDisplay`:
+   - **Tone map** (`ColorPipeline.ToneMap`): the highlight compression of the
+     [Khronos PBR Neutral](https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral) operator.
+     Colors whose brightest channel stays below 0.76 pass unchanged, so the palette keeps its hue and
+     saturation; brighter ones roll off smoothly toward 1 (C1-continuous, never reaching it) and are
+     desaturated toward white, so highlights do not clip. The operator's toe, which subtracts up to
+     0.04 for the 4 % Fresnel reflection of physically based materials, is left out: nothing here adds
+     that reflection, and the toe would crush tracks, tires and pins to black.
+   - **sRGB encoding** with the exact curve (`ColorSpace.LinearToSrgb`).
+
+Everything happens in the forward fragment shader: the WebGL2 default framebuffer cannot be sRGB, and
+float render targets (`EXT_color_buffer_float`) are not available on every phone, so there is no
+offscreen HDR pass and no post-processing. The clear color goes through `ToDisplay` in C#
+(`GameScene.ClearColor`), so the sky matches lit surfaces. The HUD and the screens are HTML, outside the
+canvas, and are not affected.
+
+**Predicting a pixel:** `ColorPipeline.ToDisplay(color.Linear × lighting.Shade(normal, lit))`, as
+`PixelPrediction` does in the browser tests.
 
 ## Shadows
 
@@ -240,7 +272,7 @@ always exists, even then, because a `sampler2DShadow` must always see a valid co
   translated message instead of starting.
 - **Shaders:** GLSL ES 3.00, two programs. The main vertex shader transforms the position and the
   normal and passes the world position on; the fragment shader does the lighting and the shadow lookup
-  above. The depth program only transforms positions with the light's view-projection. A compile or
+  above, then tone-maps and encodes to sRGB. The depth program only transforms positions with the light's view-projection. A compile or
   link failure throws with the driver's info log.
 - **Frame data:** `BeginFrame` packs 28 floats into one interop call: view-projection (16), light
   direction (3), light color (3), sky (3) and ground (3). `DrawShadowCasters` packs 19: the light's
@@ -290,11 +322,13 @@ the numbers above; `ShadowTests` checks the bound in the browser.
 - **Unit tests** (`tests/Bagger.Core.Tests`): `FakeGraphicsDevice` records `Clear`, `BeginFrame`,
   created meshes and draws. Tests assert the call order, sorted batches, draw calls and triangles.
   `MeshAssert` checks unit normals, outward winding (flat or smooth) and closed surfaces for every
-  primitive. `SceneLighting`, `GlProjection` and `ShadowProjection` are tested as plain math; the fake
+  primitive. `SceneLighting`, `GlProjection` and `ShadowProjection`, `ColorSpace` and `ColorPipeline` are tested as plain math; the fake
   records shadow passes (`ShadowPasses`), so tests assert the pass structure.
 - **Browser tests** (`tests/Bagger.E2E/RenderingTests`): these drive the published app in headless
-  Chromium. They read pixels inside the next animation frame and compare them with colors computed from
-  `Shade` (±3 per channel). They also cover context loss and restore (including the shadow map),
+  Chromium. They read pixels inside the next animation frame and compare them with colors predicted in Core
+  (`PixelPrediction`: `Shade` + `ColorPipeline.ToDisplay`, ±2 per channel): faces facing up, partly
+  sunlit and turned away from the sun, and the soil after `updateMesh` (a red above the tone map's
+  shoulder). The chase view's mean luma at spawn must stay within ±10 % of its value before linear lighting. They also cover context loss and restore (including the shadow map),
   shader error messages, and `updateMesh`. Probe flat faces of known orientation: Chromium renders in
   software, edges are anti-aliased, and with 8-bit output a smooth surface can't be told from a faceted
   one near a highlight or on near-black materials.
@@ -320,5 +354,5 @@ To add a rendering capability (for example a new uniform or textures):
 5. add an E2E test for the visible effect;
 6. update this README and the `webgl-rendering` skill.
 
-Keep `SceneLighting.Shade` and the fragment shader in step: tests compute expected pixel colors from
-`Shade`.
+Keep `SceneLighting.Shade`, `ColorPipeline` and the fragment shader in step: tests compute expected pixel
+colors from `Shade` and `ColorPipeline.ToDisplay`.

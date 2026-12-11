@@ -61,7 +61,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          KeyboardBindings + KeyLabels, GamepadBindings + GamepadLabels)
   Graphics/              (overview in Graphics/README.md) IGraphicsDevice (rendering abstraction), MeshBuilder/Mesh
                          (flat or smooth side walls, chamfered boxes, swept tubes), Camera, GlProjection,
-                         SceneLighting (sun + hemispheric ambient),
+                         SceneLighting (sun + hemispheric ambient), ColorSpace + SrgbColor (palettes in sRGB,
+                         meshes linear) + ColorPipeline (tone map and sRGB encoding, mirrors the shader's output),
                          ShadowSettings + ShadowProjection + ShadowPass (sun shadow map fitted around the excavator),
                          InstanceBatch (per-frame draw list), MeshRegistry, RenderStats, Viewport (window size,
                          devicePixelRatio, touch screen, full screen) + PixelRatio (the cap at 2), IDisplay

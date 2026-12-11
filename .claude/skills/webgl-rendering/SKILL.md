@@ -60,9 +60,16 @@ To add a capability: extend `IGraphicsDevice` → implement it in `WebGlGraphics
 - **Lighting:** one directional light + hemispheric ambient (sky color from above, darker ground color
   from below, blended by the world-space normal's Y: `mix(ground, sky, n.y / 2 + 0.5)`), Lambert
   diffuse with vertex colors. The fragment shader renormalizes the interpolated normal (smooth side
-  walls vary across a face). `SceneLighting.Shade(normal)` gives the factor the shader applies (useful
-  for expected pixel colors); keep it and `webgl.js` in step. Shadows dim only the directional part:
-  `Shade(normal, lit)` with `lit` in [0, 1].
+  walls vary across a face). `SceneLighting.Shade(normal)` gives the factor the shader applies; keep it
+  and `webgl.js` in step. Shadows dim only the directional part: `Shade(normal, lit)` with `lit` in [0, 1].
+- **Color pipeline:** light is computed in **linear RGB**. Colors are written in sRGB (`SrgbColor`, as
+  in `ExcavatorPalette` and `SoilColors`) and meshes carry their `.Linear` value (converted once with
+  `ColorSpace.SrgbToLinear`, never in the shader). The fragment shader's last step is
+  `ColorPipeline.ToDisplay`: a tone map (PBR Neutral's highlight compression, identity below 0.76),
+  then the exact sRGB curve. Anything cleared or drawn outside the shader goes through `ToDisplay` in
+  C# first (`GameScene.ClearColor`). A pixel is predicted as
+  `ToDisplay(color.Linear * Shade(normal, lit))`; keep `ColorPipeline` and `webgl.js` in step. The
+  HUD and screens are DOM and are not affected.
 - **Shadows:** one sun shadow map (see "Shadows" in the Graphics README). Core fits it
   (`ShadowProjection.Fit`: rotation-only light view, size in 0.5 m steps, corner snapped to texels, so
   it neither shimmers nor wastes resolution) around the excavator's bounds (`ExcavatorRenderer.Bounds`);
@@ -86,10 +93,11 @@ To add a capability: extend `IGraphicsDevice` → implement it in `WebGlGraphics
 
 - **Unit:** assert on the calls `FakeGraphicsDevice` recorded (camera matrices, draw order, ...).
 - **E2E:** read pixels inside the next animation frame, after the game has rendered it (see
-  `StartupTests.Canvas_UsesWebGl2AndIsClearedEveryFrame`). Compare with a tolerance (±2 per channel).
+  `StartupTests.Canvas_UsesWebGl2AndIsClearedToSkyColorEveryFrame`). Compare with a tolerance (±2 per
+  channel) against the Core prediction (`PixelPrediction.Lit`: `Shade` + `ColorPipeline.ToDisplay`).
   Headless Chromium renders in software (SwiftShader), so probe flat-colored areas rather than
   anti-aliased edges.
 - `EngineSnapshot.DrawCalls` / `Triangles` report the last rendered frame (`IGraphicsDevice.LastFrameStats`).
 - **Shadows in E2E:** `ShadowReference` rebuilds the excavator and camera from `EngineSnapshot`
   (`Excavator`, `Camera`) and ray-casts the expected shadow; compare only pixels clearly inside or
-  outside it (`ClassifyGround`), with soil colors from `Shade(normal, lit)`.
+  outside it (`ClassifyGround`), with soil colors from `PixelPrediction` (`Shade(normal, lit)` + `ToDisplay`).
