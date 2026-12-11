@@ -83,6 +83,9 @@ public sealed class DiggingTests : GamepadTestBase
         await HoldAsync("KeyQ", s => s.Excavator!.Joints.Swing > 1.4f);
         var swung = await GetStateAsync();
         Assert.IsGreaterThan(MinStrokeFill, swung.ToolFill!.Value, "A curled bucket holds its soil while it swings.");
+
+        // Dump from high up: a bucket that pours just above the soil buries its own tip in the pile and stops pouring.
+        await HoldAsync("KeyI", s => s.Excavator!.Joints.Boom > 0.8f);
         await HoldAsync("KeyO", s => s.ToolFill == 0);
 
         var dumped = await GetStateAsync();
