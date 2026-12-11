@@ -100,8 +100,8 @@ src/Bagger.Core/         Pure C# game/engine logic. NO browser, JS-interop or We
                          digging), ToolLoad (a tool's soil: cut the swept slice, hold, dump; rules in DigTuning;
                          tools give their cutting shape and outline as ToolDigging), DigForce (the soil's cutting
                          force and the speed scale of joints that push the cut, against JointMotion.MaxForce),
-                         ToolContact (the tool's depth in the soil; a
-                         step that does not cut stops at DigTuning.MaxPushDepth, see Excavator.Update),
+                         ToolContact (the tool's depth in the soil; a step that does not cut stops at
+                         DigTuning.MaxPushDepth, but a full tool leading with its edge slices on, see Excavator.Update),
                          Motion (arcade kinematic drive and joint model; tuning lives in the components),
                          PlayArea (keeps the undercarriage on the soil), VehicleGrounding (height, pitch and
                          roll from the soil under the footprint), ExcavatorCamera (chase and cab views),
