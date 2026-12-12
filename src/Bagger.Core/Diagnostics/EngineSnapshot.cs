@@ -83,6 +83,13 @@ public sealed record EngineSnapshot(
     /// <summary>Whether the excavator's tool cut soil in the last tick.</summary>
     public bool IsCutting { get; init; }
 
+    /// <summary>
+    /// The share of its speed that the soil leaves the slowest of boom, stick and tool (see
+    /// <c>Excavator.DigResistance</c>): 1 when nothing cuts, lower while a joint pushes a cut; null when the game has no
+    /// excavator.
+    /// </summary>
+    public float? DigResistance { get; init; }
+
     /// <summary>Soil chunk meshes built in the last rendered frame; 0 while the soil does not change.</summary>
     public int ChunksRebuiltLastFrame { get; init; }
 

@@ -637,6 +637,7 @@ public sealed class GameShell
         ToolCapacity = _scene?.Excavator.Definition.Tool.Capacity,
         ToolDepth = _scene?.Excavator.ToolDepth,
         IsCutting = _scene?.Excavator.IsCutting ?? false,
+        DigResistance = _scene?.Excavator.DigResistance,
         ChunksRebuiltLastFrame = _scene?.ChunksRebuiltLastFrame ?? 0,
         KeyHelpVisible = KeyHelpVisible,
         Audio = Sound.Snapshot(),

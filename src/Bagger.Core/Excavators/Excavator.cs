@@ -19,6 +19,9 @@ public sealed class Excavator
     private Vector3? _lastTip;
     private ToolDigging? _digging;
 
+    // The dig speed scale of boom, stick and tool (in ArmJoints order), eased toward their targets (see Update).
+    private readonly float[] _digScales = [1, 1, 1];
+
     /// <summary>Spawns <paramref name="definition"/> at <paramref name="pose"/> with every joint at its default angle.</summary>
     public Excavator(ExcavatorDefinition definition, VehiclePose pose)
     {
@@ -83,14 +86,43 @@ public sealed class Excavator
     /// <summary>True while the tool holds soil; the tool cannot be changed then.</summary>
     public bool IsHoldingSoil => Load.IsHoldingSoil;
 
-    /// <summary>True when the tool cut soil in the last <see cref="Dig"/>; the arm then moves slower and the machine cannot drive.</summary>
+    /// <summary>True when the tool cut soil in the last <see cref="Dig"/>; the machine then cannot drive.</summary>
     public bool IsCutting => Load.IsCutting;
+
+    /// <summary>
+    /// The force in N with which the soil resists the tool's cut, as of the last <see cref="Dig"/> (see
+    /// <see cref="DigForce.Cutting"/>): while its cutting edge is below the surface and it has room for soil; 0 otherwise.
+    /// </summary>
+    public float CuttingForce
+    {
+        get
+        {
+            if (_digging is not { } digging || Load.DepthOfCut <= 0 || !Load.HasRoom(Definition.Tool))
+            {
+                return 0;
+            }
+
+            return DigForce.Cutting(digging.CuttingWidth, Load.DepthOfCut, Load.CuttingSpeed);
+        }
+    }
+
+    /// <summary>
+    /// The share of its commanded speed that the soil leaves the slowest of boom, stick and tool (see
+    /// <see cref="SpeedScale"/>): 1 while nothing slows them.
+    /// </summary>
+    public float DigResistance => MathF.Min(_digScales[0], MathF.Min(_digScales[1], _digScales[2]));
 
     /// <summary>
     /// How deep the tool is in the soil in meters (see <see cref="ToolContact.Depth"/>), as of the last
     /// <see cref="Update"/> with ground or <see cref="Dig"/>; 0 above the soil and for a tool that does not dig.
     /// </summary>
     public float ToolDepth { get; private set; }
+
+    /// <summary>
+    /// The share of its commanded speed that joint <paramref name="kind"/> keeps against the soil, between 0 (stalled)
+    /// and 1; always 1 for the swing (see <see cref="Update"/>).
+    /// </summary>
+    public float SpeedScale(JointKind kind) => kind == JointKind.Swing ? 1 : _digScales[(int)kind - 1];
 
     /// <summary>Sets one joint, clamped to its range.</summary>
     public void SetJoint(JointKind kind, float angle) => Joints = _joints.With(kind, angle);
@@ -108,9 +140,14 @@ public sealed class Excavator
     /// </summary>
     /// <remarks>
     /// <para>
-    /// While the tool <see cref="IsCutting"/>, the soil resists: boom, stick and tool move at
-    /// <see cref="DigTuning.Resistance"/> of their speed. While it cuts or is deeper than
-    /// <see cref="DigTuning.MaxPushDepth"/>, the machine stands still at once and the drive and turn inputs are ignored.
+    /// The soil resists a cut: each of boom, stick and tool whose commanded motion drives the cutting edge into the
+    /// soil, the way the opening faces (not back first), while the edge is below the surface and the tool has room (a
+    /// <see cref="CuttingForce"/>), aims for <see cref="DigForce.SpeedScale"/> of its speed against its
+    /// <see cref="JointMotion.MaxForce"/>; every other joint aims for its full speed, and the swing is never slowed. The
+    /// scale eases toward that target (<see cref="DigTuning.ResistanceTimeConstant"/>, at most
+    /// <see cref="DigTuning.MaxResistanceStep"/> per step), so the arm never jerks. While the tool cuts or is deeper
+    /// than <see cref="DigTuning.MaxPushDepth"/>, the machine stands still at once and the drive and turn inputs are
+    /// ignored.
     /// </para>
     /// <para>
     /// The soil pushes back on a tool that would not cut in this step (see <see cref="ToolLoad.WouldCut"/>, and no soil
@@ -121,11 +158,12 @@ public sealed class Excavator
     /// </remarks>
     public void Update(in ControlInput input, float dt, PlayArea area, ISoilVolume? ground = null)
     {
+        Resist(input, dt);
         var joints = _joints;
         var speeds = _jointSpeeds;
         foreach (var kind in JointKinds)
         {
-            var axis = IsCutting && kind != JointKind.Swing ? input[kind] * DigTuning.Resistance : input[kind];
+            var axis = input[kind] * SpeedScale(kind);
             var (angle, speed) = ExcavatorMotion.StepJoint(Definition.GetJoint(kind), joints[kind], speeds[kind], axis, dt);
             joints = joints.With(kind, angle);
             speeds = speeds.With(kind, speed);
@@ -205,7 +243,9 @@ public sealed class Excavator
         var arm = new ArmChain(Definition, pose, target.Swing);
         var toolTarget = arm.Tool(target);
         var velocity = (Vector3.Transform(Definition.Tool.TipPosition, toolTarget) - ToolTip) / dt;
-        if (Load.WouldCut(Definition.Tool, toolTarget, velocity) && ground.VolumeInside(digging.CuttingShape.Transform(toolTarget)) > 0)
+        if (Load.WouldCut(Definition.Tool, toolTarget, velocity)
+            && DigForce.DepthOfCut(ground, Definition.Tool, digging, toolTarget) > 0
+            && ground.VolumeInside(digging.CuttingShape.Transform(toolTarget)) > 0)
         {
             return ToolContact.Depth(ground, digging.Outline, toolTarget);
         }
@@ -255,6 +295,44 @@ public sealed class Excavator
         target = angles;
         return depth;
     }
+
+    // Eases the dig speed scale of boom, stick and tool toward their targets for this step (see Update). A joint pushes
+    // the cut when its commanded motion moves the cutting edge the way the opening faces, so soil enters it; pulling the
+    // tool out back first is never slowed. The edge's motion per joint is a finite difference of the forward kinematics at the
+    // current pose.
+    private void Resist(in ControlInput input, float dt)
+    {
+        var force = CuttingForce;
+        Vector3 tip = default;
+        Vector3 opening = default;
+        ArmChain arm = default;
+        if (force > 0)
+        {
+            var tool = Transforms[ComponentKind.Tool];
+            tip = Vector3.Transform(Definition.Tool.TipPosition, tool);
+            opening = Vector3.TransformNormal(_digging!.OpeningNormal, tool);
+            arm = new ArmChain(Definition, _pose, _joints.Swing);
+        }
+
+        for (var k = 0; k < ArmJoints.Length; k++)
+        {
+            var kind = ArmJoints[k];
+            var target = 1f;
+            if (force > 0 && input[kind] != 0)
+            {
+                var moved = Vector3.Transform(Definition.Tool.TipPosition, arm.Tool(_joints.With(kind, _joints[kind] + (MathF.Sign(input[kind]) * ProbeAngle))));
+                if (Vector3.Dot(moved - tip, opening) > 0)
+                {
+                    target = DigForce.SpeedScale(force, Definition.GetJoint(kind).Motion.MaxForce);
+                }
+            }
+
+            _digScales[k] = DigForce.Ease(_digScales[k], target, dt);
+        }
+    }
+
+    // The joint angle (rad) by which Resist probes where a joint would move the cutting edge.
+    private const float ProbeAngle = 1e-3f;
 
     // How often a blocked joint step is halved: the step stops within 1/256 of its length of the limit.
     private const int PushBisections = 8;

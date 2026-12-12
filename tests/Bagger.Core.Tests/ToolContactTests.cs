@@ -83,7 +83,7 @@ public sealed class ToolContactTests
     }
 
     [TestMethod]
-    public void PullingTheOpenBucketIn_FastEnough_CutsAsBefore()
+    public void PullingTheOpenBucketIn_FastEnough_Cuts()
     {
         var soil = new HeightfieldSoil();
         var excavator = Touching(soil);
@@ -93,7 +93,7 @@ public sealed class ToolContactTests
         var deepest = Run(excavator, soil, StickIn, 180, () => cuttingTicks += excavator.IsCutting ? 1 : 0);
 
         Assert.IsGreaterThan(0, cuttingTicks);
-        Assert.AreEqual(BuiltInParts.Bucket.Capacity, excavator.FillVolume, 1e-6, "Its opening leading, the bucket fills.");
+        Assert.IsGreaterThan(0.05, excavator.FillVolume, "Its opening leading, the bucket takes soil in.");
         Assert.IsGreaterThan(DigTuning.MaxPushDepth, deepest, "A cutting bucket is not held at the push depth.");
         Assert.AreEqual(volume, soil.TotalVolume + excavator.FillVolume, 1e-6);
     }
@@ -221,7 +221,7 @@ public sealed class ToolContactTests
     }
 
     [TestMethod]
-    public void SameInputSequence_GivesTheSameJointsDepthAndSoilBitForBit()
+    public void SameInputSequence_GivesTheSameJointsDepthFillResistanceAndSoilBitForBit()
     {
         var first = Replay();
         var second = Replay();
@@ -229,16 +229,22 @@ public sealed class ToolContactTests
         Assert.AreEqual(first.Joints, second.Joints);
         Assert.AreEqual(first.Depths.Count, second.Depths.Count);
         CollectionAssert.AreEqual(first.Depths, second.Depths);
+        CollectionAssert.AreEqual(first.Fills, second.Fills);
+        CollectionAssert.AreEqual(first.Resistances, second.Resistances);
         CollectionAssert.AreEqual(first.Heights, second.Heights);
         Assert.IsTrue(first.Depths.Exists(depth => depth > 0), "The sequence touches the soil.");
+        Assert.IsTrue(first.Fills.Exists(fill => fill > 0), "It digs.");
+        Assert.IsTrue(first.Resistances.Exists(resistance => resistance < 1), "The soil slows the arm.");
     }
 
     // Plays a scripted dig (approach, push, cut, carry, dump, push again) in a new scene; returns the final joint angles,
-    // the tool depth after every tick and every soil height.
-    private static (JointAngles Joints, List<float> Depths, double[] Heights) Replay()
+    // the tool depth, fill and dig resistance after every tick and every soil height.
+    private static (JointAngles Joints, List<float> Depths, List<double> Fills, List<float> Resistances, double[] Heights) Replay()
     {
         var scene = new GameScene();
         var depths = new List<float>();
+        var fills = new List<double>();
+        var resistances = new List<float>();
         (ControlInput Controls, int Ticks)[] script =
         [
             (new(0, 0, 0, 0, Stick: 1, 0), 40),
@@ -257,6 +263,8 @@ public sealed class ToolContactTests
             {
                 scene.Update(new GameTime(tick++, Dt), controls);
                 depths.Add(scene.Excavator.ToolDepth);
+                fills.Add(scene.Excavator.FillVolume);
+                resistances.Add(scene.Excavator.DigResistance);
             }
         }
 
@@ -271,7 +279,7 @@ public sealed class ToolContactTests
             }
         }
 
-        return (scene.Excavator.Joints, depths, heights);
+        return (scene.Excavator.Joints, depths, fills, resistances, heights);
     }
 
     // An excavator on `soil` with the stick out, the bucket opened a little and the boom lowered until the teeth just
