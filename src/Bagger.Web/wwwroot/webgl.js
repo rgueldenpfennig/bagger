@@ -38,7 +38,7 @@ uniform vec3 u_shadow; // x: 1 if this frame has a shadow map, y: depth bias (de
 uniform highp sampler2DShadow u_shadowMap;
 
 in vec3 v_normal; // world space; interpolated, so renormalize (smooth side walls vary across a face)
-in vec3 v_color;
+in vec3 v_color; // linear RGB
 in vec3 v_worldPosition;
 
 out vec4 o_color;
@@ -68,7 +68,29 @@ float sunlight(vec3 normal, float facing) {
   return sum / 9.0;
 }
 
-// Matches SceneLighting.Shade(normal, lit) in C#.
+// The highlight compression of the Khronos PBR Neutral tone map, without its toe (the 4 % Fresnel offset; nothing here
+// adds specular light): colors up to 0.76 pass unchanged, brighter ones roll off toward 1. Matches ColorPipeline.ToneMap.
+vec3 toneMap(vec3 color) {
+  const float startCompression = 0.76;
+  const float desaturation = 0.15;
+  float peak = max(color.r, max(color.g, color.b));
+  if (peak < startCompression) {
+    return color;
+  }
+  const float d = 1.0 - startCompression;
+  float newPeak = 1.0 - d * d / (peak + d - startCompression);
+  color *= newPeak / peak;
+  float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);
+  return mix(color, vec3(newPeak), g);
+}
+
+// The exact piecewise sRGB curve. Matches ColorSpace.LinearToSrgb in C#.
+vec3 linearToSrgb(vec3 color) {
+  vec3 c = clamp(color, 0.0, 1.0);
+  return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThanEqual(c, vec3(0.0031308)));
+}
+
+// Lighting in linear RGB matches SceneLighting.Shade(normal, lit) in C#; the output matches ColorPipeline.ToDisplay.
 void main() {
   vec3 normal = normalize(v_normal);
   vec3 ambient = mix(u_groundColor, u_skyColor, normal.y * 0.5 + 0.5);
@@ -76,7 +98,9 @@ void main() {
   float diffuse = max(facing, 0.0);
   // Faces turned away from the sun get no direct light anyway, so they need no lookup (and show no acne).
   float lit = diffuse > 0.0 ? sunlight(normal, facing) : 1.0;
-  o_color = vec4(v_color * (ambient + u_lightColor * diffuse * lit), 1.0);
+  vec3 radiance = v_color * (ambient + u_lightColor * diffuse * lit);
+  // The default framebuffer is not sRGB, so the shader tone-maps and encodes as its last step.
+  o_color = vec4(linearToSrgb(toneMap(max(radiance, 0.0))), 1.0);
 }`;
 
 // Depth-only pass from the light: only the depth buffer of the shadow map is written.

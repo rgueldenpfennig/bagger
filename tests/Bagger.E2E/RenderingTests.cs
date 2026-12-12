@@ -1,19 +1,32 @@
+using System.Numerics;
+using Bagger.Core.Excavators;
+using Bagger.Core.Graphics;
+using Bagger.Core.Soil;
+
 namespace Bagger.E2E;
 
 [TestClass]
 public sealed class RenderingTests : BrowserTest
 {
-    // Expected colors = vertex color × (hemispheric ambient + light · max(0, n · −lightDirection)), see
-    // GameScene: sky (0.36, 0.38, 0.42), light 0.65, light direction normalize(−0.5, −1, 0.4).
+    // Expected colors are predicted in Core the way the fragment shader computes them (PixelPrediction): the palette
+    // color in linear RGB × SceneLighting.Shade, then ColorPipeline.ToDisplay (tone map and sRGB encoding).
     // The chase camera looks at the excavator from behind and above. BodyProbe is where the top of the engine hood
     // (an upward face at about (−1.2, 2.2, −0.6), behind the cab) appears on a 1280 × 720 canvas. Upward faces get
-    // the sky as ambient and n · −l = 0.842 → factor (0.907, 0.927, 0.967), the flat soil too (its smooth normals
-    // point straight up there).
+    // the sky as ambient and n · −l = 0.842 of the sun, the flat soil too (its smooth normals point straight up there).
     private static readonly (double X, double Y) BodyProbe = (0.5101, 0.5644);
-    private static readonly int[] BodyTop = [220, 170, 25, 255];       // (0.95, 0.72, 0.10) × factor
-    private static readonly int[] Grass = [93, 130, 59, 255];          // SoilColors.Grass (0.40, 0.55, 0.24) × factor
+    private static readonly int[] BodyTop = PixelPrediction.Lit(ExcavatorPalette.Body, Vector3.UnitY);
+    private static readonly int[] Grass = PixelPrediction.Lit(SoilColors.Grass, Vector3.UnitY);
 
-    private const int Tolerance = 3;
+    // The house's side on the cab side (normal −Z, n · −l = 0.337: partly sunlit) and the counterweight's rear face
+    // (normal −X, turned away from the sun: ambient light only), at spawn in the chase view.
+    private static readonly (double X, double Y) SideProbe = (0.48, 0.60);
+    private static readonly (double X, double Y) RearProbe = (0.56, 0.68);
+
+    // The chase view at spawn, before lighting became linear (#65): the mean luma (Rec. 709 weights on the sRGB bytes)
+    // of the 1280 × 720 canvas, measured on main at 78da002.
+    private const double MeanLumaBeforeLinearLighting = 127.8;
+
+    private const int Tolerance = 2;
 
     [TestMethod]
     public async Task Scene_ShowsExcavatorBodyAndGroundAtBottom()
@@ -25,6 +38,41 @@ public sealed class RenderingTests : BrowserTest
         AssertColor(BodyTop, pixels[0], Tolerance, "Excavator body (engine hood)");
         AssertGround(pixels[1]);
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task LitFaces_MatchTheCorePrediction()
+    {
+        await OpenGameAsync();
+
+        var pixels = await ReadPixelsAsync(BodyProbe, SideProbe, RearProbe);
+
+        AssertColor(BodyTop, pixels[0], Tolerance, "Engine hood, facing up");
+        AssertColor(PixelPrediction.Lit(ExcavatorPalette.Body, -Vector3.UnitZ), pixels[1], Tolerance, "House side, facing −Z (partly sunlit)");
+        AssertColor(PixelPrediction.Lit(ExcavatorPalette.Body, -Vector3.UnitX), pixels[2], Tolerance, "Counterweight rear, facing −X (ambient only)");
+    }
+
+    [TestMethod]
+    public async Task Frame_MeanLuminanceStaysWithinTenPercentOfBeforeLinearLighting()
+    {
+        await OpenGameAsync();
+        await WaitForStateAsync(s => s.Tick >= 60);
+
+        var mean = await Page.EvaluateAsync<double>("""
+            () => new Promise(resolve => requestAnimationFrame(() => {
+              const gl = document.querySelector('[data-testid=game-canvas]').getContext('webgl2');
+              const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+              const px = new Uint8Array(w * h * 4);
+              gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+              let sum = 0;
+              for (let i = 0; i < px.length; i += 4) {
+                sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+              }
+              resolve(sum / (w * h));
+            }))
+            """);
+
+        Assert.AreEqual(MeanLumaBeforeLinearLighting, mean, MeanLumaBeforeLinearLighting * 0.1, "Mean luma of the chase view at spawn.");
     }
 
     [TestMethod]
@@ -159,7 +207,9 @@ public sealed class RenderingTests : BrowserTest
             """);
 
         Assert.AreEqual("Unknown mesh id 99999.", error);
-        AssertColor([231, 0, 0, 255], (await ReadPixelsAsync((0.5, 0.95)))[0], Tolerance, "Red soil after the update"); // 1 × (0.36 + 0.547)
+        // Linear red under the sun's full light lies above the tone map's shoulder, so it is compressed and desaturated.
+        var red = PixelPrediction.Bytes(ColorPipeline.ToDisplay(Vector3.UnitX * PixelPrediction.Lighting.Shade(Vector3.UnitY)));
+        AssertColor(red, (await ReadPixelsAsync((0.5, 0.95)))[0], Tolerance, "Red soil after the update");
         Assert.AreEqual(0, (await GetStateAsync()).ChunksRebuiltLastFrame, "C# did not rebuild anything.");
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }

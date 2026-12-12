@@ -12,18 +12,19 @@ public interface ISoilMesher
 
 /// <summary>
 /// The colors of soil by how deep it lies below the untouched surface, so dug areas read clearly: grass and topsoil
-/// on the surface, brown soil below it (and on piles of loose soil), darker soil close to the floor.
+/// on the surface, brown soil below it (and on piles of loose soil), darker soil close to the floor. The colors are
+/// specified in sRGB; the mesh carries linear colors, blended in linear RGB.
 /// </summary>
 public static class SoilColors
 {
     /// <summary>The untouched surface.</summary>
-    public static readonly Vector3 Grass = new(0.40f, 0.55f, 0.24f);
+    public static readonly SrgbColor Grass = new(0.40f, 0.55f, 0.24f);
 
     /// <summary>Soil below the topsoil, and soil piled up above the surface.</summary>
-    public static readonly Vector3 Soil = new(0.55f, 0.41f, 0.26f);
+    public static readonly SrgbColor Soil = new(0.55f, 0.41f, 0.26f);
 
     /// <summary>Soil right above the floor.</summary>
-    public static readonly Vector3 Deep = new(0.30f, 0.22f, 0.15f);
+    public static readonly SrgbColor Deep = new(0.30f, 0.22f, 0.15f);
 
     /// <summary>Up to this depth (or height of a pile) in meters the surface stays <see cref="Grass"/>.</summary>
     public const float TopsoilDepth = 0.05f;
@@ -36,13 +37,13 @@ public static class SoilColors
 
     /// <summary>
     /// The color of a surface point <paramref name="depth"/> meters below the untouched surface (negative: above it)
-    /// and <paramref name="aboveFloor"/> meters above the floor.
+    /// and <paramref name="aboveFloor"/> meters above the floor, in linear RGB (the vertex color).
     /// </summary>
     public static Vector3 At(float depth, float aboveFloor)
     {
         var soil = Math.Clamp((MathF.Abs(depth) - TopsoilDepth) / (SoilDepth - TopsoilDepth), 0f, 1f);
         var deep = 1 - Math.Clamp(aboveFloor / DeepBand, 0f, 1f);
-        return Vector3.Lerp(Vector3.Lerp(Grass, Soil, soil), Deep, deep);
+        return Vector3.Lerp(Vector3.Lerp(Grass.Linear, Soil.Linear, soil), Deep.Linear, deep);
     }
 }
 

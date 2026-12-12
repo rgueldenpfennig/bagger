@@ -1,4 +1,5 @@
 using System.Numerics;
+using Bagger.Core.Soil;
 
 namespace Bagger.E2E;
 
@@ -9,7 +10,7 @@ public sealed class DiggingTests : BrowserTest
     private const double VolumeTolerance = 1e-6;    // m³; soil + tool volume is conserved up to rounding
     private const double MaxPushDepth = 0.1;        // DigTuning.MaxPushDepth, in m
     private const int HoleRadius = 2;               // pixels sampled around the hole's middle, in hundredths of the canvas
-    private static readonly int[] Grass = [93, 130, 59, 255]; // the untouched flat soil (see RenderingTests)
+    private static readonly int[] Grass = PixelPrediction.Lit(SoilColors.Grass, Vector3.UnitY); // the untouched flat soil
 
     // The canvas in front of the cab (cab view), in hundredths, where the bucket digs in DigAsync; the bucket hangs there
     // at spawn, so the boom is raised before the untouched soil is read. Where the hole lands depends on how far each
@@ -116,7 +117,7 @@ public sealed class DiggingTests : BrowserTest
             AssertColor(Grass, before, 3, $"Untouched soil at {point} before digging");
         }
 
-        // Exposed soil is brown (SoilColors.Soil, 0.55 / 0.41 / 0.26): more red than green, unlike grass, and with
+        // Exposed soil is brown (SoilColors.Soil, sRGB 0.55 / 0.41 / 0.26): more red than green, unlike grass, and with
         // more blue than the yellow machine. The hole's middle is the brownest point.
         var dug = (await ReadPixelsAsync([.. hole.Select(ToCanvas)])).MaxBy(pixel => pixel[0] - pixel[1])!;
         Assert.IsGreaterThan(dug[1] + 10, dug[0], $"Red over green at ({x:0.000}, {y:0.000}): [{string.Join(", ", dug)}]");

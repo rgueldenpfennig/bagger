@@ -193,7 +193,7 @@ public sealed class HoseTests
             var position = mesh.GetPosition(i);
             Assert.AreEqual(HoseRouting.Radius, new Vector2(position.X, position.Z).Length(), 1e-5f);
             Assert.AreEqual(0f, mesh.GetNormal(i).Y, "No axial component: stretching along Y leaves the normal alone.");
-            Assert.AreEqual(ExcavatorPalette.Hose, mesh.GetColor(i));
+            Assert.AreEqual(ExcavatorPalette.Hose.Linear, mesh.GetColor(i));
         }
 
         MeshAssert.HasUnitNormals(mesh);
@@ -278,7 +278,7 @@ public sealed class HoseTests
             }
         }
 
-        Assert.AreEqual(ExcavatorPalette.Hose, graphics.Meshes[pieceMesh].GetColor(0));
+        Assert.AreEqual(ExcavatorPalette.Hose.Linear, graphics.Meshes[pieceMesh].GetColor(0));
     }
 
     [TestMethod]
@@ -292,7 +292,7 @@ public sealed class HoseTests
         var fitted = ExcavatorMeshes.BuildBarrel(spec, hoses);
 
         Assert.AreEqual(plain.TriangleCount + (hoses.Length * FittingTriangles), fitted.TriangleCount);
-        var steel = Enumerable.Range(0, fitted.VertexCount).Where(i => fitted.GetColor(i) == ExcavatorPalette.Steel).Select(fitted.GetPosition).ToArray();
+        var steel = Enumerable.Range(0, fitted.VertexCount).Where(i => fitted.GetColor(i) == ExcavatorPalette.Steel.Linear).Select(fitted.GetPosition).ToArray();
         foreach (var hose in hoses)
         {
             Assert.IsTrue(steel.Any(p => Vector3.Distance(p, hose.BarrelPort + (hose.BarrelExit * ExcavatorMeshes.FittingLength)) <= ExcavatorMeshes.FittingRadius + 1e-4f), $"{hose.Name}: a fitting reaches out along the hose.");
@@ -314,7 +314,7 @@ public sealed class HoseTests
             var mesh = hose.Cylinder == 2 ? boom : stick;
             var tip = hose.Port + (hose.PortExit * ExcavatorMeshes.FittingLength);
             Assert.IsTrue(
-                Enumerable.Range(0, mesh.VertexCount).Any(i => mesh.GetColor(i) == ExcavatorPalette.Steel && Vector3.Distance(mesh.GetPosition(i), tip) <= ExcavatorMeshes.FittingRadius + 1e-4f),
+                Enumerable.Range(0, mesh.VertexCount).Any(i => mesh.GetColor(i) == ExcavatorPalette.Steel.Linear && Vector3.Distance(mesh.GetPosition(i), tip) <= ExcavatorMeshes.FittingRadius + 1e-4f),
                 $"{hose.Name}: a fitting at the fixed port.");
         }
     }
