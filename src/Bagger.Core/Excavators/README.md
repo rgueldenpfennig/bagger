@@ -4,7 +4,8 @@ How the excavator's tool and the soil act on each other: cutting, carrying, dump
 that keeps a tool from passing through the ground. This README describes what is implemented. The
 rules live in code (`Excavator`, `ToolLoad`, `ToolContact`, `DigForce`, `DigTuning`, `ISoilVolume`), and this page
 shows how they fit together and why. The direction for later digging work is in
-[`docs/game-design.md`](../../../docs/game-design.md) (pillar *Satisfying earthmoving*).
+[`docs/game-design.md`](../../../docs/game-design.md) (pillar *Satisfying earthmoving*), and the agreed model
+these rules move toward, with the cases where they still break, is in [`docs/digging.md`](../../../docs/digging.md).
 
 There is no physics engine. Digging is a set of **kinematic rules**: the player's input moves the
 joints, and the soil takes soil up, gives it back, stops a step, or slows the joints that push a cut. It
@@ -214,3 +215,6 @@ surface, and the teeth stay above it, so the stick alone only scrapes.
 - The soil slows the arm but never lifts, tips or slides the machine.
 - While a step cuts, the arm moves freely; the push limit only acts on steps that do not cut. So a fast
   boom can push an opened bucket deeper than the soil's slowdown catches up with (it eases over 0.15 s).
+- Gaps against the agreed model ([`docs/digging.md`](../../../docs/digging.md), section 4): an opened bucket
+  pressed down floor-first still cuts, the swing passes through the soil, and a bucket that fills while the
+  stroke still goes deeper stops dead until the boom lifts it.

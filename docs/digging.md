@@ -1,6 +1,6 @@
 # Bagger: digging design
 
-> **Status: draft for discussion.** Like [`game-design.md`](game-design.md), this is direction, not
+> **Status: agreed model (decisions D1–D5 taken on 2026-12-12, section 9).** Like [`game-design.md`](game-design.md), this is direction, not
 > requirements: issues implement it, and issues win where they differ. It describes how the bucket and the
 > soil should interact, so that every rule in `Excavators/` can be checked against one model.
 > How the code works today is in [`src/Bagger.Core/Excavators/README.md`](../src/Bagger.Core/Excavators/README.md).
@@ -60,14 +60,14 @@ Facts the model has to respect:
    (used to clean up).
 6. **The machine does not drive while the bucket is in the soil.**
 
-## 3. The model today (after PR #82)
+## 3. The model today (PR #82)
 
 | Rule | Today |
 |---|---|
 | Cut | Soil is taken while the **tip's speed along the mouth's normal** is at least `MinCuttingSpeed` (0.05 m/s) and the bucket has room. In one tick it takes at most the slice the edge sweeps: width × depth of cut × displacement along the normal. |
 | Resistance | Boom, stick and tool are slowed by the cutting force (FEE) while their commanded motion moves the edge along the mouth normal and the edge is below the surface. The swing is never slowed. |
 | Contact | A boom, stick or tool step that does **not** cut may not push the tool deeper than `max(0.1 m, current depth)`. The swing is never blocked. |
-| Full bucket | Slices on through the soil with the edge leading, and takes nothing (PR #82). |
+| Full bucket | Counts as not cutting, so the contact rule holds it at its current depth: a bucket that fills while the stroke still goes deeper stops dead. (PR #82 first let it slice on through the soil; that was undone, see D2 and D5.) |
 | Hold and pour | Holds while the mouth faces at most 90° from up. Tilted further, it pours above the surface and keeps its load underground. |
 | Drive | Blocked while cutting or deeper than 0.1 m. |
 
@@ -80,7 +80,7 @@ Measured in a unit test on the flat level, built-in bucket, full-speed keys:
 | B1 | Opens the bucket (`O`), then lowers the boom (`K`) | Sinks **0.72 m** into the soil and takes **0.11 m³** | The mouth and the teeth face back toward the machine, so the floor faces down. The edge moves down and back, about 55° from the teeth, on the floor side: the **floor** leads. A small part of the motion still points into the mouth, and the rule only asks for 0.05 m/s of that part. |
 | B2 | Then swings (`Q`) | The buried bucket passes **4.6 m** through solid soil, nothing changes, and the resistance goes back to 100 % | The swing is never blocked or slowed, and is never a cut. |
 | B3 | Then raises the boom (`I`) | The 0.11 m³ comes out and pours at the new place | The load from B1 is carried through the soil by B2. |
-| B4 | Keeps pulling a full bucket | It passes through the soil and takes nothing | PR #82. This avoids the stall, but breaks fact 3: the soil should spill, or the stroke should stop. |
+| B4 | Keeps pulling a full bucket | It stops dead; only raising the boom frees it | A full bucket is not cutting, so the contact rule blocks it. Breaks fact 3: the soil should spill. |
 | B5 | Lifts a buried bucket out with the mouth tilted down | It keeps its load until it is above the soil | Breaks fact 4 only at the edge; minor. |
 
 B1 to B3 together break the core promise: **soil may only move where the bucket really carries or pushes
@@ -122,8 +122,8 @@ For each step, with the edge or the bucket's outline below the surface:
 | Case | Condition | Soil | Arm |
 |---|---|---|---|
 | **Cut** | The edge leads (see below). Room left. | The swept slice enters the bucket (as today). | Slowed by the cutting force (FEE), per joint. |
-| **Spill** | As *Cut*, but the bucket is full. | Decision D2 (section 9). | As *Cut*. |
-| **Push** | The back, floor or a side plate moves into soil less than `SkimDepth` deep. | Decision D3: pushed ahead and heaped, or no push. | Slowed more than a cut. |
+| **Spill** | As *Cut*, but the bucket is full. | The swept slice is removed and deposited at the surface in front of the mouth, back into the trench (D2). | As *Cut*. |
+| **Push** | The back, floor or a side plate moves into soil, at most `SkimDepth` deep. | Pushed ahead: removed in front of that face and deposited as a heap just ahead of it (D3). | Slowed by a push force, larger than a cut at the same depth. |
 | **Blocked** | Anything else that would take the outline deeper than it is (today's push limit), **swing included**. | Unchanged. | The step stops at the limit, and that joint stalls (speed 0). |
 | **Free** | The motion takes the outline out of the soil, or keeps its depth without cutting. | Unchanged. | Not slowed. |
 
@@ -144,9 +144,12 @@ is 55° toward the floor side.
 
 ### 6.3 Swing and drive
 
-- The **swing** follows the same table as boom, stick and tool. A bucket in the soil that is not cutting
-  is **blocked** sideways: the swing stalls with a resistance, instead of passing through (B2). With D3,
-  near the surface it pushes soil sideways instead.
+- The **swing** follows the same table as boom, stick and tool, so it never passes through soil (B2).
+  Within `SkimDepth` the bucket's side plate **pushes** soil sideways (D3). Deeper, it is **blocked**.
+- The swing meets the soil with a **graded side resistance** first (D4): it is slowed by the push force on
+  the side plate against the swing's own hydraulic limit, eased like the other joints (#54), so it comes to
+  rest instead of stopping in one tick. It gets a `JointMotion.MaxForce` from the same spec sheet (swing
+  torque at the cutting edge's radius).
 - The **drive** stays blocked while the bucket is deeper than `SkimDepth` (unchanged).
 
 ### 6.4 Holding and pouring
@@ -157,9 +160,10 @@ is 55° toward the floor side.
 
 ### 6.5 Resistance
 
-- The cut keeps the FEE of #54.
-- A blocked joint stalls at once, as today.
-- If D3 adds pushing, it gets its own force, higher than a cut at the same depth.
+- The cut keeps the FEE of #54; a spill feels the same as a cut.
+- A push has its own force, larger than a cut at the same depth: the face pushes the soil ahead of it
+  instead of slicing it.
+- Boom, stick and tool stall at the contact limit at once, as today. The swing eases into its stall (D4).
 
 ### 6.6 What the heightfield can show
 
@@ -178,12 +182,12 @@ of PR #82.
 | S1 | Opens a little, lowers until the teeth are 0.2 m in, then stick in and curl | Fills gradually, the arm slows | ✅ |
 | S2 | Default bucket angle (mouth facing the machine), lowers the boom | Stops on the surface, takes nothing | ✅ |
 | S3 | Bucket fully opened, lowers the boom (B1) | Stops on the surface, or at most skims; takes no measurable soil | ❌ plunges 0.72 m, takes 0.11 m³ |
-| S4 | Bucket buried, swings (B2) | The swing stalls against the soil; nothing passes through | ❌ swings through freely |
+| S4 | Bucket buried, swings (B2) | The swing slows and comes to rest against the soil; nothing passes through | ❌ swings through freely |
 | S5 | Bucket buried and full, raises the boom with the mouth up | Comes out with its load | ✅ |
-| S6 | Bucket fills mid-stroke, keeps pulling (B4) | Per D2: spills visibly, or stops | ⚠️ passes through, takes nothing |
+| S6 | Bucket fills mid-stroke, keeps pulling (B4) | Finishes the stroke; what it sweeps spills visibly in front of the mouth; volume conserved | ❌ stops dead |
 | S7 | Curls in place with the teeth 0.3 m in | Fills, the curl slows | ✅ |
 | S8 | Teeth 5 cm in, stick in with the bucket flat (grading) | Takes a thin slice, barely slowed | ✅ |
-| S9 | Bucket touches the surface, swings | Per D3: drags soil sideways, or stops | ❌ swings freely |
+| S9 | Bucket touches the surface, swings | Pushes soil sideways into a heap, slowed; volume conserved | ❌ swings freely, moves nothing |
 | S10 | Tries to drive with the bucket in the soil | Does not drive | ✅ |
 | S11 | Lifts a buried bucket with the mouth tilted down (B5) | Pours as soon as the mouth clears the soil | ⚠️ pours once the tip is out |
 | S12 | Any scripted sequence | Soil + bucket volume constant every tick; same inputs, same result | ✅ |
@@ -195,23 +199,32 @@ of PR #82.
 - The soil lifting, tipping or sliding the machine.
 - Voxel soil (overhangs, tunnels).
 
-## 9. Decisions for the maintainer
+## 9. Decisions
 
-| # | Question | Options | Proposal |
-|---|---|---|---|
-| D1 | How far may the motion tilt toward the floor and still cut (`AttackTolerance`)? | 10° (strict) / 20° / 30° (forgiving) | 20°, tuned by play-testing |
-| D2 | What does a full bucket do when it keeps cutting? | **a)** spill: the slice it sweeps is removed and deposited at the surface in front of the mouth (back into the trench); **b)** blocked like any non-cutting step (the stall from before PR #82); **c)** passes through (PR #82) | a), because it is closest to fact 3 and doesn't break P1 |
-| D3 | Does the bucket push soil (bulldoze, sideways drag) near the surface? | **a)** yes, below `SkimDepth`, with its own force; **b)** no, it is blocked | b) for now, a) as a later issue (grading jobs need it) |
-| D4 | Should the swing be slowed before it is blocked? | **a)** blocked at once; **b)** a graded side resistance first | a) |
-| D5 | What happens to PR #82's full-bucket change? | keep until D2 is built / revert in #82 | Revert in #82, so #82 stays within #54, and build D2 in its own issue |
+Taken by the maintainer on 2026-12-12.
+
+| # | Question | Decision |
+|---|---|---|
+| D1 | How far may the motion tilt toward the floor and still cut (`AttackTolerance`)? | **20°**, tuned by play-testing (options were 10°, 20° and 30°). |
+| D2 | What does a full bucket do when it keeps cutting? | **Spill:** the slice it sweeps is removed and deposited at the surface in front of the mouth, back into the trench. (Not chosen: blocked like any non-cutting step; passing through, as PR #82 first did.) |
+| D3 | Does the bucket push soil (bulldoze, sideways drag) near the surface? | **Yes,** at most `SkimDepth` deep, with its own push force. (Not chosen: always blocked.) |
+| D4 | Should the swing be slowed before it is blocked? | **Yes, a graded side resistance first,** so the swing comes to rest against the soil. (Not chosen: blocked at once.) |
+| D5 | What happens to PR #82's full-bucket change? | **Undone in #82,** so #82 stays within #54; the spill (D2) gets its own issue. |
+
+`SkimDepth` is today's `DigTuning.MaxPushDepth` (0.1 m), renamed when the push is built.
 
 ## 10. Next steps
 
-1. The maintainer reviews this draft and decides D1 to D5.
-2. Issues from the agreed model (with the `write-issue` skill), each with its scenarios from section 7 as
-   acceptance criteria, for example:
-   - "Cut only while the cutting edge leads" (P2, S3);
-   - "Block the swing and every other joint against the soil" (P1, S4, S9);
-   - "A full bucket spills what it can't hold" (D2, S6);
-   - "Pour as soon as the mouth clears the soil" (S11).
-3. `Excavators/README.md` keeps describing the code; this document keeps the model and the decisions.
+Issues from this model (with the `write-issue` skill), each with its scenarios from section 7 as acceptance
+criteria, in this order:
+
+1. **Cut only while the cutting edge leads** (P2, D1; S3, and S1, S7, S8 stay as they are). Adds **c** and
+   **f** to the tool data.
+2. **The swing meets the soil** (P1, D4; S4): graded side resistance, then blocked; a swing force from the
+   spec sheet.
+3. **A full bucket spills what it can't hold** (D2; S6). After 1.
+4. **The bucket pushes soil near the surface** (D3; S9): back, floor and side plates, swing included.
+   After 1 and 2.
+5. **Pour as soon as the mouth clears the soil** (S11). Independent.
+
+`Excavators/README.md` keeps describing the code; this document keeps the model and the decisions.

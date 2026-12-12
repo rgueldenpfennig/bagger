@@ -16,7 +16,7 @@ gameplay that no issue asks for.
 
 The game's direction (vision, gameplay loop, learning goals, input platforms, planned systems,
 decision log) is described in [`docs/game-design.md`](docs/game-design.md). Read the sections
-relevant to your issue for context. It is **direction, not requirements**: issues win when they
+relevant to your issue for context; for digging and soil contact, also read [`docs/digging.md`](docs/digging.md). It is **direction, not requirements**: issues win when they
 differ, and nothing from it is built without an issue.
 
 Planning metadata on GitHub:
@@ -125,6 +125,7 @@ tests/Bagger.E2E/        Headless-browser tests; building it publishes Bagger.We
 eng/                     Build/CI helper scripts (C# file-based apps: `dotnet run eng/<file>.cs`): coverage
                          gate (check-coverage.cs), release version and notes (next-version.cs)
 docs/game-design.md      Game vision, gameplay loop and planned systems (direction, not requirements)
+docs/digging.md          The digging model: how bucket and soil interact, scenarios and decisions (direction)
 site/                    The website (Astro, English and German) with the latest release at /play/ (see "Website")
 tools/sound-lab/         Dev tool: tune SynthParameters by ear in the browser, copy the C# back (see its README);
                          SoundLabTests (E2E) keep its JS port and values identical to SoundSynth and the C# sounds
