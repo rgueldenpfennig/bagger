@@ -215,16 +215,15 @@ Taken by the maintainer on 2026-12-12.
 
 ## 10. Next steps
 
-Issues from this model (with the `write-issue` skill), each with its scenarios from section 7 as acceptance
-criteria, in this order:
+Issues from this model, each with its scenarios from section 7 as acceptance criteria, in this order:
 
-1. **Cut only while the cutting edge leads** (P2, D1; S3, and S1, S7, S8 stay as they are). Adds **c** and
+1. #86 **Cut only while the cutting edge leads** (P2, D1; S3, and S1, S7, S8 stay as they are). Adds **c** and
    **f** to the tool data.
-2. **The swing meets the soil** (P1, D4; S4): graded side resistance, then blocked; a swing force from the
+2. #87 **The swing meets the soil** (P1, D4; S4): graded side resistance, then blocked; a swing force from the
    spec sheet.
-3. **A full bucket spills what it can't hold** (D2; S6). After 1.
-4. **The bucket pushes soil near the surface** (D3; S9): back, floor and side plates, swing included.
+3. #88 **A full bucket spills what it can't hold** (D2; S6). After 1.
+4. #89 **The bucket pushes soil near the surface** (D3; S9): back, floor and side plates, swing included.
    After 1 and 2.
-5. **Pour as soon as the mouth clears the soil** (S11). Independent.
+5. #90 **Pour as soon as the mouth clears the soil** (S11). Independent.
 
 `Excavators/README.md` keeps describing the code; this document keeps the model and the decisions.

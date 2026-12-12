@@ -246,7 +246,7 @@ ordering.
 | Milestone | Issues |
 |---|---|
 | **Phase 1: Drivable excavator** (keyboard first) | #2 rendering (done), #14 game states, pause and UI screens (S1, S2), #18 languages and units (S13), #3 excavator model and garage, #4 keyboard controls (analog-ready actions) |
-| **Phase 2: Digging** | #17 world, update order and game events (S4, S5), #5 soil terrain, #6 digging, #7 HUD and help, #53 digging contact (the bucket cannot pass through the soil), #54 digging feel (gradual cutting and graded resistance) |
+| **Phase 2: Digging** | #17 world, update order and game events (S4, S5), #5 soil terrain, #6 digging, #7 HUD and help, #53 digging contact (the bucket cannot pass through the soil), #54 digging feel (gradual cutting and graded resistance), then the digging model ([`digging.md`](digging.md)): #86 cut only while the cutting edge leads, #87 the swing meets the soil, #88 a full bucket spills, #89 the bucket pushes soil near the surface, #90 pour as soon as the mouth clears the soil |
 | **Phase 2b: Gamepad & touch** (starts after Phase 2) | #15 gamepad (S3), #16 touch controls (S3), #58 full screen on phones and tablets held in landscape |
 | **Phase 2c: Graphics polish** (starts after Phase 2b) | #23 smooth shading and hemispheric ambient light, #24 sun shadow map, #25 chamfered box and swept tube primitives, #26 hoses, chamfers and bolt heads |
 | **Phase 2d: Sound** (after Phase 2c by order; #41–#44 can run in parallel, as they do not need Phase 2) | #41 audio foundation and menu sounds (S12), #42 volume settings (S11), #43 engine, hydraulics and travel sounds, #44 travel alarm and horn, #45 digging sounds |
