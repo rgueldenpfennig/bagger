@@ -65,6 +65,9 @@ public abstract record Undercarriage(string Id, string NameKey, float SlewingRin
 
     /// <inheritdoc />
     public IReadOnlyList<MountPoint> MountPoints => [SlewingRing];
+
+    /// <summary>How it sounds while traveling (tuning next to the drive's).</summary>
+    public required TravelSound TravelSound { get; init; }
 }
 
 /// <summary>
@@ -196,6 +199,12 @@ public sealed record UpperStructure(
 
     /// <summary>Where the boom attaches.</summary>
     public MountPoint BoomMount => new(MountPointNames.BoomPin, BoomPin, BoomJoint);
+
+    /// <summary>How the engine in the house sounds.</summary>
+    public required EngineSound EngineSound { get; init; }
+
+    /// <summary>How the hydraulics (driven by the engine's pumps) sound.</summary>
+    public required HydraulicsSound HydraulicsSound { get; init; }
 
     /// <inheritdoc />
     public IReadOnlyList<MountPoint> MountPoints => [BoomMount];

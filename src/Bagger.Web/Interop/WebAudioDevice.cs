@@ -18,7 +18,11 @@ internal sealed class WebAudioDevice : IAudioDevice
         AudioInterop.LoadClip(clip.Id, clip.SampleRate, AsWritable(MemoryMarshal.Cast<float, int>(clip.Samples)));
 
     public double Submit(AudioBatch batch) =>
-        AudioInterop.Submit(AsWritable(MemoryMarshal.Cast<float, int>(batch.Voices)), batch.MasterGain, batch.EffectsGain);
+        AudioInterop.Submit(
+            AsWritable(MemoryMarshal.Cast<float, int>(batch.Voices)),
+            AsWritable(MemoryMarshal.Cast<float, int>(batch.Loops)),
+            batch.MasterGain,
+            batch.EffectsGain);
 
     /// <summary>Applies a state reported by audio.js.</summary>
     public void OnStateChanged(string state) => State = Parse(state);

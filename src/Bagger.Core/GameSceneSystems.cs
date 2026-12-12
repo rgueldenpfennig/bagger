@@ -99,3 +99,14 @@ internal sealed class CameraSystem(GameScene scene) : IGameSystem
         scene.CameraRig.Update(scene.Excavator, (float)time.StepSeconds);
     }
 }
+
+/// <summary>
+/// The <see cref="SystemPhase.Presentation"/> system after the camera: steps the scene's <see cref="Audio.MachineAudio"/>
+/// with the tick's controls and the excavator as it moved (engine load, hydraulics, travel, relief).
+/// </summary>
+internal sealed class MachineAudioSystem(GameScene scene) : IGameSystem
+{
+    public SystemPhase Phase => SystemPhase.Presentation;
+
+    public void Update(World world, GameTime time) => scene.MachineAudio.Step(scene.Excavator, world.Controls, (float)time.StepSeconds);
+}

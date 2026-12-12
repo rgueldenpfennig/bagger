@@ -12,6 +12,11 @@ const FLOATS_PER_VOICE = 3; // clip id, gain, pitch
 // in ~60 ms ones), so a shorter window would miss a short click between two frames.
 const LEVEL_SAMPLES = 8192;
 const GESTURES = ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown', 'keyup'];
+// Loops glide to each frame's gain and rate with this time constant (s), so the 60 Hz steps are not heard as zipper
+// noise; a loop that is no longer listed fades with the shorter one and stops after STOP_DELAY (s).
+const LOOP_SMOOTHING = 0.03;
+const LOOP_FADE = 0.015;
+const STOP_DELAY = 0.1;
 
 let state = 'unavailable';
 let stateHandler = null;
@@ -22,9 +27,14 @@ let analyser = null;
 
 /** clip id (assigned by C#) → AudioBuffer */
 const clips = new Map();
+/** clip id → { source, gain, frame } of every loop that is playing */
+const loops = new Map();
+let submitCount = 0;
 
 let voiceBits = new Int32Array(16 * FLOATS_PER_VOICE);
 let voiceFloats = new Float32Array(voiceBits.buffer);
+let loopBits = new Int32Array(16 * FLOATS_PER_VOICE);
+let loopFloats = new Float32Array(loopBits.buffer);
 const levelSamples = new Float32Array(LEVEL_SAMPLES);
 
 /** Prepares audio; it starts with the first user gesture. Returns false when the browser has no Web Audio. */
@@ -63,10 +73,11 @@ export function loadClip(id, sampleRate, sampleBits) {
 }
 
 /**
- * The per-frame call: applies the master and effects gains, starts every voice (clip id, gain, pitch as float bits)
- * on the effects bus and returns the RMS level of the master output.
+ * The per-frame call: applies the master and effects gains, starts every one-shot (clip id, gain, pitch as float bits)
+ * on the effects bus, keeps exactly the listed loops playing (same layout) and returns the RMS level of the master
+ * output.
  */
-export function submit(bits, masterGain, effectsGain) {
+export function submit(bits, loopBitsView, masterGain, effectsGain) {
   if (!context) {
     return 0;
   }
@@ -98,12 +109,59 @@ export function submit(bits, masterGain, effectsGain) {
     source.start();
   }
 
+  updateLoops(loopBitsView);
+
   analyser.getFloatTimeDomainData(levelSamples);
   let sum = 0;
   for (const sample of levelSamples) {
     sum += sample * sample;
   }
   return Math.sqrt(sum / levelSamples.length);
+}
+
+// Starts the listed loops that are not playing, glides the others to their new gain and rate, and fades out and stops
+// every loop that is not listed (also when the game stopped asking for it in a menu).
+function updateLoops(bits) {
+  if (bits.length > loopBits.length) {
+    loopBits = new Int32Array(bits.length * 2);
+    loopFloats = new Float32Array(loopBits.buffer);
+  }
+  bits.copyTo(loopBits);
+  const now = context.currentTime;
+  const frame = ++submitCount;
+
+  for (let i = 0; i < bits.length; i += FLOATS_PER_VOICE) {
+    const id = loopFloats[i];
+    let loop = loops.get(id);
+    if (!loop) {
+      const buffer = clips.get(id);
+      if (!buffer) {
+        continue;
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.playbackRate.value = loopFloats[i + 2];
+      const gain = context.createGain();
+      gain.gain.value = 0; // fades in, so a loop never starts with a click
+      source.connect(gain).connect(effects);
+      source.onended = () => gain.disconnect();
+      source.start();
+      loop = { source, gain };
+      loops.set(id, loop);
+    }
+    loop.frame = frame;
+    loop.gain.gain.setTargetAtTime(loopFloats[i + 1], now, LOOP_SMOOTHING);
+    loop.source.playbackRate.setTargetAtTime(loopFloats[i + 2], now, LOOP_SMOOTHING);
+  }
+
+  for (const [id, loop] of loops) {
+    if (loop.frame !== frame) {
+      loop.gain.gain.setTargetAtTime(0, now, LOOP_FADE);
+      loop.source.stop(now + STOP_DELAY);
+      loops.delete(id);
+    }
+  }
 }
 
 function setState(next) {
@@ -174,5 +232,6 @@ function fail() {
   context?.close().catch(() => {});
   context = null;
   clips.clear();
+  loops.clear();
   setState('unavailable');
 }

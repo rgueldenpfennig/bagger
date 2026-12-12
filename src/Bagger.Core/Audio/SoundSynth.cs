@@ -56,9 +56,15 @@ public readonly record struct Envelope(float Attack, float Hold, float Release)
 
 /// <summary>
 /// What <see cref="SoundSynth"/> builds: one oscillator whose pitch glides (exponentially, as the ear hears it)
-/// from <see cref="Frequency"/> to <see cref="EndFrequency"/>, mixed with seeded white noise and shaped by an
-/// <see cref="Envelope"/>.
+/// from <see cref="Frequency"/> to <see cref="EndFrequency"/>, mixed with seeded white noise, optionally darkened by a
+/// low-pass filter (<see cref="LowPass"/>), shaped by an <see cref="Envelope"/> and optionally pulsed in loudness <see cref="Pulse"/> times a second (the chug of an engine,
+/// the clatter of tracks).
 /// </summary>
+/// <remarks>
+/// A clip meant to loop (see <see cref="AudioBatch.AddLoop"/>) loops without a click when it has no attack, release or
+/// glide and whole numbers of oscillator periods and pulses fit into its length. The filter wraps around the clip's end, so
+/// it keeps such a loop seamless.
+/// </remarks>
 /// <param name="Waveform">The oscillator's shape.</param>
 /// <param name="Frequency">Pitch at the start in Hz.</param>
 /// <param name="EndFrequency">Pitch at the end in Hz (equal to <paramref name="Frequency"/> for a steady tone).</param>
@@ -66,6 +72,12 @@ public readonly record struct Envelope(float Attack, float Hold, float Release)
 /// <param name="Noise">Share of white noise in [0, 1] (0 = pure oscillator, 1 = noise only).</param>
 /// <param name="Gain">Peak level in [0, 1].</param>
 /// <param name="Seed">Seeds the noise, so the same parameters always give the same samples.</param>
+/// <param name="Pulse">Loudness pulses per second (0 = none); each pulse is a short peak, so it sounds like a beat.</param>
+/// <param name="PulseDepth">How far the level drops between two pulses, in [0, 1] (0 = steady, 1 = to silence).</param>
+/// <param name="LowPass">
+/// Cutoff in Hz of a low-pass filter on the oscillator and noise (0 = none): it softens a bright waveform and turns hiss
+/// into rumble. Two one-pole stages, so frequencies above the cutoff fall by 12 dB per octave.
+/// </param>
 public sealed record SynthParameters(
     Waveform Waveform,
     float Frequency,
@@ -73,7 +85,10 @@ public sealed record SynthParameters(
     Envelope Envelope,
     float Noise = 0,
     float Gain = 1,
-    uint Seed = 1);
+    uint Seed = 1,
+    float Pulse = 0,
+    float PulseDepth = 0,
+    float LowPass = 0);
 
 /// <summary>
 /// Builds sound clips procedurally from <see cref="SynthParameters"/>, like <see cref="Graphics.MeshBuilder"/>
@@ -109,15 +124,48 @@ public static class SoundSynth
             var time = (float)i / sampleRate;
             var tone = Oscillator(parameters.Waveform, phase);
             var white = NextNoise(ref random);
-            var value = (((1 - noise) * tone) + (noise * white)) * envelope.LevelAt(time) * parameters.Gain;
-            samples[i] = Math.Clamp(value, -1f, 1f);
+            samples[i] = ((1 - noise) * tone) + (noise * white);
 
             var frequency = parameters.Frequency * Math.Exp(glide * time / duration);
             phase += frequency / sampleRate;
             phase -= Math.Floor(phase);
         }
 
+        if (parameters.LowPass > 0)
+        {
+            LowPass(samples, parameters.LowPass, sampleRate);
+        }
+
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var time = (float)i / sampleRate;
+            var level = envelope.LevelAt(time) * PulseLevel(parameters, time);
+            samples[i] = Math.Clamp(samples[i] * level * parameters.Gain, -1f, 1f);
+        }
+
         return samples;
+    }
+
+    // Two one-pole low-pass stages. The first pass only runs the filter over the clip to find its state at the end; the
+    // second starts from that state, as if the clip had just played before, so a loop has no step at its seam. A one-shot
+    // starts and ends near silence, where the state is close to zero anyway.
+    private static void LowPass(float[] samples, float cutoff, int sampleRate)
+    {
+        var a = (float)(1 - Math.Exp(-2 * Math.PI * cutoff / sampleRate));
+        var first = 0f;
+        var second = 0f;
+        foreach (var sample in samples)
+        {
+            first += a * (sample - first);
+            second += a * (first - second);
+        }
+
+        for (var i = 0; i < samples.Length; i++)
+        {
+            first += a * (samples[i] - first);
+            second += a * (first - second);
+            samples[i] = second;
+        }
     }
 
     private static void Validate(SynthParameters parameters)
@@ -138,6 +186,28 @@ public static class SoundSynth
         {
             throw new ArgumentOutOfRangeException(nameof(parameters), parameters.Gain, "Gain must be in [0, 1].");
         }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(parameters.Pulse, nameof(parameters));
+        ArgumentOutOfRangeException.ThrowIfNegative(parameters.LowPass, nameof(parameters));
+        if (parameters.PulseDepth is < 0 or > 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(parameters), parameters.PulseDepth, "PulseDepth must be in [0, 1].");
+        }
+    }
+
+    // 1 at the top of every pulse, 1 − depth halfway between two. The fourth power of a raised cosine makes each pulse a
+    // short peak instead of a slow swell, which the ear hears as a beat.
+    private static float PulseLevel(SynthParameters parameters, float time)
+    {
+        if (parameters.PulseDepth == 0)
+        {
+            return 1;
+        }
+
+        var wave = 0.5 + (0.5 * Math.Cos(2 * Math.PI * parameters.Pulse * time));
+        var peak = wave * wave;
+        peak *= peak;
+        return (float)(1 - parameters.PulseDepth + (parameters.PulseDepth * peak));
     }
 
     // One period per phase unit [0, 1), each shape in [−1, 1].

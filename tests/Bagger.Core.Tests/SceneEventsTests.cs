@@ -43,7 +43,7 @@ public sealed class SceneEventsTests
         Assert.AreEqual(new EntityId(1), scene.MachineId);
         Assert.HasCount(1, scene.World.Entities);
         CollectionAssert.AreEqual(
-            new[] { SystemPhase.Input, SystemPhase.Machine, SystemPhase.Soil, SystemPhase.Soil, SystemPhase.Presentation },
+            new[] { SystemPhase.Input, SystemPhase.Machine, SystemPhase.Soil, SystemPhase.Soil, SystemPhase.Presentation, SystemPhase.Presentation },
             scene.World.Systems.Select(system => system.Phase).ToArray());
     }
 

@@ -11,10 +11,13 @@
     ['endFrequency', 20, 8000, 1, 'Hz', 1],
     ['attack', 0, 50, 0.1, 'ms', 1000],
     ['hold', 0, 1000, 0.5, 'ms', 1000],
-    ['release', 1, 1000, 0.5, 'ms', 1000],
+    ['release', 0, 1000, 0.5, 'ms', 1000],
     ['noise', 0, 1, 0.01, '', 1],
     ['gain', 0, 1, 0.01, '', 1],
     ['seed', 0, 100, 1, '', 1],
+    ['pulse', 0, 40, 0.5, 'Hz', 1],
+    ['pulseDepth', 0, 1, 0.01, '', 1],
+    ['lowPass', 0, 4000, 5, 'Hz', 1],
   ];
 
   const defaults = Object.fromEntries(globalThis.LAB_SOUNDS.map((sound) => [sound.csharp, sound.params]));
@@ -163,6 +166,10 @@
   const csInt = (value) => Math.round(value).toLocaleString('en-US').replaceAll(',', '_');
   const csFloat = (value) => `${+value.toFixed(4)}f`;
 
+  // Only pulsed or filtered sounds name the pulse or the cutoff, as the C# code does (they default to 0).
+  const pulse = (p) => (p.pulseDepth > 0 ? `, Pulse: ${csFloat(p.pulse)}, PulseDepth: ${csFloat(p.pulseDepth)}` : '')
+    + (p.lowPass > 0 ? `, LowPass: ${csFloat(p.lowPass)}` : '');
+
   function writeCSharp() {
     const byClass = new Map();
     for (const sound of globalThis.LAB_SOUNDS) {
@@ -170,7 +177,7 @@
       const p = values[sound.csharp];
       const line = `    /// <summary>${sound.description}</summary>\n`
         + `    public static SynthParameters ${property} { get; } = new(Waveform.${p.waveform}, ${csInt(p.frequency)}, ${csInt(p.endFrequency)}, `
-        + `new Envelope(${csFloat(p.attack)}, ${csFloat(p.hold)}, ${csFloat(p.release)}), Noise: ${csFloat(p.noise)}, Gain: ${csFloat(p.gain)}, Seed: ${Math.round(p.seed)});`;
+        + `new Envelope(${csFloat(p.attack)}, ${csFloat(p.hold)}, ${csFloat(p.release)}), Noise: ${csFloat(p.noise)}, Gain: ${csFloat(p.gain)}, Seed: ${Math.round(p.seed)}${pulse(p)});`;
       byClass.set(cls, [...(byClass.get(cls) ?? []), line]);
     }
     document.getElementById('csharp').textContent = [...byClass]

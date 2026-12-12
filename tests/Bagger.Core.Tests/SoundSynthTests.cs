@@ -132,6 +132,67 @@ public sealed class SoundSynthTests
     }
 
     [TestMethod]
+    public void Render_Pulse_PeaksOnTheBeatAndDipsBetween()
+    {
+        // A steady square at full level, pulsed 10 times a second to a quarter: samples are ±level.
+        var steady = new SynthParameters(Waveform.Square, 100, 100, new Envelope(0, 1, 0));
+
+        var samples = SoundSynth.Render(steady with { Pulse = 10, PulseDepth = 0.75f });
+
+        Assert.AreEqual(1f, Math.Abs(samples[0]), 1e-6f, "on the beat");
+        Assert.AreEqual(1f, Math.Abs(samples[4_800]), 1e-6f, "on the next beat");
+        Assert.AreEqual(0.25f, Math.Abs(samples[2_400]), 1e-6f, "halfway between two beats");
+        Assert.IsLessThan(0.6f, Math.Abs(samples[1_200]), "a pulse is a short peak, not a slow swell");
+    }
+
+    [TestMethod]
+    public void Render_PulseDepthZero_IsSteady()
+    {
+        var steady = new SynthParameters(Waveform.Square, 100, 100, new Envelope(0, 0.1f, 0));
+
+        var samples = SoundSynth.Render(steady with { Pulse = 10 });
+
+        Assert.IsTrue(samples.All(sample => Math.Abs(sample) == 1f));
+    }
+
+    [TestMethod]
+    public void Render_LowPass_KeepsLowTonesAndDampsHighOnes()
+    {
+        var loop = new Envelope(0, 1, 0);
+        var low = new SynthParameters(Waveform.Sine, 50, 50, loop);
+        var high = low with { Frequency = 5_000, EndFrequency = 5_000 };
+
+        var lowRatio = Rms(SoundSynth.Render(low with { LowPass = 200 })) / Rms(SoundSynth.Render(low));
+        var highRatio = Rms(SoundSynth.Render(high with { LowPass = 200 })) / Rms(SoundSynth.Render(high));
+
+        Assert.IsGreaterThan(0.9, lowRatio, "an octave and more below the cutoff: nearly unchanged");
+        Assert.IsLessThan(0.01, highRatio, "almost five octaves above: −40 dB and more");
+    }
+
+    [TestMethod]
+    public void Render_LowPassedLoop_HasNoStepAtItsSeam()
+    {
+        var samples = SoundSynth.Render(new SynthParameters(Waveform.Square, 50, 50, new Envelope(0, 1, 0), LowPass: 150));
+        var largestStep = 0f;
+        for (var i = 1; i < samples.Length; i++)
+        {
+            largestStep = Math.Max(largestStep, Math.Abs(samples[i] - samples[i - 1]));
+        }
+
+        Assert.IsLessThanOrEqualTo(largestStep, Math.Abs(samples[0] - samples[^1]), "From the last sample back to the first is a step like any other.");
+        Assert.IsGreaterThan(0.1f, Math.Abs(samples[0]), "The filter starts where the loop's end left it, not at silence.");
+    }
+
+    [TestMethod]
+    public void Render_InvalidPulse_Throws()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundSynth.Render(Tone with { Pulse = -1 }));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundSynth.Render(Tone with { PulseDepth = -0.1f }));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundSynth.Render(Tone with { PulseDepth = 1.1f }));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SoundSynth.Render(Tone with { LowPass = -1 }));
+    }
+
+    [TestMethod]
     public void Envelope_RisesHoldsAndFalls()
     {
         var envelope = new Envelope(0.1f, 0.2f, 0.1f);
