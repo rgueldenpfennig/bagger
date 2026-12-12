@@ -19,7 +19,7 @@ An arcade 3D excavator simulation for the browser, written in C# and compiled to
 > bucket pushed in back-first, too slowly or full, a bucket tilted past horizontal above the ground
 > dumps its soil as a pile, and pit walls and piles slump to about 35°. It sounds like a machine: the diesel engine idles and
 > revs up with the controls, the hydraulics whine while the arm moves and strain at the end of a
-> cylinder's stroke, and the tracks clatter or the tyres roll while it drives. Keyboard, gamepad and touch screen work side by side;
+> cylinder's stroke, and the tyres roll while it drives (the tracks are silent for now). Keyboard, gamepad and touch screen work side by side;
 > the gamepad and the on-screen touch joysticks use the two-joystick layout of real excavators.
 > Phones and tablets are played in landscape.
 > Gameplay is defined and delivered issue by issue.

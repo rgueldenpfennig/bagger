@@ -44,7 +44,7 @@ public sealed record HydraulicsSound(
 /// undercarriage's type). Gain and pitch follow the absolute travel speed; standing still is silent.
 /// </summary>
 /// <param name="FullSpeed">Travel speed in m/s at which the sound is loudest and highest.</param>
-/// <param name="Gain">Linear gain at <paramref name="FullSpeed"/> and above.</param>
+/// <param name="Gain">Linear gain at <paramref name="FullSpeed"/> and above; 0 mutes the travel sound (no voice plays).</param>
 /// <param name="MinPitch">Playback rate when barely moving.</param>
 /// <param name="MaxPitch">Playback rate at <paramref name="FullSpeed"/>.</param>
 public sealed record TravelSound(float FullSpeed, float Gain, float MinPitch, float MaxPitch);

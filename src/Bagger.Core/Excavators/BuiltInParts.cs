@@ -30,7 +30,8 @@ public static class BuiltInParts
         SwingMotion: Swing,
         Drive: new TrackDrive(MaxSpeed: 3f, Acceleration: 2.5f, Braking: 4f, MaxTurnRate: 45 * Degrees, TurnAcceleration: 120 * Degrees))
     {
-        TravelSound = new TravelSound(FullSpeed: 3f, Gain: 0.6f, MinPitch: 0.5f, MaxPitch: 1.5f),
+        // Muted (gain 0) until the track clatter is tuned: the first clip sounded like a steam train.
+        TravelSound = new TravelSound(FullSpeed: 3f, Gain: 0f, MinPitch: 0.5f, MaxPitch: 1.5f),
     };
 
     /// <summary>Wheeled chassis: 2.6 m wheelbase, four wheels.</summary>

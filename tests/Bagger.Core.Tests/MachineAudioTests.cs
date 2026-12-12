@@ -36,6 +36,13 @@ public sealed class MachineAudioTests
         return (device, player);
     }
 
+    private static GameScene Wheeled()
+    {
+        var scene = new GameScene();
+        Assert.IsTrue(scene.TryRespawn(new ExcavatorSelection(BuiltInParts.Wheeled.Id, scene.Selection.ToolId), out _));
+        return scene;
+    }
+
     private static string[] VoiceIds(SoundPlayer player) => [.. player.Snapshot().Voices.Select(voice => voice.Id)];
 
     private static (GameShell Shell, FakeAudioDevice Audio, GameScene Scene) CreateShell()
@@ -207,27 +214,51 @@ public sealed class MachineAudioTests
     }
 
     [TestMethod]
-    public void Travel_Tracked_ClattersWithTheSpeed()
+    public void Travel_Wheeled_RollsLouderAndHigherWithTheSpeed()
     {
-        var scene = new GameScene();
+        var scene = Wheeled();
         Run(scene, Forward, 10);
-        var slow = Listen(scene).Player.Snapshot().Voices.Single(voice => voice.Id == MachineAudio.TracksVoice);
+        var slow = Listen(scene).Player.Snapshot().Voices.Single(voice => voice.Id == MachineAudio.TyresVoice);
 
         Run(scene, Forward, 120);
-        var (device, player) = Listen(scene);
-        var fast = player.Snapshot().Voices.Single(voice => voice.Id == MachineAudio.TracksVoice);
+        var fast = Listen(scene).Player.Snapshot().Voices.Single(voice => voice.Id == MachineAudio.TyresVoice);
 
         Assert.IsGreaterThan(slow.Gain, fast.Gain);
         Assert.IsGreaterThan(slow.Rate, fast.Rate);
-        var travel = BuiltInParts.Tracked.TravelSound;
-        Assert.AreEqual((MachineSounds.TracksClipId, travel.Gain, travel.MaxPitch), device.LoopSubmits[0].Single(loop => loop.ClipId == MachineSounds.TracksClipId));
+        Assert.AreEqual(BuiltInParts.Wheeled.TravelSound.Gain * scene.MachineAudio.TravelLevel, fast.Gain, Eps);
+    }
+
+    [TestMethod]
+    public void Travel_Tracked_IsMutedForNow()
+    {
+        var scene = new GameScene();
+
+        Run(scene, Forward, 120);
+
+        Assert.AreEqual(0f, BuiltInParts.Tracked.TravelSound.Gain, "Muted until the track clatter is tuned.");
+        Assert.IsGreaterThan(0f, scene.MachineAudio.TravelLevel);
+        CollectionAssert.AreEqual(new[] { MachineAudio.EngineVoice }, VoiceIds(Listen(scene).Player));
+    }
+
+    [TestMethod]
+    public void Travel_TrackedWithAGain_ClattersAtFullSpeed()
+    {
+        var travel = BuiltInParts.Tracked.TravelSound with { Gain = 0.6f };
+        var tracked = BuiltInParts.Tracked with { TravelSound = travel };
+        var catalog = new PartsCatalog([tracked], [BuiltInParts.Bucket], BuiltInParts.House, BuiltInParts.Boom, BuiltInParts.Stick);
+        var scene = new GameScene(catalog);
+
+        Run(scene, Forward, 180);
+
+        var (device, player) = Listen(scene);
+        CollectionAssert.AreEqual(new[] { MachineAudio.EngineVoice, MachineAudio.TracksVoice }, VoiceIds(player));
+        Assert.AreEqual((MachineSounds.TracksClipId, travel.Gain, travel.MaxPitch), device.LoopSubmits[0][1]);
     }
 
     [TestMethod]
     public void Travel_AfterRespawnAsWheeled_RollsOnTyres()
     {
-        var scene = new GameScene();
-        Assert.IsTrue(scene.TryRespawn(new ExcavatorSelection(BuiltInParts.Wheeled.Id, scene.Selection.ToolId), out _));
+        var scene = Wheeled();
 
         Run(scene, Forward, 30);
 
@@ -239,12 +270,12 @@ public sealed class MachineAudioTests
     [TestMethod]
     public void Travel_Standing_IsSilent()
     {
-        var scene = new GameScene();
+        var scene = Wheeled();
 
         Run(scene, ControlInput.None, 10);
 
         Assert.AreEqual(0f, scene.MachineAudio.TravelLevel);
-        CollectionAssert.DoesNotContain(VoiceIds(Listen(scene).Player), MachineAudio.TracksVoice);
+        CollectionAssert.AreEqual(new[] { MachineAudio.EngineVoice }, VoiceIds(Listen(scene).Player));
     }
 
     [TestMethod]
@@ -314,8 +345,14 @@ public sealed class MachineAudioTests
             shell.OnFrame(frame * 1000 * StepSeconds);
         }
 
+        shell.OnKey("KeyI", isDown: true);
+        for (var frame = 31; frame <= 40; frame++)
+        {
+            shell.OnFrame(frame * 1000 * StepSeconds);
+        }
+
         var snapshot = shell.Snapshot().Audio;
-        CollectionAssert.AreEqual(new[] { MachineAudio.EngineVoice, MachineAudio.TracksVoice }, snapshot.Voices.Select(voice => voice.Id).ToArray());
+        CollectionAssert.AreEqual(new[] { MachineAudio.EngineVoice, MachineAudio.HydraulicsVoice }, snapshot.Voices.Select(voice => voice.Id).ToArray());
         Assert.IsGreaterThan(Engine.IdlePitch, snapshot.Voices[0].Rate);
         Assert.IsGreaterThan(0.0, snapshot.EngineLoad);
         Assert.HasCount(2, audio.LoopSubmits[^1]);

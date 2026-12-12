@@ -137,7 +137,7 @@ public sealed class MachineAudio
     /// <summary>
     /// Adds this frame's voices of <paramref name="excavator"/> to <paramref name="player"/>, interpolated between the last
     /// two ticks by <paramref name="alpha"/>: the engine (always), and the hydraulics, relief and travel voices while they
-    /// are audible, plus the clunk of a tool change. While <paramref name="paused"/>, only the engine plays, idling quietly
+    /// are audible (a travel sound with <see cref="TravelSound.Gain"/> 0 is muted), plus the clunk of a tool change. While <paramref name="paused"/>, only the engine plays, idling quietly
     /// (<see cref="EngineSound.PausedGain"/>), and a pending clunk is dropped.
     /// </summary>
     public void AddVoices(SoundPlayer player, Excavator excavator, double alpha, bool paused)
@@ -172,7 +172,7 @@ public sealed class MachineAudio
 
         var travel = definition.Undercarriage.TravelSound;
         var speed = Lerp(_previousTravel, _travel, t);
-        if (speed > 0)
+        if (speed > 0 && travel.Gain > 0)
         {
             var clip = MachineSounds.TravelClipFor(definition.Undercarriage);
             var voice = clip == MachineSounds.TracksClipId ? TracksVoice : TyresVoice;

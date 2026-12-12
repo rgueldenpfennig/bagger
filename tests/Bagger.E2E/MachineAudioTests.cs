@@ -28,21 +28,38 @@ public sealed class MachineAudioTests : BrowserTest
     }
 
     [TestMethod]
-    public async Task HoldW_TravelAndEngineRise_ThenFallBackWhenReleased()
+    public async Task HoldW_EngineRevsUp_ThenFallsBackWhenReleased_TracksStayMuted()
     {
         await PlayWithSoundAsync();
 
         await Page.Keyboard.DownAsync("KeyW");
-        var driving = await WaitForStateAsync(s =>
-            s.Audio.Voice(MachineAudio.TracksVoice) is { Gain: > 0.1 } && s.Audio.Voice(MachineAudio.EngineVoice)!.Rate > Engine.IdlePitch + 0.2);
+        var driving = await WaitForStateAsync(s => s.Excavator!.Speed > 1 && s.Audio.Voice(MachineAudio.EngineVoice)!.Rate > Engine.IdlePitch + 0.2);
         await Page.Keyboard.UpAsync("KeyW");
-        var stopped = await WaitForStateAsync(s =>
-            s.Audio.Voice(MachineAudio.TracksVoice) is null && s.Audio.Voice(MachineAudio.EngineVoice)!.Rate <= Engine.IdlePitch + 1e-6);
+        var stopped = await WaitForStateAsync(s => s.Excavator!.Speed == 0 && s.Audio.Voice(MachineAudio.EngineVoice)!.Rate <= Engine.IdlePitch + 1e-6);
 
         Assert.IsGreaterThan(0, driving.Audio.EngineLoad);
+        Assert.IsNull(driving.Audio.Voice(MachineAudio.TracksVoice), "The track sound is muted for now. " + driving);
         Assert.AreEqual(0, stopped.Audio.EngineLoad, stopped.ToString());
-        Assert.AreEqual(0, stopped.Excavator!.Speed, stopped.ToString());
         Assert.IsGreaterThan(0, stopped.Audio.OutputLevel, "The idling engine is heard.");
+        Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
+    }
+
+    [TestMethod]
+    public async Task HoldW_Wheeled_TyresRise_ThenFallSilentWhenReleased()
+    {
+        await PlayWithSoundAsync();
+        await Page.GetByTestId("garage-button").ClickAsync();
+        await Page.GetByTestId("item-garage-undercarriage-1").ClickAsync();
+        await Page.GetByTestId("item-garage-respawn").ClickAsync();
+        await WaitForStateAsync(s => s.GameState == "Playing" && s.Excavator?.Undercarriage == "wheeled" && s.Screens.Count == 0);
+
+        await Page.Keyboard.DownAsync("KeyW");
+        var driving = await WaitForStateAsync(s => s.Audio.Voice(MachineAudio.TyresVoice) is { Gain: > 0.1 });
+        await Page.Keyboard.UpAsync("KeyW");
+        var stopped = await WaitForStateAsync(s => s.Excavator!.Speed == 0 && s.Audio.Voice(MachineAudio.TyresVoice) is null);
+
+        Assert.IsGreaterThan(BuiltInParts.Wheeled.TravelSound.MinPitch, driving.Audio.Voice(MachineAudio.TyresVoice)!.Rate, driving.ToString());
+        CollectionAssert.AreEqual(new[] { MachineAudio.EngineVoice }, stopped.Audio.Voices.Select(voice => voice.Id).ToArray(), stopped.ToString());
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
 
@@ -69,18 +86,17 @@ public sealed class MachineAudioTests : BrowserTest
     {
         await PlayWithSoundAsync();
         await Page.Keyboard.DownAsync("KeyW");
-        await WaitForStateAsync(s => s.Audio.Voice(MachineAudio.TracksVoice) is not null);
+        await WaitForStateAsync(s => s.Audio.Voice(MachineAudio.EngineVoice)!.Rate > Engine.IdlePitch + 0.2);
 
         await Page.Keyboard.PressAsync("Escape");
-        var paused = await WaitForStateAsync(s => s.GameState == "Paused" && s.Audio.Voices.Count == 1);
+        // The snapshot can show the pause before the next frame has sent its voices, so wait for the quiet engine itself.
+        var paused = await WaitForStateAsync(s => s.GameState == "Paused" && Math.Abs(s.Audio.Voice(MachineAudio.EngineVoice)!.Gain - Engine.PausedGain) < 1e-6);
         await Page.Keyboard.UpAsync("KeyW");
         await Page.GetByTestId("item-pause-main-menu").ClickAsync();
         var mainMenu = await WaitForStateAsync(s => s.GameState == "MainMenu" && s.Audio.Voices.Count == 0);
 
-        var idling = paused.Audio.Voices[0];
-        Assert.AreEqual(MachineAudio.EngineVoice, idling.Id);
-        Assert.AreEqual(Engine.PausedGain, idling.Gain, 1e-6, paused.ToString());
-        Assert.AreEqual(Engine.IdlePitch, idling.Rate, 1e-6, paused.ToString());
+        CollectionAssert.AreEqual(new[] { MachineAudio.EngineVoice }, paused.Audio.Voices.Select(voice => voice.Id).ToArray(), paused.ToString());
+        Assert.AreEqual(Engine.IdlePitch, paused.Audio.Voices[0].Rate, 1e-6, paused.ToString());
         Assert.AreEqual("Running", mainMenu.Audio.State);
         Assert.IsEmpty(PageErrors, string.Join(Environment.NewLine, PageErrors));
     }
