@@ -4,8 +4,8 @@ using Bagger.Core.Graphics;
 namespace Bagger.Core.Excavators;
 
 /// <summary>
-/// Adds an excavator's parts to an <see cref="InstanceBatch"/>. Each mesh (per component, the coupler and each
-/// cylinder size) is built and uploaded once per graphics device and reused every frame and across respawns.
+/// Adds an excavator's parts to an <see cref="InstanceBatch"/>. Each mesh (per component, the coupler, each cylinder
+/// size and the hose piece) is built and uploaded once per graphics device and reused every frame and across respawns.
 /// </summary>
 public sealed class ExcavatorRenderer
 {
@@ -17,6 +17,9 @@ public sealed class ExcavatorRenderer
     private int[] _barrelMeshes = [];
     private int[] _rodMeshes = [];
     private int _fillMesh = Unresolved;
+    private int _hoseMesh = Unresolved;
+    private IReadOnlyList<HoseMount> _hoses = [];
+    private readonly Vector3[] _waypoints = new Vector3[HoseRouting.Waypoints];
     private Vector3 _fillPivot;
 
     /// <summary>Number of meshes uploaded to the current device.</summary>
@@ -30,7 +33,8 @@ public sealed class ExcavatorRenderer
 
     /// <summary>
     /// Appends one instance per part of <paramref name="excavator"/>: undercarriage, upper structure, boom,
-    /// stick, tool, coupler, and barrel and rod of every cylinder; and while the tool holds soil, the soil in it.
+    /// stick, tool, coupler, barrel and rod of every cylinder, <see cref="HoseRouting.Pieces"/> pieces per hose; and
+    /// while the tool holds soil, the soil in it.
     /// </summary>
     public void AddInstances(IGraphicsDevice graphics, InstanceBatch batch, Excavator excavator)
     {
@@ -68,10 +72,77 @@ public sealed class ExcavatorRenderer
             Add(batch, _rodMeshes[i], AlongY(cylinder.Rod, -axis, house));
         }
 
+        AddHoses(batch, definition, transforms, house);
+
         if (excavator.IsHoldingSoil)
         {
             var scale = FillScale(excavator.FillVolume / definition.Tool.Capacity);
             Add(batch, ResolveFill(graphics, definition.Tool), Matrix4x4.CreateScale(new Vector3(scale, scale, 1), _fillPivot) * transforms[ComponentKind.Tool]);
+        }
+    }
+
+    /// <summary>
+    /// The model matrix of a hose piece from <paramref name="from"/> to <paramref name="to"/>: the unit piece
+    /// (<see cref="ExcavatorMeshes.BuildHosePiece"/>) turned onto the segment and stretched along its axis only.
+    /// </summary>
+    /// <remarks>
+    /// The shader transforms normals with <c>mat3(u_model)</c>, which is only correct for rigid or uniformly scaled
+    /// matrices. This one scales local Y alone, and the piece's smooth radial normals have no Y component, so they come
+    /// out exactly as the rigid part turns them: unit length and perpendicular to the piece. The piece is open (no caps,
+    /// whose ±Y normals would be scaled).
+    /// </remarks>
+    internal static Matrix4x4 HosePiece(Vector3 from, Vector3 to, in Matrix4x4 house)
+    {
+        var axis = to - from;
+        var length = axis.Length();
+        var y = axis / length;
+        var hint = new Vector3(house.M31, house.M32, house.M33);
+        if (MathF.Abs(Vector3.Dot(hint, y)) > 0.99f)
+        {
+            // A piece that runs across the arm plane: any perpendicular will do for a round tube.
+            hint = new Vector3(house.M11, house.M12, house.M13);
+        }
+
+        var z = Vector3.Normalize(hint - (Vector3.Dot(hint, y) * y));
+        var x = Vector3.Cross(y, z);
+        return new Matrix4x4(
+            x.X, x.Y, x.Z, 0,
+            y.X * length, y.Y * length, y.Z * length, 0,
+            z.X, z.Y, z.Z, 0,
+            from.X, from.Y, from.Z, 1);
+    }
+
+    /// <summary>
+    /// How far a hose piece reaches past an inner waypoint where it meets the next piece at <paramref name="bend"/>
+    /// (radians): r · tan(bend / 2), so the outer walls of both pieces meet and no gap opens on the outside of the bend.
+    /// Clamped at <see cref="HoseRouting.MaxBend"/>.
+    /// </summary>
+    internal static float JointOverlap(float bend) => HoseRouting.Radius * MathF.Tan(MathF.Min(bend, HoseRouting.MaxBend) / 2);
+
+    // Each hose is routed from the current pins and ports and drawn as straight pieces of one shared mesh.
+    private void AddHoses(InstanceBatch batch, ExcavatorDefinition definition, ExcavatorTransforms transforms, in Matrix4x4 house)
+    {
+        Span<Vector3> points = _waypoints;
+        foreach (var hose in _hoses)
+        {
+            HoseRouting.Route(definition, transforms, hose, points);
+            for (var k = 0; k < HoseRouting.Pieces; k++)
+            {
+                var from = points[k];
+                var to = points[k + 1];
+                var direction = Vector3.Normalize(to - from);
+                if (k > 0)
+                {
+                    from -= direction * JointOverlap(HoseRouting.Bend(points[k - 1], points[k], points[k + 1]));
+                }
+
+                if (k + 2 < points.Length)
+                {
+                    to += direction * JointOverlap(HoseRouting.Bend(points[k], points[k + 1], points[k + 2]));
+                }
+
+                Add(batch, _hoseMesh, HosePiece(from, to, house));
+            }
         }
     }
 
@@ -139,15 +210,19 @@ public sealed class ExcavatorRenderer
 
         _partMeshes[ComponentCount] = GetMesh(graphics, (definition.Stick, "coupler"), definition.Stick, static s => ExcavatorMeshes.BuildCoupler(s));
         var cylinders = definition.Cylinders;
+        var hoses = HoseRouting.Layout(definition);
         _barrelMeshes = new int[cylinders.Count];
         _rodMeshes = new int[cylinders.Count];
         for (var i = 0; i < cylinders.Count; i++)
         {
             var spec = cylinders[i].Spec;
-            _barrelMeshes[i] = GetMesh(graphics, (spec, "barrel"), spec, static s => ExcavatorMeshes.BuildBarrel(s));
+            var fittings = hoses.Where(hose => hose.Cylinder == i).ToArray();
+            _barrelMeshes[i] = GetMesh(graphics, (spec, "barrel", cylinders[i].Joint), (spec, fittings), static s => ExcavatorMeshes.BuildBarrel(s.spec, s.fittings));
             _rodMeshes[i] = GetMesh(graphics, (spec, "rod"), spec, static s => ExcavatorMeshes.BuildRod(s));
         }
 
+        _hoses = hoses;
+        _hoseMesh = GetMesh(graphics, "hose", 0, static _ => ExcavatorMeshes.BuildHosePiece());
         _fillMesh = Unresolved;
         _fillPivot = ExcavatorMeshes.FillPivot(definition.Tool);
         _definition = definition;

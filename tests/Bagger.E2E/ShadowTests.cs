@@ -17,7 +17,7 @@ public sealed class ShadowTests : BrowserTest
 
     // Draw calls of a frame without shadows (src/Bagger.Core/Graphics/README.md, "Frame budget") and the documented
     // allowance: the shadow pass may at most double them, plus this constant.
-    private const int UnshadowedDrawCalls = 78;
+    private const int UnshadowedDrawCalls = 102;
     private const int ShadowDrawCallAllowance = 4;
 
     [TestMethod]
@@ -178,38 +178,6 @@ public sealed class ShadowTests : BrowserTest
         }
     }
 
-    // The state once the excavator and the camera have stopped moving (the camera eases toward its target): unchanged
-    // over 10 simulation steps. Steps are counted, not wall time, because a busy browser can skip frames.
-    private async Task<EngineState> SettledStateAsync()
-    {
-        var previous = await WaitForStateAsync(s => s.Frame > 2 && s.Camera is not null);
-        var deadline = DateTime.UtcNow.AddSeconds(20);
-        while (DateTime.UtcNow < deadline)
-        {
-            var state = await WaitForStateAsync(s => s.Tick >= previous.Tick + 10, timeoutMs: 20_000);
-            if (IsSameScene(previous, state))
-            {
-                return state;
-            }
-
-            previous = state;
-        }
-
-        throw new TimeoutException($"The scene did not settle. Last state: {previous}");
-    }
-
-    // Fails if the scene moved after the reference was taken, so a mismatch is not blamed on the shadow.
-    private async Task AssertUnchangedAsync(EngineState settled)
-    {
-        var now = await GetStateAsync();
-        Assert.IsTrue(IsSameScene(settled, now), $"The scene moved while the pixels were read: {settled} → {now}");
-    }
-
-    private static bool IsSameScene(EngineState a, EngineState b) =>
-        Distance(a.Camera!.Position, b.Camera!.Position) < 1e-3
-        && Distance(a.Camera.Target, b.Camera.Target) < 1e-3
-        && a.Excavator! == b.Excavator!;
-
     // Reads a square of canvas pixels (top-left corner and size in pixels, rows from the top) inside the next frame.
     private async Task<int[][]> ReadBlockAsync(int left, int top, int size) =>
         await Page.EvaluateAsync<int[][]>("""
@@ -224,7 +192,4 @@ public sealed class ShadowTests : BrowserTest
               resolve(result);
             }))
             """, new[] { left, top, size });
-
-    private static double Distance(PointState a, PointState b) =>
-        Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2) + Math.Pow(a.Z - b.Z, 2));
 }
